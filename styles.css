@@ -4089,7 +4089,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-bottom-sheet {
 /* The bottom padding exists to clear a phone's floating toolbar; a dialog in the
  * middle of a pane has nothing to clear. */
 .dg-layout[data-layout="desktop"] .dg-bottom-sheet {
-  padding: 0 var(--size-4-4) var(--size-4-4);
+  padding: var(--size-4-5) var(--size-4-5) var(--size-4-5);
 }
 
 /* The note and the feature it comes from are two columns, not one sentence. */
@@ -6475,4 +6475,15 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout .dg-rolled-roll {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* Polish: buttons that follow each other in a section keep a gap, and the purse's
+ * fields shrink to their cell instead of running under the rail. */
+.dg-layout .dg-level-button.is-multiclass ~ .dg-level-button.is-multiclass {
+  margin-top: 8px;
+}
+.dg-layout .dg-currency label > input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
