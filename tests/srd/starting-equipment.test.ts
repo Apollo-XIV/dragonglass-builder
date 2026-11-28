@@ -26,10 +26,12 @@ function paladin(choices: Record<string, string[]> = {}, starting?: BuildFile["s
     background: "srd:background:acolyte",
     abilities: { method: "manual", base: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } },
     levels: [{ class: PAL, hp: "max", choices: { [EQ]: [], ...choices } }],
-    ...(starting ? { starting } : {}),
+    starting: { items: {}, gold: {}, currency: {}, claimed: [PAL, "srd:background:acolyte"], ...starting },
   };
 }
 
+/** A plain build with every source's equipment added. */
+const claimed = (b: BuildFile): BuildFile => ({ ...b, starting: { items: {}, gold: {}, currency: {}, ...b.starting, claimed: ["a", "b"] } });
 const empty = (): InventoryFile => ({ kind: "inventory", schemaVersion: 1, items: [] });
 /** Applies one build to the inventory, carrying the applied state forward as the store does. */
 function apply(build: BuildFile, inventory: InventoryFile) {
@@ -48,6 +50,13 @@ describe("the Acolyte's fixed list", () => {
     expect(inventory.items.every((e) => e.origin?.element === "srd:background:acolyte")).toBe(true);
     expect(inventory.currency?.gp).toBe(15);
     expect(build.starting?.currency["srd:background:acolyte"]).toEqual({ gp: 15 });
+  });
+
+  it("adds nothing until the background's equipment has been claimed", () => {
+    const unclaimed = { ...paladin(), starting: undefined };
+    const r = apply(unclaimed, empty());
+    expect(r.inventory.items).toEqual([]);
+    expect(r.inventory.currency?.gp ?? 0).toBe(0);
   });
 
   it("adds the prayer book or wheel the player picks, and swaps it for the other", () => {
@@ -131,7 +140,7 @@ describe("the Paladin's kit", () => {
 describe("the gold alternative", () => {
   const goldBuild = (x?: number) => ({
     ...paladin({ [EQ]: ["srd:paladin:gold"] }),
-    ...(x === undefined ? {} : { starting: { items: {}, currency: {}, gold: { "srd:paladin:gold": { x } } } }),
+    ...(x === undefined ? {} : { starting: { items: {}, currency: {}, claimed: [PAL, "srd:background:acolyte"], gold: { "srd:paladin:gold": { x } } } }),
   });
 
   it("is X times ten, applied as a difference when X changes and when the option goes", () => {
@@ -184,7 +193,7 @@ describe("only the class at character level one", () => {
         { class: "b", hp: "average", choices: { "b:eq": ["b-kit"] } },
       ],
     });
-    const plan = startingPlan(collect(synthetic, build, undefined), build);
+    const plan = startingPlan(collect(synthetic, claimed(build), undefined), claimed(build));
     expect(Object.values(plan.groups).map((g) => g.origin.element)).toEqual(["a-kit"]);
   });
 
@@ -196,9 +205,9 @@ describe("only the class at character level one", () => {
       ],
     });
     const bFirst = { ...aFirst, levels: [aFirst.levels[1], aFirst.levels[0]] };
-    const file = applyStarting(synthetic, aFirst, empty(), next);
+    const file = applyStarting(synthetic, claimed(aFirst), empty(), next);
     expect(ids(file.inventory)).toEqual(["item-of-a-kit"]);
-    const swapped = applyStarting(synthetic, { ...bFirst, starting: file.build.starting }, file.inventory, next);
+    const swapped = applyStarting(synthetic, { ...claimed(bFirst), starting: file.build.starting }, file.inventory, next);
     expect(ids(swapped.inventory)).toEqual(["item-of-b-kit"]);
   });
 });
@@ -217,7 +226,7 @@ describe("an item that holds things", () => {
     item("rope"),
     item("torch"),
   ]);
-  const chosen = (kitId: string) => plainBuild({ levels: [{ class: "a", hp: "max", choices: { "a:eq": [kitId] } }] });
+  const chosen = (kitId: string) => claimed(plainBuild({ levels: [{ class: "a", hp: "max", choices: { "a:eq": [kitId] } }] }));
   const heldIn = (f: InventoryFile, id: string) => f.items.filter((e) => e.id === id).map((e) => f.items.find((h) => h.uid === e.container)?.id);
 
   it("puts a pick's contents inside it, scaled by its quantity, and keeps loose copies loose", () => {
@@ -251,7 +260,7 @@ describe("a line with a name", () => {
     { id: "a-none", kind: "kit", name: "none", source: "test", equipment: [] } as Element,
     item("book", { tags: ["tome"] }),
   ]);
-  const chosen = (kitId: string) => plainBuild({ levels: [{ class: "a", hp: "max", choices: { "a:eq": [kitId] } }] });
+  const chosen = (kitId: string) => claimed(plainBuild({ levels: [{ class: "a", hp: "max", choices: { "a:eq": [kitId] } }] }));
 
   it("is an instance of the item under that name, beside a plain one", () => {
     const { inventory } = applyStarting(world, chosen("a-kit"), empty(), next);

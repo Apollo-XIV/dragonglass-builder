@@ -1,6 +1,7 @@
 /** The pure rules engine: no Obsidian imports anywhere below this barrel. */
 
 export * from "./types";
+export { itemDisplayName } from "./display";
 export { ContentIndex } from "./content/index";
 export type { LoadedSource, ElementOrigin, OverrideRecord } from "./content/index";
 export { validateElement } from "./content/validate";

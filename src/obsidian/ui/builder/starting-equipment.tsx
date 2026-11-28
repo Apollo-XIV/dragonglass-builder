@@ -10,6 +10,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import {
+  itemDisplayName,
   equipmentChoices,
   equipmentRoot,
   goldAmount,
@@ -47,7 +48,16 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
   );
 
   if (!index || !build || roots.length === 0) return null;
-  const nameOf = (id: string): string => index.get(id)?.name ?? id;
+  const nameOf = (id: string): string => {
+    const el = index.get(id);
+    return el ? (el.kind === "item" ? itemDisplayName(el.name) : el.name) : id;
+  };
+
+  const claim = (id: string): void =>
+    store.mutateBuild((b) => {
+      const starting = b.starting ?? { items: {}, gold: {}, currency: {} };
+      return { ...b, starting: { ...starting, claimed: [...new Set([...(starting.claimed ?? []), id])] } };
+    });
 
   const setX = (element: string, x: number | undefined): void =>
     store.mutateBuild((b) => {
@@ -67,7 +77,15 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
         const purse = (el?.equipment ?? []).flatMap((l) => (l.currency ? Object.entries(l.currency).map(([c, n]) => `${n} ${c}`) : []));
         return (
           <div key={root.id} className="dg-starting-card">
-            <h5>{el?.name ?? root.id}</h5>
+            <div className="dg-starting-head">
+              <h5>{el?.name ?? root.id}</h5>
+              {build.starting?.claimed?.includes(root.id) ? null : (
+                <button className="dg-n-chip dg-starting-add" onClick={() => claim(root.id)}>
+                  <span className="dg-sr-only">Add {el?.name ?? root.id} equipment</span>
+                  <span aria-hidden="true">+</span>
+                </button>
+              )}
+            </div>
             {fixed.length || purse.length ? <p className="dg-muted">{[...fixed, ...purse].join(", ")}</p> : null}
             {[...top, ...nested].map((choice) => (
               <EquipmentChoice key={`${choice.id}-${choice.levelIndex ?? "b"}`} choice={choice} store={store} nameOf={nameOf} change={change} />
@@ -143,7 +161,7 @@ function ItemChoiceRow({
   const index = store.index!;
   const allowed = useMemo(() => new Set(choice.options.map((o) => o.id)), [choice.options]);
   const label = `${choice.name} · ${choice.chosen.length} of ${choice.count}`;
-  const names = choice.chosen.map((id) => index.get(id)?.name ?? id).join(", ");
+  const names = choice.chosen.map((id) => itemDisplayName(index.get(id)?.name ?? id)).join(", ");
 
   const open = (): void =>
     sheet.open({

@@ -15,6 +15,7 @@
  * modifiers included. Both passes are cheap and pure.
  */
 
+import { itemDisplayName } from "../display";
 import {
   ABILITIES,
   RECHARGE_TRIGGERS,
@@ -1468,7 +1469,7 @@ function resolveInventory(collected: CollectResult, inventory?: InventoryFile): 
       entry,
       index,
       element,
-      name: element.name,
+      name: itemDisplayName(element.name),
       quantity: entry.quantity ?? 1,
       equipped: entry.equipped === true,
       attuned: entry.attuned === true,

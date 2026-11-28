@@ -65,6 +65,8 @@ export function startingPlan(collected: CollectResult, build: BuildFile, index?:
       (c) => c.definition.to === "inventory" && c.owner.id === el.element.id && sameOrigin(c.origin, el.origin),
     );
     if (!lines.length && !picks.length) continue;
+    // Nothing goes in until the player adds that source's equipment.
+    if (!build.starting?.claimed?.includes(el.origin[0] ?? el.element.id)) continue;
     // A level-scoped one counts only at character level one.
     if (el.scope === "level" && el.levelIndex !== 0) continue;
     const choice = el.occurrence?.split("@")[0] ?? "grant";
@@ -180,6 +182,7 @@ export function reconcileStarting(
     items: Object.fromEntries(Object.entries(plan.groups).map(([k, g]) => [k, g.items])),
     gold: prev.gold,
     currency: plan.currency,
+    ...(prev.claimed ? { claimed: prev.claimed } : {}),
   };
   const same = JSON.stringify(state) === JSON.stringify(prev) && file === inventory;
   return {

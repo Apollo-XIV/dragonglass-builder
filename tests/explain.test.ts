@@ -125,3 +125,11 @@ describe("rolling", () => {
     expect(rollNotation("special", () => 0.5).total).toBe(0);
   });
 });
+
+describe("item display names", () => {
+  it("capitalises the first letter only", async () => {
+    const { itemDisplayName } = await import("../src/core/display");
+    expect(itemDisplayName("holy symbol")).toBe("Holy symbol");
+    expect(itemDisplayName("Rope (50 ft)")).toBe("Rope (50 ft)");
+  });
+});

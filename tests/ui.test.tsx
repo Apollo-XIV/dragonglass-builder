@@ -1073,7 +1073,7 @@ describe("starting equipment in the builder", () => {
   const staged = (choices: Record<string, string[]>): CharacterStore =>
     makeStoreWith(content, {
       ...build,
-      starting: undefined,
+      starting: { items: {}, gold: {}, currency: {}, claimed: ["srd:class:paladin", "srd:background:acolyte"] },
       levels: [{ ...build.levels[0], choices: { ...build.levels[0].choices, [EQ]: [], ...choices } }, ...build.levels.slice(1)],
     });
 

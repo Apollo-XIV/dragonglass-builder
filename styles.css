@@ -6568,6 +6568,12 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout .dg-starting-card h5 {
   margin: 0;
 }
+.dg-layout .dg-starting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .dg-layout .dg-starting-choice {
   display: flex;
   flex-direction: column;

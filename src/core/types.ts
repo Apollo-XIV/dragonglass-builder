@@ -795,6 +795,8 @@ export interface BuildFile extends CharacterFile {
 }
 
 export interface StartingState {
+  /** The sources (class, background) whose equipment the player has chosen to add; nothing is added until then. */
+  claimed?: string[];
   /** What each group has added to the inventory, by `element|choice`. */
   items: Record<string, { id: string; quantity?: number; in?: string; name?: string }[]>;
   /** The X typed or rolled for an option's starting gold, by option element id. */

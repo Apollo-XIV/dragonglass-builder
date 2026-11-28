@@ -3,6 +3,7 @@
  * Spells will bring their own adapter and share everything else.
  */
 
+import { itemDisplayName } from "../../../core/display";
 import type { ContentIndex } from "../../../core/content";
 import type { Element, ItemElement } from "../../../core/types";
 import { rulesetKey, sourceKey, type SourceRef } from "./source-filter";
@@ -27,7 +28,7 @@ export function itemRows(index: ContentIndex): ItemRow[] {
     const item = el as ItemElement;
     return {
       id: item.id,
-      name: item.name,
+      name: itemDisplayName(item.name),
       element: item,
       tags: item.tags ?? [],
       source: sourceRefOf(index, item.source),
