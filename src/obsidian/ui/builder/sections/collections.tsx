@@ -15,7 +15,7 @@ import { chooseAvatar, importAvatar } from "../../../avatar-actions";
 import { Avatar } from "../../avatar";
 import { Icon } from "../../components";
 import { usePlugin, useStoreVersion } from "../../context";
-import { addInventoryItem, isStackable, removeInventoryEntry } from "../../../../core/index";
+import { addInventoryItem, isStackable } from "../../../../core/index";
 import { useSheet } from "../../narrow/sheet";
 import { DetailBody, InfoRow, useDetail } from "../detail";
 import { FacetPicker } from "../facet-picker";
@@ -26,7 +26,8 @@ import { inheritedFilterOf, sourceRefOf } from "../model";
 import { usePicker, usePickerSlot, type PickerOption } from "../picker";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
-import { CurrencyFields, ItemDetail } from "../../inventory-editor";
+import { CurrencyFields, InventoryRows, ItemDetail } from "../../inventory-editor";
+import { InventoryTable } from "../../sheet-panels";
 
 /** "Level 11: choose 1 spell of level 6" — what a class level unlocked outside its counts. */
 function describePick(pick: ExtraSpellPick): string {
@@ -282,9 +283,22 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
         for (let n = 0; n < quantity; n++) next = addInventoryItem(next, r.id, (i) => isStackable(index.get(i)));
         store.update("inventory", next);
       }}
-      onEdit={(r) => setEditing(file().items.find((e) => e.id === r.id)?.uid)}
       onRead={(r) => {
-        const spec = itemReading(index, r.element, r.tag);
+        const uid = file().items.find((e) => e.id === r.id)?.uid;
+        const spec = {
+          ...itemReading(index, r.element, r.tag),
+          actions: uid ? (
+            <button
+              className="dg-sheet-button"
+              onClick={() => {
+                if (!detail.read) sheet.close();
+                setEditing(uid);
+              }}
+            >
+              Edit
+            </button>
+          ) : undefined,
+        };
         // Where there is a sidebar, read there: a sheet would cover the picker.
         if (detail.read) detail.read(spec);
         else sheet.open({ title: r.name, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
@@ -303,7 +317,6 @@ export function EquipmentSection({
 }): ReactNode {
   const sheet = useSheet();
   const detail = useDetail();
-  const features = useBuilderFeatures();
   const index = store.index;
   if (!index) return null;
 
@@ -329,35 +342,11 @@ export function EquipmentSection({
       >
         + Add items
       </button>
-      {character.inventory.map((item) => (
-        <InfoRow
-          key={`${item.element.id}-${item.index}`}
-          title={
-            item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name
-          }
-          subtitle={[item.equipped ? "equipped" : undefined, item.entry.origin ? "starting equipment" : undefined].filter(Boolean).join(" · ") || undefined}
-          text={
-            typeof item.element.text === "string"
-              ? item.element.text
-              : undefined
-          }
-          facts={factsOf(item.element)}
-        >
-          {features.rowEditing ? (
-            <button
-              className="dg-row-remove"
-              aria-label={`Remove ${item.name}`}
-              onClick={() => {
-                const file = store.data.inventory;
-                if (file)
-                  store.update("inventory", removeInventoryEntry(file, item.index));
-              }}
-            >
-              ×
-            </button>
-          ) : null}
-        </InfoRow>
-      ))}
+      {detail.mode === "pane" ? (
+        <InventoryTable character={character} store={store} />
+      ) : (
+        <InventoryRows store={store} character={character} />
+      )}
     </>
   );
 }

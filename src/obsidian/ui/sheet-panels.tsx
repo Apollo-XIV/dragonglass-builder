@@ -471,7 +471,8 @@ function SpellRow({
 // Inventory
 // ---------------------------------------------------------------------------
 
-export function InventoryPanel({
+/** The desktop inventory table, which the builder's equipment list shares. */
+export function InventoryTable({
   character,
   store,
   readOnly,
@@ -493,11 +494,50 @@ export function InventoryPanel({
     store.update("inventory", removeInventoryEntry(file, index));
   };
 
+  return character.inventory.length === 0 ? (
+    <Empty>Nothing carried yet.</Empty>
+  ) : (
+    <table className="dg-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Qty</th>
+          <th>Equipped</th>
+          <th>Attuned</th>
+          <th>Weight</th>
+          {readOnly ? null : <th />}
+        </tr>
+      </thead>
+      <tbody>
+        {character.inventory.map((item) => (
+          <InventoryRow
+            key={`${item.index}-${item.element.id}`}
+            item={item}
+            store={store}
+            readOnly={readOnly}
+            onPatch={(change) => patch(item.index, change)}
+            onRemove={() => remove(item.index)}
+          />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function InventoryPanel({
+  character,
+  store,
+  readOnly,
+}: {
+  character: ResolvedCharacter;
+  store: CharacterStore;
+  readOnly?: boolean;
+}): ReactNode {
+  const file = store.data.inventory;
   const setCurrency = (coin: string, value: number): void => {
     if (!file) return;
     store.update("inventory", { ...file, currency: { ...file.currency, [coin]: Math.max(0, value) } });
   };
-
   const editor = useInventoryEditor(store);
   return (
     <>
@@ -510,34 +550,7 @@ export function InventoryPanel({
         }
       >
         {readOnly ? null : <AddButtons editor={editor} />}
-        {character.inventory.length === 0 ? (
-          <Empty>Nothing carried yet.</Empty>
-        ) : (
-          <table className="dg-table">
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Qty</th>
-                <th>Equipped</th>
-                <th>Attuned</th>
-                <th>Weight</th>
-                {readOnly ? null : <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {character.inventory.map((item) => (
-                <InventoryRow
-                  key={`${item.index}-${item.element.id}`}
-                  item={item}
-                  store={store}
-                  readOnly={readOnly}
-                  onPatch={(change) => patch(item.index, change)}
-                  onRemove={() => remove(item.index)}
-                />
-              ))}
-            </tbody>
-          </table>
-        )}
+        <InventoryTable character={character} store={store} readOnly={readOnly} />
       </Section>
 
       <Section title="Currency">

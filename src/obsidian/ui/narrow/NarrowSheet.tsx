@@ -34,7 +34,7 @@ import { SpellLevel } from "../spell-level";
 import { CastBox, HoldReadTarget, HoldRollTarget, ReadRow, ResourcePill, RollBox, usePoolControls } from "./targets";
 import { slotFor } from "../../../core/state/cast";
 import { UseAction } from "../use-action";
-import { AddButtons, canEquip, CurrencyFields, ItemDetail, OriginChip, useInventoryEditor } from "../inventory-editor";
+import { AddButtons, CurrencyFields, InventoryRows, useInventoryEditor } from "../inventory-editor";
 import { StatusChips } from "../desktop/header";
 import { ALL_SOURCES, spellsView } from "../../../core/resolver/spell-sources";
 import { SourceChips, SpellHeader } from "../spell-header";
@@ -708,22 +708,7 @@ export function InventorySection({ store, character }: { store: CharacterStore; 
       <p className="dg-muted">
         {Math.round(character.carried.weight)} of {Math.round(character.carried.capacity)} lb
       </p>
-      {character.inventory.map((item) => {
-        const equippable = canEquip(item);
-        return (
-          <ReadRow
-            key={item.entry.uid}
-            title={item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name}
-            titleSuffix={<OriginChip entry={item.entry} />}
-            subtitle={[item.equipped ? "equipped" : undefined, item.attuned ? "attuned" : undefined, item.weight ? `${item.weight} lb` : undefined]
-              .filter(Boolean)
-              .join(" · ")}
-            onTap={equippable ? () => editor.patch(item.index, { equipped: !item.equipped }) : undefined}
-            detail={(close) => <ItemDetail store={store} uid={item.entry.uid} close={close} />}
-          />
-        );
-      })}
-      {character.inventory.length === 0 ? <p className="dg-muted">Nothing carried.</p> : null}
+      <InventoryRows store={store} character={character} />
       <AddButtons editor={editor} />
       <CurrencyFields store={store} />
     </>

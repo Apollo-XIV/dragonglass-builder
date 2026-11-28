@@ -14,13 +14,14 @@ import {
   setContainer,
   spendOneInventoryItem,
 } from "../../core/index";
-import type { ResolvedItem } from "../../core/resolver/resolved";
+import type { ResolvedCharacter, ResolvedItem } from "../../core/resolver/resolved";
 import type { InventoryEntry, InventoryFile } from "../../core/types";
 import type { CharacterStore } from "../character-store";
 import { ItemPickerSheet } from "./builder/sections/collections";
 import { CustomItemFlow } from "./custom-item";
 import { useStoreVersion } from "./context";
 import { useSheet } from "./narrow/sheet";
+import { ReadRow } from "./narrow/targets";
 
 export const COINS = ["pp", "gp", "ep", "sp", "cp"] as const;
 
@@ -118,6 +119,39 @@ export function AddButtons({ editor }: { editor: InventoryEditor }): ReactNode {
         + Add items
       </button>
     </div>
+  );
+}
+
+/** The narrow sheet's inventory list, which the builder's equipment list shares. Tap equips. */
+export function InventoryRows({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
+  const editor = useInventoryEditor(store);
+  if (character.inventory.length === 0) return <p className="dg-muted">Nothing carried.</p>;
+  return (
+    <>
+      {character.inventory.map((item) => (
+        <ReadRow
+          key={item.entry.uid}
+          title={item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name}
+          titleSuffix={<OriginChip entry={item.entry} />}
+          subtitle={[item.equipped ? "equipped" : undefined, item.attuned ? "attuned" : undefined, item.weight ? `${item.weight} lb` : undefined]
+            .filter(Boolean)
+            .join(" · ")}
+          onTap={canEquip(item) ? () => editor.patch(item.index, { equipped: !item.equipped }) : undefined}
+          detail={(close) => <ItemDetail store={store} uid={item.entry.uid} close={close} />}
+        >
+          {canEquip(item) ? (
+            <button
+              className={item.equipped ? "dg-inv-equip is-on" : "dg-inv-equip"}
+              aria-pressed={item.equipped}
+              onClick={() => editor.patch(item.index, { equipped: !item.equipped })}
+            >
+              {item.equipped ? "Equipped" : "Equip"}
+              <span className="dg-sr-only"> {item.name}</span>
+            </button>
+          ) : null}
+        </ReadRow>
+      ))}
+    </>
   );
 }
 

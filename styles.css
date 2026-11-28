@@ -5001,6 +5001,22 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   color: var(--text-error);
 }
 
+.dg-layout .dg-inv-equip {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  background: var(--background-modifier-hover);
+  border: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dg-layout .dg-inv-equip.is-on {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
 .dg-fp-searchrow {
   display: flex;
   align-items: stretch;
@@ -6510,10 +6526,6 @@ body.is-mobile .dg-ability-stepbar {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
   font-weight: 600;
-}
-.dg-layout .dg-fp-controls > .dg-fp-edit {
-  min-width: 44px;
-  min-height: 44px;
 }
 .dg-layout .dg-fp-qty-field.dg-fp-qty-field {
   width: 3.5em;

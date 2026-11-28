@@ -33,6 +33,8 @@ export interface DetailSpec {
   overriddenBy?: string;
   /** Why its parts are unverified, one note each (`unverifiedNotes`); the marker is drawn only when there are some. */
   unverified?: readonly string[];
+  /** Buttons for what can be done with the thing read, drawn after its text. */
+  actions?: ReactNode;
 }
 
 export interface InfoRowProps extends DetailSpec {
@@ -129,6 +131,7 @@ export function DetailBody({ spec }: { spec: DetailSpec }): ReactNode {
         <p className="dg-muted">No rules text.</p>
       )}
       <LevelPreview preview={spec.preview} />
+      {spec.actions ? <div className="dg-sheet-actions">{spec.actions}</div> : null}
     </>
   );
 }

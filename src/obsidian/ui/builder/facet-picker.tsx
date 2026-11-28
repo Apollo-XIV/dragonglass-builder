@@ -48,12 +48,10 @@ export interface FacetPickerProps<Row> {
   iconOf?: (row: Row) => string | undefined;
   /**
    * Staged mode: every row carries its own quantity stepper and an Add button, so a tap
-   * on the row adds nothing. `owned` is what the sheet already holds by row id, and
-   * those rows get an edit button that calls `onEdit`.
+   * on the row adds nothing. `owned` is what the sheet already holds by row id.
    */
   onAddMany?: (row: Row, quantity: number) => void;
   owned?: Record<string, number>;
-  onEdit?: (row: Row) => void;
   /** Take one row and be done: no quantities, no strip. */
   single?: boolean;
   initialFilter?: SourceFilter;
@@ -183,7 +181,6 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
                       props.onAddMany!(row, pending[props.idOf(row)] ?? 1);
                       setPending(({ [props.idOf(row)]: _used, ...rest }) => rest);
                     },
-                    edit: props.onEdit ? () => props.onEdit!(row) : undefined,
                   }
                 : undefined
             }
@@ -238,7 +235,6 @@ function FacetRow({
     step: (delta: 1 | -1) => void;
     set: (quantity: number) => void;
     add: () => void;
-    edit?: () => void;
   };
   meta?: ReactNode;
   count: number;
@@ -271,12 +267,6 @@ function FacetRow({
       </button>
       {staged ? (
         <div className="dg-fp-controls">
-          {staged.edit && staged.owned > 0 ? (
-            <button className="dg-fp-step dg-fp-edit" onClick={staged.edit}>
-              <Icon name="pencil" />
-              <span className="dg-sr-only"> Edit {name}</span>
-            </button>
-          ) : null}
           {/* Where the card is wide the stepper shows; where it is not, a field takes its place. */}
           <span className="dg-fp-stepper">
             <button className="dg-fp-step" onClick={() => staged.step(-1)} disabled={staged.quantity <= 1}>
