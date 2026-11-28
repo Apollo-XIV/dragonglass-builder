@@ -62,6 +62,21 @@ export function spentOf(action: Spender, chosen: Record<string, number>): number
   return first ? (chosen[first.key] ?? first.amount.min) : undefined;
 }
 
+/**
+ * How a row reads an amount that depends on what will be spent, before anything is: a bare
+ * `@spent` is "up to" the most that can be spent now (Lay on Hands, "heals up to 5"), and a
+ * formula keeps `X` for the amount ("Xd6"), which reads as one.
+ */
+export function unspentText(action: Spender, text: string | undefined): string | undefined {
+  if (!text || !/@spent\b/.test(text)) return text;
+  if (text.trim() === "@spent") {
+    const line = chosenCosts(action)[0];
+    const most = line ? Math.min(line.amount.max, line.remaining ?? line.amount.max) : undefined;
+    return most === undefined ? "the amount spent" : `up to ${most}`;
+  }
+  return withSpent(text, undefined);
+}
+
 /** `text` with `@spent` filled in, or with `X` standing for it while no amount is chosen. */
 export function withSpent(text: string | undefined, spent: number | undefined): string | undefined {
   if (!text) return text;

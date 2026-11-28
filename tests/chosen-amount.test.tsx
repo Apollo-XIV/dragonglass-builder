@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { validateElement } from "../src/core/content/validate";
 import { fillSpent } from "../src/core/expr/evaluate";
 import { resolve } from "../src/core/resolver/resolve";
-import { amountProblem, canUse, chosenCosts, spentOf, useActionEvents, withSpent } from "../src/core/state/use-action";
+import { amountProblem, canUse, chosenCosts, spentOf, unspentText, useActionEvents, withSpent } from "../src/core/state/use-action";
 import type { Element, StateEvent, StateFile } from "../src/core/types";
 import type { CharacterStore } from "../src/obsidian/character-store";
 import { UseAction } from "../src/obsidian/ui/use-action";
@@ -79,6 +79,12 @@ describe("a chosen-amount cost", () => {
     expect(withSpent(action.healResolved, 4)).toBe("4 + 3");
     expect(withSpent(action.durationResolved, 10)).toBe("10 minutes");
     expect(withSpent(action.damageResolved, undefined)).toBe("X d6");
+  });
+
+  it("reads a bare @spent as up to what can be spent now, before anything is", () => {
+    expect(unspentText(at(5, { min: 1 }).action, "@spent")).toBe("up to 25");
+    expect(unspentText(at(5, { min: 1 }, 20).action, "@spent")).toBe("up to 5");
+    expect(unspentText(at(5, { min: 1 }).action, "@spent d6")).toBe("X d6");
   });
 
   it("warns when @spent is used and nothing is chosen", () => {

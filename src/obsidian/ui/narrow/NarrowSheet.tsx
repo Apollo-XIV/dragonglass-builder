@@ -14,7 +14,7 @@ import { weaponAttacks } from "../../../core/resolver/attacks";
 import { explainParts, explainSet, explainStat } from "../../../core/resolver/explain";
 import { readingText, type ResolvedAction, type ResolvedCharacter, type ResolvedInnate, type ResolvedResource, type ResolvedSpell } from "../../../core/resolver/resolved";
 import { event } from "../../../core/state/fold";
-import { withSpent } from "../../../core/state/use-action";
+import { unspentText } from "../../../core/state/use-action";
 import { mentionsSpent } from "../../../core/expr/evaluate";
 import type { CharacterStore } from "../../character-store";
 import { Avatar } from "../avatar";
@@ -434,9 +434,9 @@ export function ActionsSection({ store, character }: { store: CharacterStore; ch
             ACTIVATION_LEADS[action.activation] ? undefined : action.activation.replace("-", " "),
             rangeLead(action.range) ? undefined : action.range,
             action.save ? `DC ${action.save.dc} ${action.save.ability.toUpperCase()}` : undefined,
-            action.healResolved ? `heals ${withSpent(action.healResolved, undefined)}` : undefined,
-            action.durationResolved ? withSpent(action.durationResolved, undefined) : undefined,
-            variableDamage(action) ? `${withSpent(action.damageResolved, undefined)} ${action.damageType ?? ""}`.trim() : undefined,
+            action.healResolved ? `heals ${unspentText(action, action.healResolved)}` : undefined,
+            action.durationResolved ? unspentText(action, action.durationResolved) : undefined,
+            variableDamage(action) ? `${unspentText(action, action.damageResolved)} ${action.damageType ?? ""}`.trim() : undefined,
           ]
             .filter(Boolean)
             .join(" · ")}
