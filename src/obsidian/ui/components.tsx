@@ -37,6 +37,21 @@ export function BackLink({ label, onClick }: { label: string; onClick: () => voi
   );
 }
 
+/** A step's title with the way back beside it: one row, so a flow inside a sheet doesn't stack headings. */
+export function StepHead({ title, back, backTo }: { title: string; back?: () => void; backTo: string }): ReactNode {
+  return (
+    <div className="dg-step-head">
+      {back ? (
+        <button className="dg-step-back" onClick={back}>
+          <Icon name="chevron-left" />
+          <span className="dg-sr-only">Back to {backTo}</span>
+        </button>
+      ) : null}
+      <h5>{title}</h5>
+    </div>
+  );
+}
+
 export function Section({
   title,
   action,

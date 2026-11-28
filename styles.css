@@ -6681,10 +6681,37 @@ body.is-mobile .dg-ability-stepbar {
   width: 18px;
   height: 18px;
 }
-.dg-ci-heading {
-  margin: 0 0 4px;
+.dg-step-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+.dg-step-head h5 {
+  margin: 0;
   font-size: 1.15em;
   font-weight: 600;
+}
+.dg-layout .dg-step-back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+}
+.dg-layout .dg-step-back:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-layout .dg-step-back svg {
+  width: 22px;
+  height: 22px;
 }
 .dg-ci-group {
   display: flex;

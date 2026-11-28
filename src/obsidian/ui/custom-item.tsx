@@ -28,7 +28,7 @@ import {
 } from "../../core/index";
 import type { Element, InventoryFile, Modifier } from "../../core/types";
 import type { CharacterStore } from "../character-store";
-import { BackLink, Icon } from "./components";
+import { Icon, StepHead } from "./components";
 import { FacetPicker } from "./builder/facet-picker";
 import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "./builder/item-adapter";
 
@@ -67,8 +67,7 @@ export function CustomItemFlow({
   if (state.step === "existing")
     return (
       <div className="dg-wizard dg-ci-existing">
-        <BackLink label="New item" onClick={() => setState({ step: "menu" })} />
-        <h5 className="dg-ci-heading">Copy an existing item</h5>
+        <StepHead title="Copy an existing item" back={() => setState({ step: "menu" })} backTo="new item" />
         <FacetPicker
         rows={rows}
         idOf={(r) => r.id}
@@ -109,8 +108,7 @@ export function CustomItemFlow({
 
   return (
     <div className="dg-wizard dg-ci-menu">
-      {exit ? <BackLink label="Items" onClick={exit} /> : null}
-      <h5 className="dg-ci-heading">New item</h5>
+      <StepHead title="New item" back={exit} backTo="items" />
       <div className="dg-ci-group" role="list" aria-label="Start from a type">
         {ITEM_FORM_TYPES.map((type) => (
           <MenuRow
@@ -126,13 +124,13 @@ export function CustomItemFlow({
         <MenuRow
           icon="copy"
           label="Copy an existing item"
-          hint="Start from any item and change what you need"
+          hint="Start from any item and change it"
           onClick={() => setState({ step: "existing" })}
         />
         <MenuRow
           icon="file-plus"
           label="Blank item"
-          hint="Every field, with the type chosen as you go"
+          hint="Every field, type chosen as you go"
           onClick={() => setState({ step: "form", draft: blankDraft("gear"), scratch: true })}
         />
       </div>
@@ -218,11 +216,12 @@ function ItemForm({
 
   return (
     <div className="dg-wizard dg-ci-form">
-      {back ? <BackLink label="New item" onClick={back} /> : null}
       {edit ? null : (
-        <h5 className="dg-ci-heading">
-          {base ? `Copy of ${itemDisplayName(base.name)}` : scratch ? "Blank item" : `New ${form.label.toLowerCase()}`}
-        </h5>
+        <StepHead
+          title={base ? `Copy of ${itemDisplayName(base.name)}` : scratch ? "Blank item" : `New ${form.label.toLowerCase()}`}
+          back={back}
+          backTo="new item"
+        />
       )}
       {scratch ? (
         <label className="dg-field">
