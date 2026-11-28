@@ -15,7 +15,8 @@ import type { ContentIndex } from "./content";
 import { addStartingEquipment, applyGoldDelta, entryItemId, sweepEntries, type Currency, type EntryOrigin } from "./inventory";
 import { collect, type CollectResult } from "./resolver/collect";
 import type { PendingChoice } from "./resolver/resolved";
-import type { BuildFile, Element, InventoryEntry, InventoryFile, StartingState } from "./types";
+import type { BuildFile, ChoiceDef, Element, InventoryEntry, InventoryFile, StartingState } from "./types";
+import { itemDisplayName } from "./display";
 
 const COINS = ["cp", "sp", "ep", "gp", "pp"] as const;
 
@@ -233,3 +234,77 @@ export function isEquipmentChoice(c: PendingChoice, get: (id: string) => Element
 
 /** The element a starting choice belongs to: the class or background it was reached from. */
 export const equipmentRoot = (c: PendingChoice): string => c.origin[0] ?? c.source;
+
+/** A line of what starting equipment holds, with what an option under it holds nested. */
+export interface EquipmentReading {
+  text: string;
+  /** Set for an option among others, so its name can be set apart from what it holds. */
+  option?: boolean;
+  children?: EquipmentReading[];
+}
+
+/**
+ * What an element's starting equipment is, read from the content rather than the build, so
+ * every option says what it holds whether or not it is picked: the fixed items and coin, then
+ * each choice with its options, nested as deep as the options go. An option that holds one thing
+ * is that thing; a choice of items left open by tags is "of your choice".
+ *
+ * `choices` are the element's equipment choices as the resolver offered them, since a class's
+ * are declared on a level; nested choices are read from their options' own `choices`.
+ */
+export function readStarting(
+  element: Element,
+  choices: { definition: ChoiceDef; options: { id: string }[] }[],
+  get: (id: string) => Element | undefined,
+): EquipmentReading[] {
+  return [
+    ...linesOf(element.equipment, get),
+    ...choices.flatMap((c) => readChoice(c.definition, c.options.map((o) => o.id), get, 3)),
+  ];
+}
+
+const itemName = (get: (id: string) => Element | undefined, id: string): string => itemDisplayName(get(id)?.name ?? id);
+
+function linesOf(lines: Element["equipment"], get: (id: string) => Element | undefined): EquipmentReading[] {
+  return (lines ?? []).flatMap((line): EquipmentReading[] => {
+    if (line.item) {
+      const name = line.name ? itemDisplayName(line.name) : itemName(get, line.item);
+      return [{ text: line.quantity && line.quantity > 1 ? `${line.quantity} × ${name}` : name }];
+    }
+    if (line.currency) {
+      const coins = COINS.filter((coin) => line.currency![coin]).map((coin) => `${line.currency![coin]} ${coin}`);
+      return coins.length ? [{ text: coins.join(", ") }] : [];
+    }
+    if (line.gold) {
+      const multiplier = line.gold.multiplier ?? 1;
+      const amount = line.gold.dice ? `${line.gold.dice}${multiplier === 1 ? "" : ` × ${multiplier}`}` : `${multiplier}`;
+      return [{ text: `Starting gold: ${amount} gp` }];
+    }
+    return [];
+  });
+}
+
+function readChoice(def: ChoiceDef, ids: string[] | undefined, get: (id: string) => Element | undefined, depth: number): EquipmentReading[] {
+  const count = def.count > 1 ? `${def.count} × ` : "";
+  // Items left open by a filter: the choice's name says what kind.
+  if (!ids?.length) return [{ text: `${count}${def.name ?? "Item"} of your choice` }];
+  const options = ids.map((id) => get(id)).filter((el): el is Element => !!el);
+  if (def.to === "inventory" || options.every((o) => o.kind === "item")) {
+    const names = ids.map((id) => itemName(get, id));
+    return [{ text: names.length === 1 ? `${count}${names[0]}` : `${choose(def.count)}: ${orList(names)}` }];
+  }
+  const read = options.map((option): EquipmentReading => {
+    const inner =
+      depth > 0
+        ? [...linesOf(option.equipment, get), ...(option.choices ?? []).flatMap((c) => readChoice(c, c.from.ids, get, depth - 1))]
+        : [];
+    // One thing is just that thing; the option's name would only restate it.
+    if (inner.length === 1 && !inner[0].children) return inner[0];
+    return { text: option.name, option: true, children: inner.length ? inner : undefined };
+  });
+  return [{ text: choose(def.count), children: read }];
+}
+
+const choose = (count: number): string => (count > 1 ? `Choose ${count}` : "Choose one");
+const orList = (names: string[]): string =>
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names.join("");

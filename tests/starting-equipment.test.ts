@@ -11,6 +11,7 @@ import {
   startingItems,
   sweepOrigin,
 } from "../src/core/inventory";
+import { readStarting } from "../src/core/starting-equipment";
 import { diceRange } from "../src/core/dice";
 import { validateElement } from "../src/core/content/validate";
 import { resolve } from "../src/core/resolver/resolve";
@@ -248,5 +249,76 @@ describe("moving and spending entries", () => {
     f = spendOneInventoryItem(f, 0);
     expect(f.items[0].quantity).toBe(1);
     expect(spendOneInventoryItem(f, 0).items).toEqual([]);
+  });
+});
+
+describe("readStarting", () => {
+  const items: Element[] = ["chain-mail", "shield", "javelin", "priests-pack", "explorers-pack"].map((id) => ({
+    id: `t:item:${id}`,
+    kind: "item",
+    name: id.replace(/-/g, " "),
+    source: "t",
+  }));
+  const option = (id: string, name: string, rest: Partial<Element>): Element => ({ id, kind: "equipment-option", name, source: "t", ...rest });
+  const elements: Element[] = [
+    ...items,
+    option("t:kit", "Equipment", {
+      equipment: [{ item: "t:item:chain-mail" }],
+      choices: [
+        { id: "t:kit:symbol", name: "Holy symbol", count: 1, to: "inventory", from: { kind: "item", tags: ["holy-symbol"] } },
+        { id: "t:kit:g1", count: 1, from: { kind: "equipment-option", ids: ["t:kit:1a", "t:kit:1b"] } },
+        { id: "t:kit:g2", count: 1, to: "inventory", from: { kind: "item", ids: ["t:item:priests-pack", "t:item:explorers-pack"] } },
+      ],
+    }),
+    option("t:kit:1a", "A martial weapon and shield", {
+      equipment: [{ item: "t:item:shield" }],
+      choices: [{ id: "t:kit:1a:pick", name: "Martial weapon", count: 1, to: "inventory", from: { kind: "item", tags: ["martial"] } }],
+    }),
+    option("t:kit:1b", "Five javelins", { equipment: [{ item: "t:item:javelin", quantity: 5 }] }),
+    option("t:gold", "Starting gold", { equipment: [{ gold: { dice: "5d4", multiplier: 10 } }] }),
+  ];
+  const get = (id: string): Element | undefined => elements.find((e) => e.id === id);
+  const top = {
+    definition: { id: "t:start", count: 1, from: { kind: "equipment-option", ids: ["t:kit", "t:gold"] } },
+    options: [{ id: "t:kit" }, { id: "t:gold" }],
+  };
+
+  it("lists what every option holds, nested, whether picked or not", () => {
+    const paladin: Element = { id: "t:paladin", kind: "class", name: "Paladin", source: "t" };
+    expect(readStarting(paladin, [top], get)).toEqual([
+      {
+        text: "Choose one",
+        children: [
+          {
+            text: "Equipment",
+            option: true,
+            children: [
+              { text: "Chain mail" },
+              { text: "Holy symbol of your choice" },
+              {
+                text: "Choose one",
+                children: [
+                  { text: "A martial weapon and shield", option: true, children: [{ text: "Shield" }, { text: "Martial weapon of your choice" }] },
+                  { text: "5 × Javelin" },
+                ],
+              },
+              { text: "Choose one: Priests pack or Explorers pack" },
+            ],
+          },
+          { text: "Starting gold: 5d4 × 10 gp" },
+        ],
+      },
+    ]);
+  });
+
+  it("reads fixed items and coin first", () => {
+    const sage: Element = {
+      id: "t:sage",
+      kind: "background",
+      name: "Sage",
+      source: "t",
+      equipment: [{ item: "t:item:shield", name: "battered shield" }, { currency: { gp: 10, sp: 5 } }],
+    };
+    expect(readStarting(sage, [], get)).toEqual([{ text: "Battered shield" }, { text: "5 sp, 10 gp" }]);
   });
 });
