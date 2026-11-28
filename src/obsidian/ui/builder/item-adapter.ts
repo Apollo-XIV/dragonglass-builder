@@ -71,3 +71,14 @@ export function costText(copper: number | undefined): string {
 }
 
 export const weightText = (weight: number | undefined): string => (weight === undefined ? "" : `${weight} lb`);
+
+const ITEM_ICONS = new Set([
+  "weapon", "armor", "shield", "ammunition", "tool", "gear", "pack", "potion", "light-source", "container",
+]);
+
+/** The `dg-item-` icon for an item's category, by its type, or its kind of gear when it has none. */
+export function itemIcon(item: ItemElement): string {
+  const type = item.itemType ?? (item.weapon ? "weapon" : item.armor ? "armor" : undefined);
+  if (type && ITEM_ICONS.has(type)) return `dg-item-${type}`;
+  return item.rarity && item.rarity !== "common" ? "dg-item-magic" : "dg-item-gear";
+}

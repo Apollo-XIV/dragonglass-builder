@@ -118,6 +118,18 @@ const ALIASES: Record<string, string> = {
   "dg-area-cylinder": "cylinder",
   "dg-area-emanation": "circle-dot-dashed",
 
+  "dg-item-weapon": "sword",
+  "dg-item-armor": "shirt",
+  "dg-item-shield": "shield",
+  "dg-item-ammunition": "bow-arrow",
+  "dg-item-tool": "hammer",
+  "dg-item-gear": "package",
+  "dg-item-pack": "backpack",
+  "dg-item-potion": "flask-conical",
+  "dg-item-light-source": "lamp",
+  "dg-item-container": "package-open",
+  "dg-item-magic": "wand-sparkles",
+
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",
   "dg-school-divination": "scan-eye",

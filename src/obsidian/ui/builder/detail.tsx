@@ -68,6 +68,11 @@ export interface DetailStrategy {
    * `undefined` says the reader has moved off; the pane may keep what it shows.
    */
   read?: (spec: DetailSpec | undefined) => void;
+  /**
+   * Somewhere to put a whole working surface, like the item picker, instead of a sheet over
+   * the screen. Absent where the layout has no sidebar.
+   */
+  panel?: { open: (title: string, body: ReactNode) => void; close: () => void };
 }
 
 function PlainRow({ title, subtitle, unverified, className, children }: InfoRowProps): ReactNode {

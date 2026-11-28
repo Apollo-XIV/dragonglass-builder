@@ -24,7 +24,7 @@ import { useSheet } from "../narrow/sheet";
 import { useBuildChange } from "./changes";
 import { ChoiceRow, PendingChoiceRow } from "./choice-row";
 import { FacetPicker } from "./facet-picker";
-import { costText, ITEM_FACETS, itemRows, weightText } from "./item-adapter";
+import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "./item-adapter";
 import { RolledField } from "./rolled-field";
 
 export function StartingEquipment({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
@@ -187,6 +187,7 @@ function ItemChoicePicker({
       nameOf={(r) => r.name}
       searchOf={(r) => r.tags}
       facets={ITEM_FACETS}
+      iconOf={(r) => itemIcon(r.element)}
       renderMeta={(r) => [weightText(r.weight), costText(r.value)].filter(Boolean).join(" · ")}
       added={added}
       single={choice.count === 1}

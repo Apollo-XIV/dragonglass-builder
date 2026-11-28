@@ -13,18 +13,19 @@ import type { Element, ExtraSpellPick, InventoryFile, SpellEntry } from "../../.
 import type { CharacterStore } from "../../../character-store";
 import { chooseAvatar, importAvatar } from "../../../avatar-actions";
 import { Avatar } from "../../avatar";
-import { usePlugin } from "../../context";
-import { addInventoryItem, isStackable, removeInventoryEntry, takeInventoryItem } from "../../../../core/index";
+import { usePlugin, useStoreVersion } from "../../context";
+import { addInventoryItem, isStackable, removeInventoryEntry } from "../../../../core/index";
 import { useSheet } from "../../narrow/sheet";
-import { DetailBody, InfoRow } from "../detail";
+import { DetailBody, InfoRow, useDetail } from "../detail";
 import { FacetPicker } from "../facet-picker";
 import { StartingEquipment } from "../starting-equipment";
-import { costText, ITEM_FACETS, itemRows, weightText } from "../item-adapter";
+import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "../item-adapter";
 import { useBuilderFeatures } from "../features";
 import { inheritedFilterOf, sourceRefOf } from "../model";
 import { usePicker, usePickerSlot, type PickerOption } from "../picker";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
+import { CurrencyFields, ItemDetail } from "../../inventory-editor";
 
 /** "Level 11: choose 1 spell of level 6" — what a class level unlocked outside its counts. */
 function describePick(pick: ExtraSpellPick): string {
@@ -226,14 +227,26 @@ export function SpellsSection({
   );
 }
 
-/** The facet picker over every item, writing each tap to the inventory as it happens. */
+/** The facet picker over every item. Each row stages a quantity and an Add button writes it. */
 export function ItemPickerSheet({ store, close }: { store: CharacterStore; close: () => void }): ReactNode {
+  useStoreVersion(store);
   const index = store.index!;
   const rows = useMemo(() => itemRows(index), [index]);
-  const [added, setAdded] = useState<Record<string, number>>({});
-  const read = useSheet();
+  const sheet = useSheet();
+  const detail = useDetail();
+  const [editing, setEditing] = useState<string | undefined>();
   const file = (): InventoryFile => store.data.inventory ?? { kind: "inventory", schemaVersion: 1, items: [] };
-  const bump = (id: string, d: 1 | -1): void => setAdded((a) => ({ ...a, [id]: Math.max(0, (a[id] ?? 0) + d) }));
+  const owned: Record<string, number> = {};
+  for (const e of file().items) if (e.id) owned[e.id] = (owned[e.id] ?? 0) + (e.quantity ?? 1);
+  if (editing)
+    return (
+      <>
+        <button className="dg-level-button is-multiclass" onClick={() => setEditing(undefined)}>
+          ← Back to items
+        </button>
+        <ItemDetail store={store} uid={editing} close={() => setEditing(undefined)} />
+      </>
+    );
   return (
     <FacetPicker
       rows={rows}
@@ -241,28 +254,24 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
       nameOf={(r) => r.name}
       searchOf={(r) => r.tags}
       facets={ITEM_FACETS}
+      iconOf={(r) => itemIcon(r.element)}
       renderMeta={(r) => [weightText(r.weight), costText(r.value)].filter(Boolean).join(" · ")}
-      added={added}
-      onAdd={(r) => {
-        store.update("inventory", addInventoryItem(file(), r.id, (i) => isStackable(index.get(i))));
-        bump(r.id, 1);
+      added={{}}
+      owned={owned}
+      onAdd={() => {}}
+      onStep={() => {}}
+      onAddMany={(r, quantity) => {
+        let next = file();
+        for (let n = 0; n < quantity; n++) next = addInventoryItem(next, r.id, (i) => isStackable(index.get(i)));
+        store.update("inventory", next);
       }}
-      onStep={(r, d) => {
-        store.update(
-          "inventory",
-          d > 0
-            ? addInventoryItem(file(), r.id, (i) => isStackable(index.get(i)))
-            : takeInventoryItem(file(), r.id),
-        );
-        bump(r.id, d);
+      onEdit={(r) => setEditing(file().items.find((e) => e.id === r.id)?.uid)}
+      onRead={(r) => {
+        const spec = { title: r.name, tag: r.tag, text: r.element.text as string | undefined, facts: factsOf(r.element) };
+        // Where there is a sidebar, read there: a sheet would cover the picker.
+        if (detail.read) detail.read(spec);
+        else sheet.open({ title: r.name, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
       }}
-      onRead={(r) =>
-        read.open({
-          title: r.name,
-          subtitle: r.tag,
-          body: () => <DetailBody spec={{ title: r.name, tag: r.tag, text: r.element.text as string | undefined, facts: factsOf(r.element) }} />,
-        })
-      }
       close={close}
     />
   );
@@ -275,8 +284,8 @@ export function EquipmentSection({
   store: CharacterStore;
   character: ResolvedCharacter;
 }): ReactNode {
-  const slot = usePickerSlot();
   const sheet = useSheet();
+  const detail = useDetail();
   const features = useBuilderFeatures();
   const index = store.index;
   if (!index) return null;
@@ -287,15 +296,19 @@ export function EquipmentSection({
       body: () => <CustomItemFlow store={store} close={sheet.close} />,
     });
 
+  // The sidebar where the layout has one, a sheet where it does not.
   const add = (): void =>
-    sheet.open({
-      title: "Add items",
-      body: () => <ItemPickerSheet store={store} close={sheet.close} />,
-    });
+    detail.panel
+      ? detail.panel.open("Add items", <ItemPickerSheet store={store} close={detail.panel.close} />)
+      : sheet.open({
+          title: "Add items",
+          body: () => <ItemPickerSheet store={store} close={sheet.close} />,
+        });
 
   return (
     <>
       <StartingEquipment store={store} character={character} />
+      <CurrencyFields store={store} />
       {character.inventory.map((item) => (
         <InfoRow
           key={`${item.element.id}-${item.index}`}
@@ -327,11 +340,10 @@ export function EquipmentSection({
       ))}
       <button
         className="dg-level-button is-multiclass"
-        onClick={() => slot.open(add)}
+        onClick={add}
       >
         + Add items
       </button>
-      {slot.node}
       {features.customItem ? (
         <button className="dg-level-button is-multiclass" onClick={addCustom}>
           + Custom item

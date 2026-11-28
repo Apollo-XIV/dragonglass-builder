@@ -41,8 +41,18 @@ export interface FacetPickerProps<Row> {
   onAdd: (row: Row) => void;
   /** The stepper on an added row, and a chip in the strip. */
   onStep: (row: Row, delta: 1 | -1) => void;
-  /** Hold: read the row. */
+  /** Hold: read the row. In `onAddMany` mode a tap reads it too. */
   onRead?: (row: Row) => void;
+  /** A category icon at the start of the row. */
+  iconOf?: (row: Row) => string | undefined;
+  /**
+   * Staged mode: every row carries its own quantity stepper and an Add button, so a tap
+   * on the row adds nothing. `owned` is what the sheet already holds by row id, and
+   * those rows get an edit button that calls `onEdit`.
+   */
+  onAddMany?: (row: Row, quantity: number) => void;
+  owned?: Record<string, number>;
+  onEdit?: (row: Row) => void;
   /** Take one row and be done: no quantities, no strip. */
   single?: boolean;
   initialFilter?: SourceFilter;
@@ -55,6 +65,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   const [filter, setFilter] = useState<SourceFilter>(props.initialFilter ?? {});
   const [open, setOpen] = useState<string | undefined>();
   const [limit, setLimit] = useState(WINDOW);
+  const [pending, setPending] = useState<Record<string, number>>({});
 
   const shown = useMemo(
     () =>
@@ -147,12 +158,29 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
           <FacetRow
             key={props.idOf(row)}
             name={props.nameOf(row)}
+            icon={props.iconOf?.(row)}
             meta={props.renderMeta?.(row)}
             count={added[props.idOf(row)] ?? 0}
             single={single}
             onAdd={() => props.onAdd(row)}
             onStep={(d) => props.onStep(row, d)}
             onRead={props.onRead ? () => props.onRead!(row) : undefined}
+            staged={
+              props.onAddMany
+                ? {
+                    quantity: pending[props.idOf(row)] ?? 1,
+                    owned: props.owned?.[props.idOf(row)] ?? 0,
+                    step: (d) =>
+                      setPending((p) => ({ ...p, [props.idOf(row)]: Math.max(1, (p[props.idOf(row)] ?? 1) + d) })),
+                    set: (n) => setPending((p) => ({ ...p, [props.idOf(row)]: n })),
+                    add: () => {
+                      props.onAddMany!(row, pending[props.idOf(row)] ?? 1);
+                      setPending(({ [props.idOf(row)]: _used, ...rest }) => rest);
+                    },
+                    edit: props.onEdit ? () => props.onEdit!(row) : undefined,
+                  }
+                : undefined
+            }
           />
         ))}
         {shown.length === 0 ? <p className="dg-muted">Nothing matches.</p> : null}
@@ -163,7 +191,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
         ) : null}
       </div>
 
-      {!single && addedRows.length > 0 ? (
+      {!single && !props.onAddMany && addedRows.length > 0 ? (
         <div className="dg-fp-strip" aria-label="Added">
           {addedRows.map(([id, n]) => {
             const row = byId.get(id);
@@ -187,14 +215,25 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
 
 function FacetRow({
   name,
+  icon,
   meta,
   count,
   single,
+  staged,
   onAdd,
   onStep,
   onRead,
 }: {
   name: string;
+  icon?: string;
+  staged?: {
+    quantity: number;
+    owned: number;
+    step: (delta: 1 | -1) => void;
+    set: (quantity: number) => void;
+    add: () => void;
+    edit?: () => void;
+  };
   meta?: ReactNode;
   count: number;
   single?: boolean;
@@ -202,17 +241,72 @@ function FacetRow({
   onStep: (delta: 1 | -1) => void;
   onRead?: () => void;
 }): ReactNode {
-  const className = count > 0 ? "dg-option dg-fp-row is-selected" : "dg-option dg-fp-row";
-  const { handlers } = useHold({ onTap: onAdd, onHold: onRead, className });
+  const lit = !staged && count > 0;
+  const className = lit ? "dg-option dg-fp-row is-selected" : "dg-option dg-fp-row";
+  const { handlers } = useHold({ onTap: staged ? (onRead ?? (() => {})) : onAdd, onHold: onRead, className });
+  const line = ["dg-fp-line", staged ? "is-staged" : "", staged && staged.owned > 0 ? "is-owned" : ""]
+    .filter(Boolean)
+    .join(" ");
+  // While the field is being typed in it may be empty or zero; the row only takes a whole number from 1.
+  const [draft, setDraft] = useState<string | undefined>();
   return (
-    <div className="dg-fp-line">
+    <div className={line}>
       <button {...handlers} style={handlers.style}>
+        {icon ? <Icon name={icon} className="dg-fp-icon" /> : null}
         <span className="dg-option-main">
-          <span className="dg-option-name">{name}</span>
+          <span className="dg-option-name">
+            {name}
+            {staged && staged.owned > 0 ? <span className="dg-fp-owned"> ×{staged.owned}</span> : null}
+          </span>
+          {staged && meta ? <span className="dg-fp-meta">{meta}</span> : null}
         </span>
-        {meta ? <span className="dg-fp-meta">{meta}</span> : null}
+        {!staged && meta ? <span className="dg-fp-meta">{meta}</span> : null}
       </button>
-      {!single && count > 0 ? (
+      {staged ? (
+        <div className="dg-fp-controls">
+          {staged.edit && staged.owned > 0 ? (
+            <button className="dg-fp-step dg-fp-edit" onClick={staged.edit}>
+              <Icon name="pencil" />
+              <span className="dg-sr-only"> Edit {name}</span>
+            </button>
+          ) : null}
+          {/* Where the card is wide the stepper shows; where it is not, a field takes its place. */}
+          <span className="dg-fp-stepper">
+            <button className="dg-fp-step" onClick={() => staged.step(-1)} disabled={staged.quantity <= 1}>
+              −<span className="dg-sr-only"> one {name}</span>
+            </button>
+            <span className="dg-fp-qty">{staged.quantity}</span>
+            <button className="dg-fp-step" onClick={() => staged.step(1)}>
+              +<span className="dg-sr-only"> one {name}</span>
+            </button>
+          </span>
+          <input
+            className="dg-fp-qty-field"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            aria-label={`Quantity of ${name}`}
+            value={draft ?? String(staged.quantity)}
+            onChange={(e) => {
+              const text = e.currentTarget.value;
+              setDraft(text);
+              const n = Math.floor(Number(text));
+              if (n >= 1) staged.set(n);
+            }}
+            onBlur={() => setDraft(undefined)}
+          />
+          <button
+            className="dg-fp-add"
+            onClick={() => {
+              setDraft(undefined);
+              staged.add();
+            }}
+          >
+            Add<span className="dg-sr-only"> {name}</span>
+          </button>
+        </div>
+      ) : null}
+      {!single && !staged && count > 0 ? (
         <span className="dg-fp-stepper">
           <button className="dg-fp-step" onClick={() => onStep(-1)}>
             −<span className="dg-sr-only"> one {name}</span>

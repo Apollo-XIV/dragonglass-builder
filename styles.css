@@ -4898,6 +4898,37 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-bottom-sheet {
   background: var(--d-surface);
 }
 
+.dg-b-detail.is-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+.dg-b-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--d-gap-tight);
+}
+.dg-b-panel-head h3 {
+  margin: 0;
+}
+.dg-b-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dg-b-panel-read {
+  flex: 0 1 40%;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--d-border);
+  padding-top: var(--d-gap-tight);
+}
+.dg-b-panel-read h4 {
+  margin: 0 0 var(--size-4-1);
+}
+
 .dg-b-detail h3 {
   margin: 0 0 var(--size-4-1);
 }
@@ -6381,7 +6412,93 @@ body.is-mobile .dg-ability-stepbar {
   flex: 0 0 auto;
   white-space: nowrap;
 }
+.dg-layout .dg-fp-icon {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  margin-right: 8px;
+}
+.dg-layout .dg-fp-owned {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+}
+/* Staged rows are one card on one line: icon, name over its cost, then quantity and Add. */
+.dg-layout .dg-fp {
+  container-type: inline-size;
+}
+.dg-layout .dg-fp-line.is-staged {
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px var(--size-4-2, 8px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.dg-layout .dg-fp-line.is-staged.is-owned {
+  border-color: var(--dg-accent);
+  background: var(--background-modifier-hover);
+}
+.dg-layout .dg-fp-line.is-staged > .dg-fp-row.dg-fp-row {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  justify-content: flex-start;
+  text-align: left;
+}
+.dg-layout .dg-fp-line.is-staged .dg-option-main {
+  flex: 1 1 auto;
+  align-items: flex-start;
+}
+.dg-layout .dg-fp-line.is-staged .dg-option-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-layout .dg-fp-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dg-layout .dg-fp-controls > .dg-fp-add.dg-fp-add {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+.dg-layout .dg-fp-controls > .dg-fp-edit {
+  min-width: 44px;
+  min-height: 44px;
+}
+.dg-layout .dg-fp-qty-field.dg-fp-qty-field {
+  width: 3.5em;
+  min-height: 44px;
+  padding: 0 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* Room for the whole stepper, or only for a field. */
+.dg-layout .dg-fp-controls .dg-fp-stepper {
+  display: none;
+}
+@container (min-width: 460px) {
+  .dg-layout .dg-fp-controls .dg-fp-stepper {
+    display: flex;
+  }
+  .dg-layout .dg-fp-qty-field.dg-fp-qty-field {
+    display: none;
+  }
+}
 @media (min-width: 900px) {
+  .dg-layout .dg-fp-controls > .dg-fp-add.dg-fp-add,
+  .dg-layout .dg-fp-qty-field.dg-fp-qty-field {
+    min-height: 32px;
+  }
   .dg-layout .dg-fp-line > .dg-fp-row,
   .dg-layout .dg-fp-stepper .dg-fp-step {
     min-height: 32px;

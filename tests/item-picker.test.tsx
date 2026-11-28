@@ -59,6 +59,22 @@ describe("the facet picker", () => {
     expect(out).toContain("Item 1 ×2");
   });
 
+  it("staged: every row has a stepper and an Add button, and owned rows an edit button", () => {
+    const out = html({
+      rows: [row(1), row(2)],
+      onAddMany: () => {},
+      onEdit: () => {},
+      owned: { "i:1": 3 },
+      iconOf: () => "dg-item-gear",
+    });
+    expect(out.match(/dg-fp-stepper/g)).toHaveLength(2);
+    expect(out.match(/dg-fp-add/g)).toHaveLength(2);
+    expect(out.match(/dg-fp-qty-field/g)).toHaveLength(2);
+    expect(out.match(/dg-fp-edit/g)).toHaveLength(1);
+    expect(out).toContain("dg-fp-icon");
+    expect(out).not.toContain("dg-fp-strip");
+  });
+
   it("shows neither stepper nor strip when choosing one", () => {
     const out = html({ added: { "i:1": 2 }, single: true });
     expect(out).not.toContain("dg-fp-stepper");
