@@ -222,7 +222,7 @@ export function ItemDetail({
   const equippable = canEquip(item) || item.equipped;
 
   return (
-    <div className="dg-inv-detail">
+    <div className={compact ? "dg-inv-detail is-compact" : "dg-inv-detail"}>
       {!compact && typeof element.text === "string" ? <p className="dg-inv-text">{element.text}</p> : null}
       <Group>
         {compact ? null : (
@@ -274,7 +274,7 @@ export function ItemDetail({
         </label>
       </Group>
       <OriginNote store={store} entry={entry} />
-      <div className="dg-inv-actions">
+      <div className={compact ? "dg-inv-actions is-compact" : "dg-inv-actions"}>
         {element.itemType === "consumable" ? (
           <button
             className="dg-add-button is-primary"
@@ -301,16 +301,19 @@ export function ItemDetail({
             Edit
           </button>
         ) : null}
-        <button
-          className="dg-add-button is-destructive"
-          onClick={() => {
-            editor.remove(index);
-            close();
-          }}
-        >
-          <Icon name="trash-2" />
-          Remove
-        </button>
+        {/* A table row has a Remove of its own. */}
+        {compact ? null : (
+          <button
+            className="dg-add-button is-destructive"
+            onClick={() => {
+              editor.remove(index);
+              close();
+            }}
+          >
+            <Icon name="trash-2" />
+            Remove
+          </button>
+        )}
       </div>
     </div>
   );

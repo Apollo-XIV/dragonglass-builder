@@ -6628,6 +6628,13 @@ body.is-mobile .dg-ability-stepbar {
   flex-direction: column;
   gap: 16px;
 }
+/* Under a table row: as wide as a form reads well, with nothing to separate when it has no actions. */
+.dg-inv-detail.is-compact {
+  max-width: 560px;
+}
+.dg-inv-actions.is-compact:empty {
+  display: none;
+}
 .dg-inv-detail .dg-inv-text {
   margin: 0;
 }
