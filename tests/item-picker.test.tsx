@@ -87,6 +87,18 @@ describe("the facet picker", () => {
     expect(out).not.toContain("Item 2");
   });
 
+  it("drops a seeded filter no row can match, rather than open on nothing", () => {
+    const out = html({ rows: [row(1)], initialFilter: { "ruleset:2024": "include" } });
+    expect(out).toContain("Item 1");
+  });
+
+  it("names the book only where two rows share a name", () => {
+    const twin: ItemRow = { ...row(2), name: "Item 1", source: { id: "srd24", label: "SRD 5.2", name: "SRD 5.2", ruleset: "2024" } };
+    const out = html({ rows: [row(1), twin, row(3)], sourceOf: (r) => r.source?.label });
+    expect(out.match(/dg-fp-source/g)).toHaveLength(2);
+    expect(out).toContain("SRD 5.2");
+  });
+
   it("keeps the facet chips on one scrolling line", () => {
     const css = readFileSync("styles.css", "utf8");
     expect(css).toMatch(/\.dg-fp-facets \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto/s);
