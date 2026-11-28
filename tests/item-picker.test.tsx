@@ -67,7 +67,7 @@ describe("the facet picker", () => {
       iconOf: () => "dg-item-gear",
     });
     expect(out.match(/dg-fp-stepper/g)).toHaveLength(2);
-    expect(out.match(/dg-fp-add/g)).toHaveLength(2);
+    expect(out.match(/"dg-fp-add"/g)).toHaveLength(2);
     expect(out.match(/dg-fp-qty-field/g)).toHaveLength(2);
     expect(out).toContain("dg-fp-icon");
     expect(out).not.toContain("dg-fp-strip");
