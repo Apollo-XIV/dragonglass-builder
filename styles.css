@@ -6838,3 +6838,180 @@ body.is-mobile .dg-ability-stepbar {
     min-height: 36px;
   }
 }
+
+/* The item form: a name, then cards of rows with the label on the left and the control on
+ * the right, and a footer that stays in reach while the sheet scrolls. Controls inside a
+ * card are wells (a fill, no border); the card is the one with the edge. */
+.dg-ci-form.dg-wizard {
+  gap: 16px;
+}
+.dg-layout .dg-ci-name {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-m, 8px);
+  background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  font-size: 1.25em;
+  font-weight: 600;
+}
+.dg-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dg-form-group-label {
+  margin: 0 0 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dg-form-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l, 12px);
+  overflow: hidden;
+}
+.dg-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+}
+.dg-form-row + .dg-form-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.dg-form-row.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.dg-form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-weight: 500;
+}
+.dg-form-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 400;
+}
+.dg-form-row > .checkbox-container {
+  flex: none;
+}
+.dg-layout .dg-form-text,
+.dg-layout .dg-form-select,
+.dg-layout .dg-form-number input,
+.dg-layout .dg-form-textarea,
+.dg-layout .dg-ci-mod select,
+.dg-layout .dg-ci-mod-value {
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--radius-s, 6px);
+  /* The colour alone: a select's arrow is Obsidian's background image. */
+  background-color: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  box-shadow: none;
+  color: var(--text-normal);
+}
+.dg-layout .dg-form-text {
+  flex: 0 1 60%;
+  width: 60%;
+  min-width: 0;
+  padding: 0 10px;
+  text-align: right;
+}
+.dg-layout .dg-form-select {
+  flex: 0 1 60%;
+  width: 60%;
+  min-width: 0;
+  text-align-last: right;
+}
+.dg-form-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dg-layout .dg-form-number input {
+  width: 5.5em;
+  padding: 0 10px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dg-form-unit {
+  color: var(--text-muted);
+}
+/* A unit after the field is a fixed width, so fields with different units still line up. */
+.dg-form-number input + .dg-form-unit {
+  min-width: 1.4em;
+}
+.dg-layout .dg-form-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  font-family: inherit;
+  resize: vertical;
+}
+.dg-ci-mods .dg-text-button {
+  margin-left: -6px;
+}
+.dg-ci-mod {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5em 36px;
+  grid-template-areas: "target target target" "op value remove";
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.dg-layout .dg-ci-mod-target {
+  grid-area: target;
+  width: 100%;
+}
+.dg-layout .dg-ci-mod-op {
+  grid-area: op;
+  width: 100%;
+}
+.dg-layout .dg-ci-mod-value {
+  grid-area: value;
+  width: 100%;
+  padding: 0 10px;
+  text-align: right;
+}
+.dg-layout .dg-ci-mod-remove {
+  grid-area: remove;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-layout .dg-ci-mod-remove:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-error);
+}
+.dg-ci-form .dg-ci-group {
+  margin-bottom: 0;
+}
+.dg-ci-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--size-4-2));
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px 0 var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}

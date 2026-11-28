@@ -188,6 +188,12 @@ function ItemForm({
   const set = <K extends keyof ItemDraft>(key: K, value: ItemDraft[K]): void => setDraft((d) => ({ ...d, [key]: value }));
   const form = ITEM_FORMS[draft.type];
   const paths = store.index?.allStatPaths() ?? [];
+  const own = form.fields.filter((f) => f.id !== "bonus");
+  const bonus = form.fields.some((f) => f.id === "bonus");
+  // Mundane things keep the magic folded away; anything already magic opens on it.
+  const [magic, setMagic] = useState(
+    () => draft.type === "magic" || !!initial.rarity || initial.attunement || !!initial.bonus || !!initial.charges,
+  );
 
   const save = (): void => {
     const file = store.data.inventory ?? emptyFile();
@@ -223,102 +229,106 @@ function ItemForm({
           backTo="new item"
         />
       )}
+      <input
+        className="dg-ci-name"
+        type="text"
+        placeholder="Item name"
+        aria-label="Name"
+        value={draft.name}
+        onChange={(e) => set("name", e.currentTarget.value)}
+      />
       {scratch ? (
-        <label className="dg-field">
-          <span>Type</span>
-          <select
-            className="dg-select"
+        <Group label="Type">
+          <ChipRow
+            label="Type"
+            options={ITEM_FORM_TYPES.map((t) => ({ value: t, label: ITEM_FORMS[t].label }))}
             value={draft.type}
-            onChange={(e) => {
-              const type = e.currentTarget.value as ItemFormType;
-              setDraft({ ...blankDraft(type), name: draft.name, weight: draft.weight, valueGp: draft.valueGp, text: draft.text });
-            }}
-          >
-            {ITEM_FORM_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {ITEM_FORMS[t].label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(type) =>
+              setDraft({ ...blankDraft(type as ItemFormType), name: draft.name, weight: draft.weight, valueGp: draft.valueGp, text: draft.text })
+            }
+            bare
+          />
+        </Group>
       ) : null}
-      <label className="dg-field">
-        <span>Name</span>
-        <input type="text" value={draft.name} onChange={(e) => set("name", e.currentTarget.value)} />
-      </label>
-      {form.fields.map((field) => (
-        <Field key={field.id} field={field} draft={draft} set={set} />
-      ))}
-      <label className="dg-field">
-        <span>Weight (lb)</span>
-        <input type="number" min={0} step="any" value={draft.weight} onChange={(e) => set("weight", Number(e.currentTarget.value) || 0)} />
-      </label>
-      <label className="dg-field">
-        <span>Value (gp)</span>
-        <input type="number" min={0} step="any" value={draft.valueGp} onChange={(e) => set("valueGp", Number(e.currentTarget.value) || 0)} />
-      </label>
-      {draft.type === "consumable" && !edit ? (
-        <label className="dg-field">
-          <span>Quantity</span>
-          <input type="number" min={1} value={quantity} onChange={(e) => setQuantity(Math.max(1, Math.floor(Number(e.currentTarget.value)) || 1))} />
-        </label>
-      ) : null}
-      <label className="dg-field">
-        <span>{draft.type === "consumable" ? "Effect" : "Description"}</span>
-        <textarea className="dg-textarea" rows={3} value={draft.text} onChange={(e) => set("text", e.currentTarget.value)} />
-      </label>
-      <label className="dg-field">
-        <span>Rarity</span>
-        <select className="dg-select" value={draft.rarity} onChange={(e) => set("rarity", e.currentTarget.value)}>
-          <option value="">None</option>
-          {RARITIES.map((r) => (
-            <option key={r} value={r}>
-              {r.replace("-", " ")}
-            </option>
+      {own.length ? (
+        <Group label={form.label}>
+          {own.map((field) => (
+            <Field key={field.id} field={field} draft={draft} set={set} />
           ))}
-        </select>
-      </label>
-      <label className="dg-field dg-inv-check">
-        <input type="checkbox" checked={draft.attunement} onChange={(e) => set("attunement", e.currentTarget.checked)} />
-        <span>Requires attunement</span>
-      </label>
-      <label className="dg-field dg-inv-check">
-        <input type="checkbox" checked={draft.requiresEquipped} onChange={(e) => set("requiresEquipped", e.currentTarget.checked)} />
-        <span>Only while equipped</span>
-      </label>
-      <div className="dg-field">
-        <span>Charges</span>
-        <input
-          type="number"
-          min={0}
-          value={draft.charges?.max ?? 0}
-          onChange={(e) => {
-            const max = Math.max(0, Math.floor(Number(e.currentTarget.value)) || 0);
-            set("charges", max ? { max, on: draft.charges?.on ?? "dawn" } : undefined);
-          }}
-        />
-        {draft.charges ? (
-          <select
-            className="dg-select is-inline"
-            value={draft.charges.on}
-            onChange={(e) => set("charges", { max: draft.charges!.max, on: e.currentTarget.value as never })}
-          >
-            {CHARGE_RECHARGES.map((on) => (
-              <option key={on} value={on}>
-                {on === "never" ? "never recharges" : `recharges at ${on.replace("-", " ")}`}
-              </option>
-            ))}
-          </select>
-        ) : null}
-      </div>
-      <ModifierList paths={paths} modifiers={draft.modifiers} onChange={(m) => set("modifiers", m)} />
-      {base ? (
-        <label className="dg-field dg-inv-check">
-          <input type="checkbox" checked={linked} onChange={(e) => setLinked(e.currentTarget.checked)} />
-          <span>Keep linked to {base.name}</span>
-        </label>
+        </Group>
       ) : null}
-      <div className="dg-sheet-actions">
+      <Group label="Details">
+        <NumberRow label="Weight" unit="lb" value={draft.weight} onChange={(n) => set("weight", n)} />
+        <NumberRow label="Value" unit="gp" value={draft.valueGp} onChange={(n) => set("valueGp", n)} />
+        {draft.type === "consumable" && !edit ? (
+          <NumberRow label="Quantity" value={quantity} min={1} whole onChange={(n) => setQuantity(Math.max(1, n))} />
+        ) : null}
+        <label className="dg-form-row is-stacked">
+          <span className="dg-form-label">{draft.type === "consumable" ? "Effect" : "Description"}</span>
+          <textarea
+            className="dg-form-textarea"
+            rows={3}
+            placeholder={draft.type === "consumable" ? "What happens when it is used" : "What it looks like, what it does"}
+            value={draft.text}
+            onChange={(e) => set("text", e.currentTarget.value)}
+          />
+        </label>
+        {base ? (
+          <Toggle
+            label={`Keep linked to ${itemDisplayName(base.name)}`}
+            hint="Changes to the original still reach this one"
+            checked={linked}
+            onChange={setLinked}
+          />
+        ) : null}
+      </Group>
+      {magic ? (
+        <Group label="Magic">
+          <ChipRow
+            label="Rarity"
+            options={[{ value: "", label: "None" }, ...RARITIES.map((r) => ({ value: r, label: pretty(r) }))]}
+            value={draft.rarity}
+            onChange={(r) => set("rarity", r)}
+          />
+          {bonus ? <NumberRow label="Magic bonus" prefix="+" value={draft.bonus} whole onChange={(n) => set("bonus", n)} /> : null}
+          <Toggle label="Requires attunement" checked={draft.attunement} onChange={(v) => set("attunement", v)} />
+          <NumberRow
+            label="Charges"
+            value={draft.charges?.max ?? 0}
+            whole
+            onChange={(max) => set("charges", max > 0 ? { max, on: draft.charges?.on ?? "dawn" } : undefined)}
+          />
+          {draft.charges ? (
+            <ChipRow
+              label="Recharges"
+              options={CHARGE_RECHARGES.map((on) => ({ value: on, label: pretty(on) }))}
+              value={draft.charges.on}
+              onChange={(on) => set("charges", { max: draft.charges!.max, on: on as never })}
+            />
+          ) : null}
+        </Group>
+      ) : (
+        <div className="dg-ci-group">
+          <button className="dg-ci-row" onClick={() => setMagic(true)}>
+            <Icon name="dg-item-magic" className="dg-ci-badge" />
+            <span className="dg-ci-text">
+              <span className="dg-ci-label">Make it magic</span>
+              <span className="dg-ci-hint">Rarity, attunement, charges{bonus ? ", a +N bonus" : ""}</span>
+            </span>
+            <Icon name="plus" className="dg-ci-chevron" />
+          </button>
+        </div>
+      )}
+      <Group label="Effects">
+        <Toggle
+          label="Only while equipped"
+          hint="Its changes apply only while it is equipped"
+          checked={draft.requiresEquipped}
+          onChange={(v) => set("requiresEquipped", v)}
+        />
+        <ModifierList paths={paths} modifiers={draft.modifiers} onChange={(m) => set("modifiers", m)} />
+      </Group>
+      <div className="dg-ci-footer">
         <button className="dg-sheet-button" onClick={exit ?? close}>
           Cancel
         </button>
@@ -329,6 +339,136 @@ function ItemForm({
     </div>
   );
 }
+
+/** "very-rare" as "Very rare", "short-rest" as "Short rest". */
+const pretty = (value: string): string => {
+  const words = value.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** A labelled card of rows. */
+function Group({ label, children }: { label: string; children: ReactNode }): ReactNode {
+  return (
+    <section className="dg-form-group">
+      <h6 className="dg-form-group-label">{label}</h6>
+      <div className="dg-form-card">{children}</div>
+    </section>
+  );
+}
+
+/** A number with its unit beside it, right-aligned the way a value reads. */
+function NumberRow({
+  label,
+  value,
+  onChange,
+  unit,
+  prefix,
+  min = 0,
+  whole,
+}: {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  unit?: string;
+  prefix?: string;
+  min?: number;
+  whole?: boolean;
+}): ReactNode {
+  return (
+    <label className="dg-form-row">
+      <span className="dg-form-label">{label}</span>
+      <span className="dg-form-number">
+        {prefix ? <span className="dg-form-unit">{prefix}</span> : null}
+        <input
+          type="number"
+          inputMode={whole ? "numeric" : "decimal"}
+          min={min}
+          step={whole ? 1 : "any"}
+          value={value}
+          onChange={(e) => {
+            const n = Number(e.currentTarget.value) || 0;
+            onChange(whole ? Math.floor(n) : n);
+          }}
+        />
+        {unit ? <span className="dg-form-unit">{unit}</span> : null}
+      </span>
+    </label>
+  );
+}
+
+/** Obsidian's own switch, so it looks like every other toggle in the app. */
+function Toggle({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}): ReactNode {
+  return (
+    <div className="dg-form-row">
+      <span className="dg-form-label">
+        {label}
+        {hint ? <span className="dg-form-hint">{hint}</span> : null}
+      </span>
+      <div
+        className={checked ? "checkbox-container is-enabled" : "checkbox-container"}
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        tabIndex={0}
+        onClick={() => onChange(!checked)}
+        onKeyDown={(e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            onChange(!checked);
+          }
+        }}
+      >
+        <input type="checkbox" checked={checked} readOnly tabIndex={-1} />
+      </div>
+    </div>
+  );
+}
+
+/** A few options as chips; `bare` leaves out the label when the group already says it. */
+function ChipRow({
+  label,
+  options,
+  value,
+  onChange,
+  bare,
+}: {
+  label: string;
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+  bare?: boolean;
+}): ReactNode {
+  return (
+    <div className="dg-form-row is-stacked" role="group" aria-label={label}>
+      {bare ? null : <span className="dg-form-label">{label}</span>}
+      <span className="dg-segmented">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            className={value === o.value ? "dg-n-chip is-active" : "dg-n-chip"}
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** Up to this many options read as chips; more go in a menu. */
+const CHIP_LIMIT = 6;
 
 function Field({
   field,
@@ -341,55 +481,72 @@ function Field({
 }): ReactNode {
   const value = draft[field.id];
   if (field.kind === "bool")
+    return <Toggle label={field.label} checked={value === true} onChange={(v) => set(field.id, v as never)} />;
+  if (field.kind === "select") {
+    const options = field.options ?? [];
+    if (options.length <= CHIP_LIMIT)
+      return (
+        <ChipRow
+          label={field.label}
+          options={options.map((o) => ({ value: o, label: pretty(o) }))}
+          value={String(value ?? "")}
+          onChange={(v) => set(field.id, v as never)}
+        />
+      );
     return (
-      <label className="dg-field dg-inv-check">
-        <input type="checkbox" checked={value === true} onChange={(e) => set(field.id, e.currentTarget.checked as never)} />
-        <span>{field.label}</span>
-      </label>
-    );
-  if (field.kind === "select")
-    return (
-      <label className="dg-field">
-        <span>{field.label}</span>
-        <select className="dg-select" value={String(value ?? "")} onChange={(e) => set(field.id, e.currentTarget.value as never)}>
+      <label className="dg-form-row">
+        <span className="dg-form-label">{field.label}</span>
+        <select className="dropdown dg-form-select" value={String(value ?? "")} onChange={(e) => set(field.id, e.currentTarget.value as never)}>
           <option value="">None</option>
-          {field.options?.map((o) => (
+          {options.map((o) => (
             <option key={o} value={o}>
-              {o}
+              {pretty(o)}
             </option>
           ))}
         </select>
       </label>
     );
+  }
   if (field.kind === "dex")
     return (
-      <label className="dg-field">
-        <span>{field.label}</span>
-        <select
-          className="dg-select is-inline"
+      <>
+        <ChipRow
+          label={field.label}
+          options={[
+            { value: "full", label: "All of it" },
+            { value: "cap", label: "Up to a cap" },
+            { value: "none", label: "None" },
+          ]}
           value={draft.dexMax === undefined ? "full" : draft.dexMax === null ? "none" : "cap"}
-          onChange={(e) => set("dexMax", e.currentTarget.value === "full" ? undefined : e.currentTarget.value === "none" ? null : 2)}
-        >
-          <option value="full">all of it</option>
-          <option value="cap">up to a cap</option>
-          <option value="none">none</option>
-        </select>
+          onChange={(v) => set("dexMax", v === "full" ? undefined : v === "none" ? null : 2)}
+        />
         {typeof draft.dexMax === "number" ? (
-          <input type="number" value={draft.dexMax} onChange={(e) => set("dexMax", Number(e.currentTarget.value) || 0)} />
+          <NumberRow label="Dex cap" prefix="+" value={draft.dexMax} whole onChange={(n) => set("dexMax", n)} />
         ) : null}
-      </label>
+      </>
     );
+  if (field.kind === "number")
+    return <NumberRow label={field.label} value={Number(value ?? 0)} whole onChange={(n) => set(field.id, n as never)} />;
   return (
-    <label className="dg-field">
-      <span>{field.label}</span>
+    <label className="dg-form-row">
+      <span className="dg-form-label">{field.label}</span>
       <input
-        type={field.kind === "number" ? "number" : "text"}
+        className="dg-form-text"
+        type="text"
+        placeholder={FIELD_HINTS[field.id] ?? ""}
         value={String(value ?? "")}
-        onChange={(e) => set(field.id, (field.kind === "number" ? Number(e.currentTarget.value) || 0 : e.currentTarget.value) as never)}
+        onChange={(e) => set(field.id, e.currentTarget.value as never)}
       />
     </label>
   );
 }
+
+/** What a text field takes, shown while it is empty. */
+const FIELD_HINTS: Partial<Record<keyof ItemDraft, string>> = {
+  damage: "1d8",
+  properties: "finesse, light",
+  range: "80/320",
+};
 
 /** Hand-written modifiers, for items that fit no form: a stat picked by its readable name. */
 function ModifierList({
@@ -404,11 +561,14 @@ function ModifierList({
   const patch = (i: number, change: Partial<Modifier>): void =>
     onChange(modifiers.map((m, j) => (j === i ? { ...m, ...change } : m)));
   return (
-    <div className="dg-field dg-ci-mods">
-      <span>Changes</span>
+    <div className="dg-form-row is-stacked dg-ci-mods">
+      <span className="dg-form-label">
+        Changes
+        <span className="dg-form-hint">Stats it changes that the form above doesn't cover</span>
+      </span>
       {modifiers.map((m, i) => (
         <div key={i} className="dg-ci-mod">
-          <select className="dg-select is-inline" value={m.target} onChange={(e) => patch(i, { target: e.currentTarget.value })}>
+          <select className="dropdown dg-ci-mod-target" value={m.target} onChange={(e) => patch(i, { target: e.currentTarget.value })}>
             {!paths.some((p) => p.key.replace("*", "walk") === m.target) ? <option value={m.target}>{m.target}</option> : null}
             {paths.map((p) => (
               <option key={p.key} value={p.key.replace("*", "walk")}>
@@ -416,14 +576,29 @@ function ModifierList({
               </option>
             ))}
           </select>
-          <select className="dg-select is-inline" value={m.op} onChange={(e) => patch(i, { op: e.currentTarget.value as Modifier["op"] })}>
-            <option value="add">add</option>
-            <option value="base">base (competes, highest wins)</option>
-            <option value="min">at least</option>
+          <select className="dropdown dg-ci-mod-op" value={m.op} onChange={(e) => patch(i, { op: e.currentTarget.value as Modifier["op"] })}>
+            <option value="add">Add</option>
+            <option value="base">Base (highest wins)</option>
+            <option value="min">At least</option>
           </select>
-          <input type="text" value={String(m.value ?? "")} onChange={(e) => patch(i, { value: e.currentTarget.value.trim() === "" || Number.isNaN(Number(e.currentTarget.value)) ? e.currentTarget.value : Number(e.currentTarget.value) })} placeholder="1 or an expression" />
-          <button className="dg-row-remove" onClick={() => onChange(modifiers.filter((_, j) => j !== i))}>
-            ×<span className="dg-sr-only"> remove this change</span>
+          <input
+            className="dg-ci-mod-value"
+            type="text"
+            value={String(m.value ?? "")}
+            onChange={(e) =>
+              patch(i, {
+                value:
+                  e.currentTarget.value.trim() === "" || Number.isNaN(Number(e.currentTarget.value))
+                    ? e.currentTarget.value
+                    : Number(e.currentTarget.value),
+              })
+            }
+            placeholder="1"
+            aria-label="Value"
+          />
+          <button className="dg-ci-mod-remove" onClick={() => onChange(modifiers.filter((_, j) => j !== i))}>
+            <Icon name="x" />
+            <span className="dg-sr-only"> Remove this change</span>
           </button>
         </div>
       ))}
