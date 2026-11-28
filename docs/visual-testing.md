@@ -33,7 +33,9 @@ This works on a headless machine (KDE Plasma 6 / Wayland) with no one at the scr
 
    Give it about ten seconds; `curl -s localhost:9222/json` lists a page titled
    `vault - Obsidian` when it is ready. Obsidian is single-instance, so if the user has one
-   running it will hand off to that instead: check `pgrep -a obsidian` first.
+   running it will hand off to that instead (and open a window in it): check
+   `ps -eo pid,args | grep -E "[o]bsidian-"` first. `pgrep obsidian` misses it where the
+   process is named `electron`, as on NixOS.
 
 5. **Drive it** with `scripts/obsidian-cdp.mjs`, which evaluates JS in the window and can save
    a screenshot (read the PNG with the Read tool):
