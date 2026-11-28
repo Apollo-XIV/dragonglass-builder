@@ -6500,7 +6500,6 @@ body.is-mobile .dg-ability-stepbar {
 }
 .dg-layout .dg-fp-line.is-staged.is-owned {
   border-color: var(--dg-accent);
-  background: var(--background-modifier-hover);
 }
 .dg-layout .dg-fp-line.is-staged > .dg-fp-row.dg-fp-row {
   flex: 1 1 0;
@@ -6530,11 +6529,18 @@ body.is-mobile .dg-ability-stepbar {
 }
 .dg-layout .dg-fp-controls > .dg-fp-add.dg-fp-add {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 14px 0 10px;
   background: var(--interactive-accent);
   color: var(--text-on-accent);
   font-weight: 600;
+}
+.dg-layout .dg-fp-add .svg-icon {
+  width: 1rem;
+  height: 1rem;
 }
 .dg-layout .dg-fp-qty-field.dg-fp-qty-field {
   width: 3.5em;
@@ -6542,6 +6548,47 @@ body.is-mobile .dg-ability-stepbar {
   padding: 0 4px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+/*
+ * Where the card is narrow, the quantity and Add are one joined control, a field and a plus
+ * on one tinted pill, so the name and its glance keep most of the card.
+ */
+@container (max-width: 459px) {
+  .dg-layout .dg-fp-controls {
+    gap: 0;
+    border-radius: var(--radius-m);
+    background: var(--background-modifier-hover);
+    overflow: hidden;
+  }
+  .dg-layout .dg-fp-qty-field.dg-fp-qty-field {
+    width: 2.6em;
+    min-height: 40px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .dg-layout .dg-fp-controls > .dg-fp-add.dg-fp-add {
+    justify-content: center;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .dg-layout .dg-fp-add .svg-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+  /* Hidden but still read, so the button is still "Add Longsword". */
+  .dg-layout .dg-fp-add-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 }
 /* Room for the whole stepper, or only for a field. */
 .dg-layout .dg-fp-controls .dg-fp-stepper {
@@ -7081,6 +7128,18 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout .dg-fp-meta {
   min-width: 0;
   max-width: 100%;
+}
+/* A narrow card has room for its name but not a whole glance on one line: give it two. */
+@container (max-width: 459px) {
+  .dg-layout .dg-fp-line.is-staged .dg-fp-meta,
+  .dg-layout .dg-fp-line.is-staged .dg-fp-meta .dg-glance {
+    white-space: normal;
+  }
+  .dg-layout .dg-fp-line.is-staged .dg-fp-meta .dg-glance {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 .dg-item-cell {
   display: flex;

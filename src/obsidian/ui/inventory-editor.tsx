@@ -167,7 +167,9 @@ function entryNotes(item: ResolvedItem): string[] {
  */
 function OriginNote({ store, entry }: { store: CharacterStore; entry: InventoryEntry }): ReactNode {
   if (!entry.origin) return null;
-  const from = store.index?.get(entry.origin.element)?.name;
+  // The entry records the option that gave it ("Equipment"); the class or background it was reached from reads better.
+  const giver = store.resolved?.elements.find((e) => e.id === entry.origin!.element);
+  const from = store.index?.get(giver?.origin[0] ?? entry.origin.element)?.name;
   return (
     <p className="dg-inv-origin">
       <Icon name="dg-item-pack" />

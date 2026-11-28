@@ -319,7 +319,9 @@ function FacetRow({
               staged.add();
             }}
           >
-            Add<span className="dg-sr-only"> {name}</span>
+            <Icon name="plus" />
+            <span className="dg-fp-add-label">Add</span>
+            <span className="dg-sr-only"> {name}</span>
           </button>
         </div>
       ) : null}
