@@ -428,6 +428,8 @@ export function ReadRow({
   title,
   titleSuffix,
   subtitle,
+  meta,
+  icon,
   lead,
   text,
   fluff,
@@ -448,6 +450,10 @@ export function ReadRow({
   unverified?: readonly string[];
   /** "Wizard 1 · Class feature". */
   subtitle?: string;
+  /** Drawn in the row in place of the subtitle, which the sheet still uses: an item's glance. */
+  meta?: ReactNode;
+  /** An icon before the title, saying what kind of thing the row is. */
+  icon?: string;
   /** Icons that begin the subtitle in the row; the sheet reads their labels as text instead. */
   lead?: readonly Lead[];
   text?: string;
@@ -479,13 +485,16 @@ export function ReadRow({
 
   return (
     <div {...handlers} style={handlers.style}>
+      {icon ? <Icon name={icon} className="dg-read-icon" /> : null}
       <span className="dg-read-main">
         <span className="dg-read-title">
           {title}
           <ProvenanceMark notes={unverified} />
           {titleSuffix ? <span className="dg-read-title-suffix">{titleSuffix}</span> : null}
         </span>
-        {subtitle || lead?.length ? (
+        {meta ? (
+          <span className="dg-read-subtitle">{meta}</span>
+        ) : subtitle || lead?.length ? (
           <span className="dg-read-subtitle">
             {(lead ?? []).map((l, i) => (
               <Fragment key={l.label}>

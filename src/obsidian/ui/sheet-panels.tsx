@@ -14,7 +14,9 @@ import type {
 } from "../../core/resolver/resolved";
 import { describeEvent, event } from "../../core/state/fold";
 import { describeRecharge } from "../../core/state/recharge";
-import type { InventoryEntry, SpellEntry } from "../../core/types";
+import type { InventoryEntry, ItemElement, SpellEntry } from "../../core/types";
+import { GlanceLine } from "./item-glance";
+import { itemIcon } from "./builder/item-adapter";
 import { removeInventoryEntry } from "../../core/index";
 import type { CharacterStore } from "../character-store";
 import { DETAIL_SECTIONS } from "../character-files";
@@ -22,6 +24,7 @@ import {
   Counter,
   ElementInfo,
   Empty,
+  Icon,
   Markdown,
   Pill,
   Pips,
@@ -592,12 +595,18 @@ function InventoryRow({
   return (
     <>
       <tr>
-        <td>
-          <button className="dg-link" onClick={() => setOpen((v) => !v)}>
-            {item.name}
-          </button>
-          {item.resolvedRef ? null : <Pill tone="info">custom</Pill>}
-          <OriginChip entry={item.entry} />
+        <td className="dg-item-cell">
+          <Icon name={itemIcon(element as ItemElement)} className="dg-read-icon" />
+          <span className="dg-item-cell-main">
+            <span>
+              <button className="dg-link" onClick={() => setOpen((v) => !v)}>
+                {item.name}
+              </button>
+              {item.resolvedRef ? null : <Pill tone="info">custom</Pill>}
+              <OriginChip entry={item.entry} />
+            </span>
+            <GlanceLine element={element} />
+          </span>
         </td>
         <td>
           <input

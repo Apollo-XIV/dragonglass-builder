@@ -2,6 +2,8 @@
 
 export * from "./types";
 export { itemDisplayName } from "./display";
+export { itemGlance } from "./item-glance";
+export type { ItemGlance } from "./item-glance";
 export { ContentIndex } from "./content/index";
 export type { LoadedSource, ElementOrigin, OverrideRecord } from "./content/index";
 export { validateElement } from "./content/validate";

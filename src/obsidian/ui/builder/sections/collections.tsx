@@ -14,6 +14,7 @@ import type { CharacterStore } from "../../../character-store";
 import { chooseAvatar, importAvatar } from "../../../avatar-actions";
 import { Avatar } from "../../avatar";
 import { BackLink, Icon } from "../../components";
+import { GlanceLine } from "../../item-glance";
 import { usePlugin, useStoreVersion } from "../../context";
 import { addInventoryItem, isStackable } from "../../../../core/index";
 import { useSheet } from "../../narrow/sheet";
@@ -260,7 +261,7 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
       searchOf={(r) => r.tags}
       facets={ITEM_FACETS}
       iconOf={(r) => itemIcon(r.element)}
-      renderMeta={(r) => [weightText(r.weight), costText(r.value)].filter(Boolean).join(" · ")}
+      renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
       trailing={
         <button className="dg-fp-custom" onClick={() => setCustom(true)}>
           <Icon name="plus-circle" />

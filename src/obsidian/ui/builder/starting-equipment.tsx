@@ -29,6 +29,7 @@ import { FacetPicker } from "./facet-picker";
 import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "./item-adapter";
 import { RolledField } from "./rolled-field";
 import { Icon } from "../components";
+import { GlanceLine } from "../item-glance";
 
 export function StartingEquipment({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
   useStoreVersion(store);
@@ -225,7 +226,7 @@ function ItemChoicePicker({
       searchOf={(r) => r.tags}
       facets={ITEM_FACETS}
       iconOf={(r) => itemIcon(r.element)}
-      renderMeta={(r) => [weightText(r.weight), costText(r.value)].filter(Boolean).join(" · ")}
+      renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
       added={added}
       single={choice.count === 1}
       onRead={(r) => {

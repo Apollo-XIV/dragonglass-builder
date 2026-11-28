@@ -30,6 +30,7 @@ import type { Element, InventoryFile, Modifier } from "../../core/types";
 import type { CharacterStore } from "../character-store";
 import { Icon, StepHead } from "./components";
 import { FacetPicker } from "./builder/facet-picker";
+import { GlanceLine } from "./item-glance";
 import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "./builder/item-adapter";
 
 type Step =
@@ -75,7 +76,7 @@ export function CustomItemFlow({
         searchOf={(r) => r.tags}
         facets={ITEM_FACETS}
       iconOf={(r) => itemIcon(r.element)}
-        renderMeta={(r) => [weightText(r.weight), costText(r.value)].filter(Boolean).join(" · ")}
+        renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
         added={{}}
         single
         onAdd={(r) =>

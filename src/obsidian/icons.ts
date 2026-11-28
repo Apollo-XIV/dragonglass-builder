@@ -129,6 +129,16 @@ const ALIASES: Record<string, string> = {
   "dg-item-light-source": "lamp",
   "dg-item-container": "package-open",
   "dg-item-magic": "wand-sparkles",
+  "dg-item-scroll": "scroll-text",
+  "dg-item-wand": "wand",
+  "dg-item-rod": "wand",
+  "dg-item-focus": "gem",
+  "dg-item-treasure": "gem",
+  "dg-item-food": "drumstick",
+
+  // An item's headline number in a list: armour class, a shield's bonus, what it heals.
+  "dg-stat-ac": "shield-half",
+  "dg-stat-heal": "heart",
 
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",

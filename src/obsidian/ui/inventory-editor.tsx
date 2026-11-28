@@ -15,10 +15,12 @@ import {
   spendOneInventoryItem,
 } from "../../core/index";
 import type { ResolvedCharacter, ResolvedItem } from "../../core/resolver/resolved";
-import type { InventoryEntry, InventoryFile } from "../../core/types";
+import type { InventoryEntry, InventoryFile, ItemElement } from "../../core/types";
 import type { CharacterStore } from "../character-store";
 import { ItemPickerSheet } from "./builder/sections/collections";
 import { Icon } from "./components";
+import { GlanceLine, glanceText } from "./item-glance";
+import { itemIcon } from "./builder/item-adapter";
 import { CustomItemFlow } from "./custom-item";
 import { useStoreVersion } from "./context";
 import { useSheet } from "./narrow/sheet";
@@ -132,9 +134,10 @@ export function InventoryRows({ store, character }: { store: CharacterStore; cha
           key={item.entry.uid}
           title={item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name}
           titleSuffix={<OriginChip entry={item.entry} />}
-          subtitle={[item.equipped ? "equipped" : undefined, item.attuned ? "attuned" : undefined, item.weight ? `${item.weight} lb` : undefined]
-            .filter(Boolean)
-            .join(" · ")}
+          icon={itemIcon(item.element as ItemElement)}
+          subtitle={glanceText(item.element, entryNotes(item))}
+          meta={<GlanceLine element={item.element} extra={entryNotes(item)} />}
+          className="dg-item-row"
           onTap={canEquip(item) ? () => editor.patch(item.index, { equipped: !item.equipped }) : undefined}
           detail={(close) => <ItemDetail store={store} uid={item.entry.uid} close={close} />}
         >
@@ -152,6 +155,11 @@ export function InventoryRows({ store, character }: { store: CharacterStore; cha
       ))}
     </>
   );
+}
+
+/** What the entry adds to the item's glance: being attuned, and its weight. Equipped has its own button. */
+function entryNotes(item: ResolvedItem): string[] {
+  return [item.attuned ? "Attuned" : "", item.weight ? `${item.weight} lb` : ""].filter(Boolean);
 }
 
 /** The origin chip on a row that starting equipment added. */
