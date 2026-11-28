@@ -58,6 +58,8 @@ export interface ItemForm {
   label: string;
   /** The `itemType` an item built from this form gets. */
   itemType: string;
+  /** What the form asks for beyond the basics, in a few words, for the menu. */
+  hint: string;
   defaults: Partial<ItemDraft>;
   /** Fields beyond the common ones. */
   fields: FormField[];
@@ -74,6 +76,7 @@ export const ITEM_FORMS: Record<ItemFormType, ItemForm> = {
   weapon: {
     label: "Weapon",
     itemType: "weapon",
+    hint: "Damage, properties, range",
     defaults: { requiresEquipped: true, damage: "1d6", damageType: "slashing", weaponCategory: "simple-melee" },
     fields: [
       { id: "damage", label: "Damage dice", kind: "text" },
@@ -87,6 +90,7 @@ export const ITEM_FORMS: Record<ItemFormType, ItemForm> = {
   armor: {
     label: "Armour",
     itemType: "armor",
+    hint: "Base AC, Dex cap, stealth",
     defaults: { requiresEquipped: true, armorBase: 11, armorCategory: "light" },
     fields: [
       { id: "armorBase", label: "Base AC", kind: "number" },
@@ -99,13 +103,14 @@ export const ITEM_FORMS: Record<ItemFormType, ItemForm> = {
   shield: {
     label: "Shield",
     itemType: "shield",
+    hint: "AC bonus",
     defaults: { requiresEquipped: true, shieldBonus: 2 },
     fields: [{ id: "shieldBonus", label: "AC bonus", kind: "number" }, BONUS],
   },
-  tool: { label: "Tool", itemType: "tool", defaults: {}, fields: [] },
-  consumable: { label: "Consumable", itemType: "consumable", defaults: { requiresEquipped: false }, fields: [] },
-  magic: { label: "Magic item", itemType: "wondrous", defaults: { requiresEquipped: true, rarity: "uncommon" }, fields: [] },
-  gear: { label: "Gear", itemType: "gear", defaults: {}, fields: [] },
+  tool: { label: "Tool", itemType: "tool", hint: "Kits and instruments", defaults: {}, fields: [] },
+  consumable: { label: "Consumable", itemType: "consumable", hint: "Potions, scrolls, ammunition", defaults: { requiresEquipped: false }, fields: [] },
+  magic: { label: "Magic item", itemType: "wondrous", hint: "Rarity, attunement, charges", defaults: { requiresEquipped: true, rarity: "uncommon" }, fields: [] },
+  gear: { label: "Gear", itemType: "gear", hint: "Anything else you carry", defaults: {}, fields: [] },
 };
 
 export const RARITIES = ["common", "uncommon", "rare", "very-rare", "legendary", "artifact"] as const;

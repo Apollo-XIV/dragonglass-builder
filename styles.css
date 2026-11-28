@@ -6656,3 +6656,158 @@ body.is-mobile .dg-ability-stepbar {
   min-width: 0;
   box-sizing: border-box;
 }
+
+/* Item flows: a back link up a flow inside one sheet, the New item menu as a grouped list,
+ * and the add buttons. Each carries a fill or nothing; none is a dashed outline. */
+.dg-layout .dg-back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  margin-left: -6px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+}
+.dg-layout .dg-back-link:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-layout .dg-back-link svg {
+  width: 18px;
+  height: 18px;
+}
+.dg-ci-heading {
+  margin: 0 0 4px;
+  font-size: 1.15em;
+  font-weight: 600;
+}
+.dg-ci-group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l, 12px);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.dg-layout .dg-ci-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  white-space: normal;
+}
+.dg-layout .dg-ci-row + .dg-ci-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.dg-layout .dg-ci-row:hover,
+.dg-layout .dg-ci-row:active {
+  background: var(--background-modifier-hover);
+}
+.dg-ci-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dg-accent) 16%, transparent);
+  color: var(--text-accent);
+}
+.dg-ci-badge svg {
+  width: 20px;
+  height: 20px;
+}
+.dg-ci-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dg-ci-label {
+  font-weight: 600;
+}
+.dg-ci-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-ci-chevron {
+  flex: none;
+  color: var(--text-faint);
+}
+.dg-ci-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+.dg-layout .dg-add-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  margin: 8px 0;
+  border: 0;
+  border-radius: var(--radius-m, 8px);
+  background: color-mix(in srgb, var(--dg-accent) 14%, transparent);
+  box-shadow: none;
+  color: var(--text-accent);
+  font-weight: 600;
+}
+.dg-layout .dg-add-button:hover {
+  background: color-mix(in srgb, var(--dg-accent) 22%, transparent);
+}
+.dg-layout .dg-add-button.is-primary {
+  background: var(--dg-accent);
+  color: var(--text-on-accent);
+}
+.dg-layout .dg-add-button.is-primary:hover {
+  background: color-mix(in srgb, var(--dg-accent) 88%, var(--text-normal));
+}
+.dg-layout .dg-add-button svg,
+.dg-layout .dg-text-button svg {
+  width: 18px;
+  height: 18px;
+}
+.dg-layout .dg-text-button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-weight: 500;
+}
+.dg-layout .dg-text-button:hover {
+  background: var(--background-modifier-hover);
+}
+@media (min-width: 900px) {
+  .dg-layout .dg-ci-row {
+    min-height: 52px;
+  }
+  .dg-layout .dg-add-button {
+    min-height: 36px;
+  }
+}

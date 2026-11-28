@@ -617,7 +617,7 @@ describe("the narrow layout", () => {
     );
     expect(bare).toContain(">Spells<");
     expect(noGearHtml).toContain('aria-label="Inventory"');
-    expect(noGearHtml).toContain("+ Add items");
+    expect(noGearHtml).toContain("Add items");
     expect(noGearHtml).not.toContain("+ Custom Item");
   });
 });
@@ -1017,7 +1017,7 @@ describe("inventory editing on the sheet", () => {
       }),
       store,
     );
-    expect(html).toContain("+ Add items");
+    expect(html).toContain("Add items");
     expect(html).not.toContain("+ Custom Item");
     expect(html).toContain("dg-inv-origin");
     expect(html).toContain('value="15"');
@@ -1029,7 +1029,7 @@ describe("inventory editing on the sheet", () => {
         createElement(InventoryPanel, { store, character: store.resolved as ResolvedCharacter }),
         store,
       );
-      expect(html).toContain("+ Add items");
+      expect(html).toContain("Add items");
       expect(html).not.toContain("+ Custom Item");
       expect(html).not.toContain("builder");
     }
@@ -1048,9 +1048,9 @@ describe("custom items", () => {
     },
   });
 
-  it("opens on a menu of every basic type, From Existing Item and From Scratch", () => {
+  it("opens on a menu of every basic type, copying an existing item and a blank one", () => {
     const html = render(createElement(CustomItemFlow, { store, close: () => {} }), store);
-    for (const label of ["Weapon", "Armour", "Shield", "Tool", "Consumable", "Magic item", "Gear", "From Existing Item", "From Scratch"])
+    for (const label of ["Weapon", "Armour", "Shield", "Tool", "Consumable", "Magic item", "Gear", "Copy an existing item", "Blank item"])
       expect(html).toContain(label);
   });
 

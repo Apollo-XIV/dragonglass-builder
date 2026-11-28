@@ -27,6 +27,16 @@ export function Icon({ name, className, tooltip }: { name: string; className?: s
   return <span ref={ref} className={className ? `dg-icon ${className}` : "dg-icon"} aria-hidden="true" aria-label={tooltip} />;
 }
 
+/** A quiet way back up a flow inside one sheet or panel: a chevron and where it goes. */
+export function BackLink({ label, onClick }: { label: string; onClick: () => void }): ReactNode {
+  return (
+    <button className="dg-back-link" onClick={onClick}>
+      <Icon name="chevron-left" />
+      {label}
+    </button>
+  );
+}
+
 export function Section({
   title,
   action,

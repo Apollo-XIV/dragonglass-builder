@@ -19,6 +19,7 @@ import {
   formTypeOf,
   ITEM_FORMS,
   ITEM_FORM_TYPES,
+  itemDisplayName,
   overridesOf,
   RARITIES,
   type FormField,
@@ -27,6 +28,7 @@ import {
 } from "../../core/index";
 import type { Element, InventoryFile, Modifier } from "../../core/types";
 import type { CharacterStore } from "../character-store";
+import { BackLink, Icon } from "./components";
 import { FacetPicker } from "./builder/facet-picker";
 import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "./builder/item-adapter";
 
@@ -43,10 +45,13 @@ export function CustomItemFlow({
   store,
   close,
   edit,
+  exit,
 }: {
   store: CharacterStore;
   close: () => void;
   edit?: string;
+  /** Leave the flow for wherever it was opened from; the menu's back link and the form's Cancel. */
+  exit?: () => void;
 }): ReactNode {
   const [state, setState] = useState<Step>(() => {
     if (!edit) return { step: "menu" };
@@ -61,7 +66,10 @@ export function CustomItemFlow({
 
   if (state.step === "existing")
     return (
-      <FacetPicker
+      <div className="dg-wizard dg-ci-existing">
+        <BackLink label="New item" onClick={() => setState({ step: "menu" })} />
+        <h5 className="dg-ci-heading">Copy an existing item</h5>
+        <FacetPicker
         rows={rows}
         idOf={(r) => r.id}
         nameOf={(r) => r.name}
@@ -80,7 +88,8 @@ export function CustomItemFlow({
         }
         onStep={() => {}}
         close={() => setState({ step: "menu" })}
-      />
+        />
+      </div>
     );
 
   if (state.step === "form")
@@ -94,31 +103,65 @@ export function CustomItemFlow({
         edit={state.edit}
         close={close}
         back={state.edit ? undefined : () => setState({ step: "menu" })}
+        exit={exit}
       />
     );
 
   return (
     <div className="dg-wizard dg-ci-menu">
-      {ITEM_FORM_TYPES.map((type) => (
-        <button
-          key={type}
-          className="dg-level-button is-multiclass"
-          onClick={() => setState({ step: "form", draft: blankDraft(type) })}
-        >
-          {ITEM_FORMS[type].label}
-        </button>
-      ))}
-      <hr />
-      <button className="dg-level-button is-multiclass" onClick={() => setState({ step: "existing" })}>
-        From Existing Item
-      </button>
-      <button
-        className="dg-level-button is-multiclass"
-        onClick={() => setState({ step: "form", draft: blankDraft("gear"), scratch: true })}
-      >
-        From Scratch
-      </button>
+      {exit ? <BackLink label="Items" onClick={exit} /> : null}
+      <h5 className="dg-ci-heading">New item</h5>
+      <div className="dg-ci-group" role="list" aria-label="Start from a type">
+        {ITEM_FORM_TYPES.map((type) => (
+          <MenuRow
+            key={type}
+            icon={FORM_ICONS[type]}
+            label={ITEM_FORMS[type].label}
+            hint={ITEM_FORMS[type].hint}
+            onClick={() => setState({ step: "form", draft: blankDraft(type) })}
+          />
+        ))}
+      </div>
+      <div className="dg-ci-group" role="list" aria-label="Or start from">
+        <MenuRow
+          icon="copy"
+          label="Copy an existing item"
+          hint="Start from any item and change what you need"
+          onClick={() => setState({ step: "existing" })}
+        />
+        <MenuRow
+          icon="file-plus"
+          label="Blank item"
+          hint="Every field, with the type chosen as you go"
+          onClick={() => setState({ step: "form", draft: blankDraft("gear"), scratch: true })}
+        />
+      </div>
     </div>
+  );
+}
+
+/** Each form's picture: the item category icon its items will carry. */
+const FORM_ICONS: Record<ItemFormType, string> = {
+  weapon: "dg-item-weapon",
+  armor: "dg-item-armor",
+  shield: "dg-item-shield",
+  tool: "dg-item-tool",
+  consumable: "dg-item-potion",
+  magic: "dg-item-magic",
+  gear: "dg-item-gear",
+};
+
+/** One row of the menu: a badge, what it makes over what it asks for, and a chevron. */
+function MenuRow({ icon, label, hint, onClick }: { icon: string; label: string; hint: string; onClick: () => void }): ReactNode {
+  return (
+    <button className="dg-ci-row" role="listitem" onClick={onClick}>
+      <Icon name={icon} className="dg-ci-badge" />
+      <span className="dg-ci-text">
+        <span className="dg-ci-label">{label}</span>
+        <span className="dg-ci-hint">{hint}</span>
+      </span>
+      <Icon name="chevron-right" className="dg-ci-chevron" />
+    </button>
   );
 }
 
@@ -130,6 +173,7 @@ function ItemForm({
   edit,
   close,
   back,
+  exit,
 }: {
   store: CharacterStore;
   initial: ItemDraft;
@@ -138,6 +182,7 @@ function ItemForm({
   edit?: string;
   close: () => void;
   back?: () => void;
+  exit?: () => void;
 }): ReactNode {
   const [draft, setDraft] = useState<ItemDraft>(initial);
   const [linked, setLinked] = useState(edit ? Boolean(store.data.inventory?.items.find((e) => e.uid === edit)?.item?.base) : true);
@@ -173,6 +218,12 @@ function ItemForm({
 
   return (
     <div className="dg-wizard dg-ci-form">
+      {back ? <BackLink label="New item" onClick={back} /> : null}
+      {edit ? null : (
+        <h5 className="dg-ci-heading">
+          {base ? `Copy of ${itemDisplayName(base.name)}` : scratch ? "Blank item" : `New ${form.label.toLowerCase()}`}
+        </h5>
+      )}
       {scratch ? (
         <label className="dg-field">
           <span>Type</span>
@@ -269,8 +320,8 @@ function ItemForm({
         </label>
       ) : null}
       <div className="dg-sheet-actions">
-        <button className="dg-sheet-button" onClick={back ?? close}>
-          {back ? "Back" : "Cancel"}
+        <button className="dg-sheet-button" onClick={exit ?? close}>
+          Cancel
         </button>
         <button className="dg-sheet-button is-primary" onClick={save} disabled={!draft.name.trim()}>
           {edit ? "Save" : "Add to inventory"}
@@ -377,8 +428,9 @@ function ModifierList({
           </button>
         </div>
       ))}
-      <button className="dg-level-button is-multiclass" onClick={() => onChange([...modifiers, { target: "ac", op: "add", value: 1 }])}>
-        + Add a change
+      <button className="dg-text-button" onClick={() => onChange([...modifiers, { target: "ac", op: "add", value: 1 }])}>
+        <Icon name="plus" />
+        Add a change
       </button>
     </div>
   );

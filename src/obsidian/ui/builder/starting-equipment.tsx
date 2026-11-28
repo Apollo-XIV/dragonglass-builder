@@ -28,6 +28,7 @@ import { ChoiceRow, PendingChoiceRow } from "./choice-row";
 import { FacetPicker } from "./facet-picker";
 import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "./item-adapter";
 import { RolledField } from "./rolled-field";
+import { Icon } from "../components";
 
 export function StartingEquipment({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
   useStoreVersion(store);
@@ -96,8 +97,9 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
                 />
               ))}
             {build.starting?.claimed?.includes(root.id) ? null : (
-              <button className="dg-level-button is-multiclass dg-starting-add" onClick={() => claim(root.id)}>
-                Add<span className="dg-sr-only"> {el?.name ?? root.id} equipment</span>
+              <button className="dg-add-button is-primary dg-starting-add" onClick={() => claim(root.id)}>
+                <Icon name="plus" />
+                Add to inventory<span className="dg-sr-only"> ({el?.name ?? root.id} equipment)</span>
               </button>
             )}
           </div>

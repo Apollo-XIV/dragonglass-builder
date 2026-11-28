@@ -18,6 +18,7 @@ import type { ResolvedCharacter, ResolvedItem } from "../../core/resolver/resolv
 import type { InventoryEntry, InventoryFile } from "../../core/types";
 import type { CharacterStore } from "../character-store";
 import { ItemPickerSheet } from "./builder/sections/collections";
+import { Icon } from "./components";
 import { CustomItemFlow } from "./custom-item";
 import { useStoreVersion } from "./context";
 import { useSheet } from "./narrow/sheet";
@@ -112,11 +113,9 @@ export function useInventoryEditor(store: CharacterStore): InventoryEditor {
 export function AddButtons({ editor }: { editor: InventoryEditor }): ReactNode {
   return (
     <div className="dg-inv-add">
-      <button
-        className="dg-level-button is-multiclass"
-        onClick={editor.openPicker}
-      >
-        + Add items
+      <button className="dg-add-button" onClick={editor.openPicker}>
+        <Icon name="plus" />
+        Add items
       </button>
     </div>
   );

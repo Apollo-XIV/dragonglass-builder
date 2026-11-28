@@ -188,7 +188,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
         ))}
         {shown.length === 0 ? <p className="dg-muted">Nothing matches.</p> : null}
         {limit < shown.length ? (
-          <button className="dg-level-button is-multiclass" onClick={() => setLimit(limit + WINDOW)}>
+          <button className="dg-text-button" onClick={() => setLimit(limit + WINDOW)}>
             Show more ({shown.length - limit})
           </button>
         ) : null}

@@ -13,7 +13,7 @@ import type { Element, ExtraSpellPick, InventoryFile, SpellEntry } from "../../.
 import type { CharacterStore } from "../../../character-store";
 import { chooseAvatar, importAvatar } from "../../../avatar-actions";
 import { Avatar } from "../../avatar";
-import { Icon } from "../../components";
+import { BackLink, Icon } from "../../components";
 import { usePlugin, useStoreVersion } from "../../context";
 import { addInventoryItem, isStackable } from "../../../../core/index";
 import { useSheet } from "../../narrow/sheet";
@@ -243,21 +243,14 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
   for (const e of file().items) if (e.id) owned[e.id] = (owned[e.id] ?? 0) + (e.quantity ?? 1);
   if (editing)
     return (
-      <>
-        <button className="dg-level-button is-multiclass" onClick={() => setEditing(undefined)}>
-          ← Back to items
-        </button>
+      <div className="dg-wizard">
+        <BackLink label="Items" onClick={() => setEditing(undefined)} />
         <ItemDetail store={store} uid={editing} close={() => setEditing(undefined)} />
-      </>
+      </div>
     );
   if (custom)
     return (
-      <>
-        <button className="dg-level-button is-multiclass" onClick={() => setCustom(false)}>
-          ← Back to items
-        </button>
-        <CustomItemFlow store={store} close={() => setCustom(false)} />
-      </>
+      <CustomItemFlow store={store} close={() => setCustom(false)} exit={() => setCustom(false)} />
     );
   return (
     <FacetPicker
@@ -336,11 +329,9 @@ export function EquipmentSection({
         <h4>Inventory</h4>
         <CurrencyFields store={store} />
       </section>
-      <button
-        className="dg-level-button is-multiclass"
-        onClick={add}
-      >
-        + Add items
+      <button className="dg-add-button" onClick={add}>
+        <Icon name="plus" />
+        Add items
       </button>
       {detail.mode === "pane" ? (
         <InventoryTable character={character} store={store} />
