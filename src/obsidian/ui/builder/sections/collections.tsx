@@ -319,7 +319,16 @@ export function EquipmentSection({
   return (
     <>
       <StartingEquipment store={store} character={character} />
-      <CurrencyFields store={store} />
+      <section className="dg-inventory-head">
+        <h4>Inventory</h4>
+        <CurrencyFields store={store} />
+      </section>
+      <button
+        className="dg-level-button is-multiclass"
+        onClick={add}
+      >
+        + Add items
+      </button>
       {character.inventory.map((item) => (
         <InfoRow
           key={`${item.element.id}-${item.index}`}
@@ -349,12 +358,6 @@ export function EquipmentSection({
           ) : null}
         </InfoRow>
       ))}
-      <button
-        className="dg-level-button is-multiclass"
-        onClick={add}
-      >
-        + Add items
-      </button>
     </>
   );
 }

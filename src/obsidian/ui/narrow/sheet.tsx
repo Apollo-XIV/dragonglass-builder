@@ -164,7 +164,7 @@ function SheetLayer({
     let release: (() => void) | undefined = shell.claimBack(() => close(layer.id));
     let retake: ReturnType<typeof setTimeout> | undefined;
     const isField = (t: EventTarget | null): t is HTMLElement =>
-      t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
     const onIn = (event: FocusEvent): void => {
       if (!isField(event.target)) return;
       clearTimeout(retake);
