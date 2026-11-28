@@ -199,4 +199,25 @@ describe("starting equipment in the tree", () => {
     const note = nodes[0];
     expect(note.type === "equipment" && note.choices.map((x) => x.id)).toEqual(["test:monk:book"]);
   });
+
+  it("does not list an equipment pick as a grant", () => {
+    const c = resolve({
+      content: world,
+      build: build({ background: "test:background:monk", choices: { "test:monk:book": ["test:item:book"] } }),
+    });
+    const nodes = grantChildren(c, "test:background:monk", (id) => world.get(id));
+    expect(nodes.map((n) => n.type)).toEqual(["equipment", "choice"]);
+  });
+
+  it("names equipment that is only given, with no choice to make", () => {
+    const given = testIndex([
+      TEST_BOOK,
+      el("test:background:sage", "background", { equipment: [{ item: "test:item:book" }, { currency: { gp: 10 } }] }),
+      el("test:item:book", "item"),
+    ]);
+    const c = resolve({ content: given, build: build({ background: "test:background:sage" }) });
+    const nodes = grantChildren(c, "test:background:sage", (id) => given.get(id));
+    expect(nodes.map((n) => n.type)).toEqual(["equipment"]);
+    expect(nodes[0].type === "equipment" && nodes[0].choices).toEqual([]);
+  });
 });

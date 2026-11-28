@@ -10,13 +10,14 @@
 
 import { type ReactNode } from "react";
 import { factsOf } from "../../../core/content/facts";
+import { itemDisplayName } from "../../../core/display";
 import { unverifiedNotes } from "../../../core/content/provenance";
 import { choiceKey, type GrantNode } from "../../../core/resolver/grant-tree";
 import type { PendingChoice, ResolvedElement } from "../../../core/resolver/resolved";
+import type { Element } from "../../../core/types";
 import type { CharacterStore } from "../../character-store";
 import { PendingChoiceRow } from "./choice-row";
 import { InfoRow } from "./detail";
-import { useBuilderNav } from "./nav";
 import { usePickerSlot } from "./picker";
 
 /** Kinds that say little on their own, so a parent's are listed together on one row. */
@@ -119,7 +120,7 @@ export function GrantRows({
       ) : row.type === "choice" ? (
         <PendingChoiceRow choice={row.choice} store={store} nameOf={nameOf} />
       ) : row.type === "equipment" ? (
-        <EquipmentNote choices={row.choices} className={rowClass} />
+        <EquipmentFeature element={row.element} choices={row.choices} nameOf={nameOf} className={rowClass} />
       ) : row.type === "list" ? (
         <InfoRow
           title={row.elements.map((e) => e.name).join(", ")}
@@ -211,20 +212,48 @@ export function FeatureChip({
   );
 }
 
-/** A feature row saying what starting equipment is on offer, with the way to the section where it is chosen. */
-function EquipmentNote({ choices, className }: { choices: PendingChoice[]; className: string }): ReactNode {
-  const nav = useBuilderNav();
-  const names = choices.map((c) => c.name).join(", ");
-  return (
-    <InfoRow
-      title="Starting equipment"
-      subtitle="optional"
-      text={`Offers a choice of starting equipment: ${names}. Make these selections in the Equipment section.`}
-      className={className}
-    >
-      <button className="dg-level-button is-multiclass" onClick={() => nav.goTo("equipment")}>
-        Go to Equipment
-      </button>
-    </InfoRow>
-  );
+/**
+ * Starting equipment, read like any other feature: what the element gives and the choices it
+ * offers. It is chosen and added in the Equipment section, which the reading says.
+ */
+function EquipmentFeature({
+  element,
+  choices,
+  nameOf,
+  className,
+}: {
+  element: Element;
+  choices: PendingChoice[];
+  nameOf: (id: string) => string;
+  className: string;
+}): ReactNode {
+  const item = (id: string): string => itemDisplayName(nameOf(id));
+  const given = (element.equipment ?? []).flatMap((line): string[] => {
+    if (line.item) {
+      const name = line.name ? itemDisplayName(line.name) : item(line.item);
+      return [line.quantity && line.quantity > 1 ? `${line.quantity} × ${name}` : name];
+    }
+    if (line.currency)
+      return Object.entries(line.currency)
+        .filter(([, n]) => n)
+        .map(([coin, n]) => `${n} ${coin}`);
+    if (line.gold) {
+      const multiplier = line.gold.multiplier ?? 1;
+      return [`Starting gold: ${line.gold.dice ? `${line.gold.dice}${multiplier === 1 ? "" : ` × ${multiplier}`}` : multiplier} gp`];
+    }
+    return [];
+  });
+  const offered = choices.map((choice) => {
+    const options = choice.options.map((o) => (o.kind === "item" ? item(o.id) : o.name));
+    const pick = choice.count === 1 ? "one of" : `${choice.count} of`;
+    return `**${choice.name}:** ${pick} ${options.join(", ")}`;
+  });
+  const text = [
+    given.length ? given.map((line) => `- ${line}`).join("\n") : "",
+    offered.length ? offered.map((line) => `- ${line}`).join("\n") : "",
+    "*Choose and add starting equipment in the Equipment section.*",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return <InfoRow title="Starting Equipment" subtitle="equipment" text={text} className={className} />;
 }

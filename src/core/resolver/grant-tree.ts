@@ -21,10 +21,10 @@ export type GrantNode =
   | { type: "element"; element: ResolvedElement; children: GrantNode[] }
   | { type: "choice"; choice: PendingChoice; children: GrantNode[] }
   /**
-   * Starting equipment the element offers a choice of. The choices are made in the equipment
-   * section, so the tree only says that they exist.
+   * The starting equipment an element gives or offers a choice of. It is chosen and added in
+   * the equipment section, so the tree only says what there is; what a pick brought is not listed.
    */
-  | { type: "equipment"; choices: PendingChoice[]; children: GrantNode[] }
+  | { type: "equipment"; element: Element; choices: PendingChoice[]; children: GrantNode[] }
   /** A spell cast innately, from the element or a level of it already reached. */
   | { type: "spell"; spell: Element; level?: number; children: GrantNode[] }
   /** Something a character level not yet reached will bring: a grant, a spell or a choice. */
@@ -64,7 +64,8 @@ function children(character: ResolvedCharacter, id: string, origin: Origin, get:
   );
   const equipment = declared.filter((choice) => isEquipmentChoice(choice, get));
   const choices = declared.filter((choice) => !equipment.includes(choice));
-  const chosen = new Set(choices.flatMap((choice) => choice.chosen));
+  // An equipment pick is the equipment node's, so it is not listed as a grant either.
+  const chosen = new Set(declared.flatMap((choice) => choice.chosen));
   // Deduplicated, since each occurrence of a repeated pick collects its grants again.
   const grants = [
     ...new Map(
@@ -87,7 +88,9 @@ function children(character: ResolvedCharacter, id: string, origin: Origin, get:
     ...reached.flatMap(([level, entry]) =>
       innateSpells(entry.innateSpells, get).map((spell): GrantNode => ({ type: "spell", spell, level, children: [] })),
     ),
-    ...(equipment.length ? [{ type: "equipment", choices: equipment, children: [] } as GrantNode] : []),
+    ...(owner && (equipment.length || owner.equipment?.length)
+      ? [{ type: "equipment", element: owner, choices: equipment, children: [] } as GrantNode]
+      : []),
     ...choices.map((choice): GrantNode => ({
       type: "choice",
       choice,
@@ -119,7 +122,8 @@ export function levelChildren(
       case "choice":
         return node.choice.levelIndex === levelIndex;
       case "equipment":
-        return node.choices.some((c) => c.levelIndex === levelIndex);
+        // Class equipment is the first character level's; with no choice to say where, it is there.
+        return node.choices.length ? node.choices.some((c) => c.levelIndex === levelIndex) : levelIndex === 0;
       case "spell":
         return parentHere;
       case "upcoming":
