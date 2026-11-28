@@ -207,7 +207,7 @@ export function applyStarting(
 }
 
 /** Whether an element, or something it offers, puts items in the inventory. */
-function givesEquipment(get: (id: string) => Element | undefined, el: Element | undefined, depth = 3): boolean {
+export function givesEquipment(get: (id: string) => Element | undefined, el: Element | undefined, depth = 3): boolean {
   if (!el || depth < 0) return false;
   if (el.equipment?.length) return true;
   return (el.choices ?? []).some(

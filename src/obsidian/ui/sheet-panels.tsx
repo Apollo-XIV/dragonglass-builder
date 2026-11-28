@@ -34,7 +34,7 @@ import {
   signed,
 } from "./components";
 import { UseAction } from "./use-action";
-import { AddButtons, ItemDetail, OriginChip, useInventoryEditor } from "./inventory-editor";
+import { AddButtons, ItemDetail, useInventoryEditor } from "./inventory-editor";
 
 const ACTIVATION_ORDER = ["action", "bonus-action", "reaction", "free", "special", "minute", "hour", "passive"];
 
@@ -603,7 +603,6 @@ function InventoryRow({
                 {item.name}
               </button>
               {item.resolvedRef ? null : <Pill tone="info">custom</Pill>}
-              <OriginChip entry={item.entry} />
             </span>
             <GlanceLine element={element} />
           </span>

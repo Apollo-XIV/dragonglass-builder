@@ -321,4 +321,21 @@ describe("readStarting", () => {
     };
     expect(readStarting(sage, [], get)).toEqual([{ text: "Battered shield" }, { text: "5 sp, 10 gp" }]);
   });
+
+  it("keeps a picked option off the features, and a feature that also gives equipment on them", () => {
+    const acolyte: Element = {
+      id: "t:acolyte",
+      kind: "background",
+      name: "Acolyte",
+      source: "t",
+      equipment: [{ item: "t:item:shield" }],
+      choices: [top.definition],
+    };
+    const r = resolve({
+      content: testIndex([TEST_BOOK, ...elements, acolyte]),
+      build: build({ background: "t:acolyte", choices: { "t:start": ["t:kit"], "t:kit:g1": ["t:kit:1b"] } }),
+    });
+    expect(r.elements.map((e) => e.id)).toContain("t:kit:1b");
+    expect(Object.values(r.features).flat().map((e) => e.id)).toEqual(["t:acolyte"]);
+  });
 });

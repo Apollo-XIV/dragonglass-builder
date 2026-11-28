@@ -133,7 +133,6 @@ export function InventoryRows({ store, character }: { store: CharacterStore; cha
         <ReadRow
           key={item.entry.uid}
           title={item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name}
-          titleSuffix={<OriginChip entry={item.entry} />}
           icon={itemIcon(item.element as ItemElement)}
           subtitle={glanceText(item.element, entryNotes(item))}
           meta={<GlanceLine element={item.element} extra={entryNotes(item)} />}
@@ -162,11 +161,22 @@ function entryNotes(item: ResolvedItem): string[] {
   return [item.attuned ? "Attuned" : "", item.weight ? `${item.weight} lb` : ""].filter(Boolean);
 }
 
-/** The origin chip on a row that starting equipment added. */
-export function OriginChip({ entry }: { entry: InventoryEntry }): ReactNode {
-  return entry.origin ? (
-    <span className="dg-pill dg-inv-origin">starting</span>
-  ) : null;
+/**
+ * Where an entry came from, when starting equipment added it: said once in its details rather
+ * than on every row, since at level one that is most of the list.
+ */
+function OriginNote({ store, entry }: { store: CharacterStore; entry: InventoryEntry }): ReactNode {
+  if (!entry.origin) return null;
+  const from = store.index?.get(entry.origin.element)?.name;
+  return (
+    <p className="dg-inv-origin">
+      <Icon name="dg-item-pack" />
+      <span>
+        Starting equipment{from ? ` from ${from}` : ""}. Changing that choice in the builder takes it back,
+        unless it is equipped or attuned.
+      </span>
+    </p>
+  );
 }
 
 /** Everything about one entry that a row does not show. */
@@ -211,6 +221,7 @@ export function ItemDetail({
       {!compact && typeof element.text === "string" ? (
         <p>{element.text}</p>
       ) : null}
+      <OriginNote store={store} entry={entry} />
       {compact ? null : (
         <>
           <label className="dg-field">

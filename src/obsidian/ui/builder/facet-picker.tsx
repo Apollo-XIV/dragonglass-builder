@@ -55,6 +55,8 @@ export interface FacetPickerProps<Row> {
   /** Take one row and be done: no quantities, no strip. */
   single?: boolean;
   initialFilter?: SourceFilter;
+  /** The book a row is from, shown only where two rows share a name: two editions' Longswords. */
+  sourceOf?: (row: Row) => string | undefined;
   /** Drawn at the end of the search row: a list's own extra action. */
   trailing?: ReactNode;
   close: () => void;
@@ -63,7 +65,7 @@ export interface FacetPickerProps<Row> {
 export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   const { rows, facets, added, single } = props;
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<SourceFilter>(props.initialFilter ?? {});
+  const [filter, setFilter] = useState<SourceFilter>(() => usableStart(props.initialFilter ?? {}, facets, rows));
   const [open, setOpen] = useState<string | undefined>();
   const [limit, setLimit] = useState(WINDOW);
   const [pending, setPending] = useState<Record<string, number>>({});
@@ -82,6 +84,11 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   const facet = usable.find((f) => f.key === open);
   const byId = useMemo(() => new Map(rows.map((r) => [props.idOf(r), r])), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const addedRows = Object.entries(added).filter(([, n]) => n > 0);
+  const twins = useMemo(() => {
+    const seen = new Map<string, number>();
+    for (const row of shown) seen.set(props.nameOf(row), (seen.get(props.nameOf(row)) ?? 0) + 1);
+    return new Set([...seen].filter(([, n]) => n > 1).map(([name]) => name));
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refilter = (next: SourceFilter): void => {
     setFilter(next);
@@ -162,6 +169,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
           <FacetRow
             key={props.idOf(row)}
             name={props.nameOf(row)}
+            source={twins.has(props.nameOf(row)) ? props.sourceOf?.(row) : undefined}
             icon={props.iconOf?.(row)}
             meta={props.renderMeta?.(row)}
             count={added[props.idOf(row)] ?? 0}
@@ -216,8 +224,18 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   );
 }
 
+/**
+ * A starting filter keeps only what some row can match, so one for a ruleset no row is from
+ * does not open the picker on nothing behind a chip that is not there to clear.
+ */
+function usableStart<Row>(filter: SourceFilter, facets: Facet<Row>[], rows: Row[]): SourceFilter {
+  const present = new Set(facets.flatMap((f) => rows.flatMap((r) => f.values(r).map((v) => facetKey(f, v)))));
+  return Object.fromEntries(Object.entries(filter).filter(([key]) => present.has(key)));
+}
+
 function FacetRow({
   name,
+  source,
   icon,
   meta,
   count,
@@ -228,6 +246,7 @@ function FacetRow({
   onRead,
 }: {
   name: string;
+  source?: string;
   icon?: string;
   staged?: {
     quantity: number;
@@ -259,6 +278,7 @@ function FacetRow({
         <span className="dg-option-main">
           <span className="dg-option-name">
             {name}
+            {source ? <span className="dg-fp-source">{source}</span> : null}
             {staged && staged.owned > 0 ? <span className="dg-fp-owned"> ×{staged.owned}</span> : null}
           </span>
           {staged && meta ? <span className="dg-fp-meta">{meta}</span> : null}

@@ -27,6 +27,7 @@ import { useBuildChange } from "./changes";
 import { ChoiceRow, PendingChoiceRow } from "./choice-row";
 import { FacetPicker } from "./facet-picker";
 import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "./item-adapter";
+import { inheritedFilterOf } from "./model";
 import { RolledField } from "./rolled-field";
 import { Icon } from "../components";
 import { GlanceLine } from "../item-glance";
@@ -225,6 +226,8 @@ function ItemChoicePicker({
       nameOf={(r) => r.name}
       searchOf={(r) => r.tags}
       facets={ITEM_FACETS}
+      initialFilter={inheritedFilterOf(store.index!, equipmentRoot(choice))}
+      sourceOf={(r) => r.source?.label ?? r.tag}
       iconOf={(r) => itemIcon(r.element)}
       renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
       added={added}

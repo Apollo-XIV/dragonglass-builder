@@ -23,7 +23,7 @@ import { FacetPicker } from "../facet-picker";
 import { StartingEquipment } from "../starting-equipment";
 import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "../item-adapter";
 import { useBuilderFeatures } from "../features";
-import { inheritedFilterOf, sourceRefOf } from "../model";
+import { characterFilterOf, inheritedFilterOf, sourceRefOf } from "../model";
 import { usePicker, usePickerSlot, type PickerOption } from "../picker";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
@@ -260,6 +260,8 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
       nameOf={(r) => r.name}
       searchOf={(r) => r.tags}
       facets={ITEM_FACETS}
+      initialFilter={characterFilterOf(index, store.data.build)}
+      sourceOf={(r) => r.source?.label ?? r.tag}
       iconOf={(r) => itemIcon(r.element)}
       renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
       trailing={

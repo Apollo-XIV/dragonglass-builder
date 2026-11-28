@@ -31,6 +31,7 @@ import type { CharacterStore } from "../character-store";
 import { Icon, StepHead } from "./components";
 import { FacetPicker } from "./builder/facet-picker";
 import { GlanceLine } from "./item-glance";
+import { characterFilterOf } from "./builder/model";
 import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "./builder/item-adapter";
 
 type Step =
@@ -75,7 +76,9 @@ export function CustomItemFlow({
         nameOf={(r) => r.name}
         searchOf={(r) => r.tags}
         facets={ITEM_FACETS}
-      iconOf={(r) => itemIcon(r.element)}
+        initialFilter={store.index ? characterFilterOf(store.index, store.data.build) : undefined}
+        sourceOf={(r) => r.source?.label ?? r.tag}
+        iconOf={(r) => itemIcon(r.element)}
         renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
         added={{}}
         single

@@ -10,7 +10,7 @@ import { unverifiedNotes } from "../../../core/content/provenance";
 import { averageForDie } from "../../../core/resolver/spellslots";
 import { describeRequirement } from "../../../core/content/requirements";
 import type { PendingChoice } from "../../../core/resolver/resolved";
-import type { ChoiceDef, Element, Grant, Requirement } from "../../../core/types";
+import type { BuildFile, ChoiceDef, Element, Grant, Requirement } from "../../../core/types";
 import type { ContentIndex } from "../../../core/content";
 import type { PickerOption } from "./picker";
 import { inheritedFilter, type SourceFilter, type SourceRef } from "./source-filter";
@@ -85,6 +85,16 @@ export function sourceRefOf(index: ContentIndex, sourceId: string): SourceRef | 
 export function inheritedFilterOf(index: ContentIndex, elementId: string): SourceFilter {
   const element = index.get(elementId);
   return inheritedFilter(element ? sourceRefOf(index, element.source) : undefined);
+}
+
+/**
+ * The starting filter for a list that belongs to the character as a whole, like every item:
+ * the ruleset of its first class, else its background or species, so a 2024 character is
+ * offered 2024 equipment first and the 2014 copy of each item stays a chip away.
+ */
+export function characterFilterOf(index: ContentIndex, build: BuildFile | undefined): SourceFilter {
+  const id = build?.levels[0]?.class ?? build?.background ?? build?.species;
+  return id ? inheritedFilterOf(index, id) : {};
 }
 
 export function optionsFor(

@@ -6473,6 +6473,15 @@ body.is-mobile .dg-ability-stepbar {
   color: var(--text-muted);
   margin-right: 8px;
 }
+/* Which book a row is from, where another row has the same name. A tag, not a pill: it sits in the name. */
+.dg-layout .dg-fp-source {
+  margin-left: 6px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .dg-layout .dg-fp-owned {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -6579,9 +6588,18 @@ body.is-mobile .dg-ability-stepbar {
   min-height: 4em;
 }
 .dg-inv-origin {
-  margin-left: 6px;
-  font-size: 0.8em;
-  opacity: 0.8;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dg-inv-origin .svg-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1em;
 }
 .dg-layout .dg-currency {
   display: flex;

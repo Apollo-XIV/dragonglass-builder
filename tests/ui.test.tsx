@@ -1006,7 +1006,7 @@ describe("inventory editing on the sheet", () => {
       },
     });
 
-  it("narrow: adds, edits coins and marks starting equipment", () => {
+  it("narrow: adds and edits coins, and says where starting equipment came from in its details only", () => {
     const store = withGear();
     const html = render(
       createElement(NarrowRoot, {
@@ -1019,8 +1019,11 @@ describe("inventory editing on the sheet", () => {
     );
     expect(html).toContain("Add items");
     expect(html).not.toContain("+ Custom Item");
-    expect(html).toContain("dg-inv-origin");
+    expect(html).not.toContain("dg-inv-origin");
     expect(html).toContain('value="15"');
+    const detail = (uid: string) => render(createElement(ItemDetail, { store, uid, close: () => {} }), store);
+    expect(detail("b")).toContain("Starting equipment from Paladin");
+    expect(detail("a")).not.toContain("dg-inv-origin");
   });
 
   it("desktop: has the add buttons and no longer sends the player to the builder", () => {

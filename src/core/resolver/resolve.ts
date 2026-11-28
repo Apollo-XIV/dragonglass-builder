@@ -58,6 +58,7 @@ import { hitPointLevels } from "./hit-points";
 import { attackRollParts, sumParts } from "./attacks";
 import { onClassList } from "./spell-list";
 import { heldElsewhere } from "./held";
+import { givesEquipment } from "../starting-equipment";
 import { EXPERTISE_KIND, isProficient, settleExpertise } from "./expertise";
 import { collect, innatePoolId, occurrencePrefix, type CollectResult, type DeclaredChoice, type Part, type PartSource } from "./collect";
 import {
@@ -283,8 +284,14 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
 
   // --- features by kind -----------------------------------------------------
   const elements: ResolvedElement[] = collected.elements.map((c) => toResolved(c.element, content, c));
+  // A starting equipment option that was picked is the inventory's business, not a feature:
+  // what it gave is listed there, and the builder's Equipment section is where it is chosen.
+  const get = (id: string): Element | undefined => content.get(id);
+  const equipmentPicks = new Set(
+    collected.choices.flatMap((d) => d.chosen.filter((id) => d.definition.to !== "inventory" && givesEquipment(get, get(id)))),
+  );
   const features: Record<string, ResolvedElement[]> = {};
-  for (const el of elements) (features[el.kind] ??= []).push(el);
+  for (const el of elements) if (!equipmentPicks.has(el.id)) (features[el.kind] ??= []).push(el);
 
   const classes: ResolvedClass[] = collected.classLevels.map((c) => ({
     id: c.id,
