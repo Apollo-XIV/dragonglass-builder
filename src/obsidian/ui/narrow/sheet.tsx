@@ -153,15 +153,59 @@ function SheetLayer({
   const scrimPressed = useRef(false);
   const dismiss = (): void => close(layer.id);
   const shell = useShell();
+  const layerRef = useRef<HTMLDivElement>(null);
+  const [typing, setTyping] = useState(false);
   // Layers mount bottom first, so the claims stack in the same order as the sheets.
-  useEffect(() => shell.claimBack(() => close(layer.id)), [shell, close, layer.id]);
+  // The claim is a hidden modal on a phone, and a field cannot keep focus while it is
+  // open: it is let go while one is being typed in, and the keyboard's own back closes
+  // the keyboard first, so nothing is lost. It is taken again once focus leaves.
+  useEffect(() => {
+    const el = layerRef.current;
+    let release: (() => void) | undefined = shell.claimBack(() => close(layer.id));
+    let retake: ReturnType<typeof setTimeout> | undefined;
+    const isField = (t: EventTarget | null): t is HTMLElement =>
+      t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    const onIn = (event: FocusEvent): void => {
+      if (!isField(event.target)) return;
+      clearTimeout(retake);
+      setTyping(true);
+      if (!release) return;
+      const field = event.target;
+      release();
+      release = undefined;
+      // Closing the modal can take focus with it.
+      requestAnimationFrame(() => {
+        if (field.isConnected && field.ownerDocument.activeElement !== field) field.focus({ preventScroll: true });
+      });
+    };
+    const onOut = (event: FocusEvent): void => {
+      if (!isField(event.target) || isField(event.relatedTarget)) return;
+      setTyping(false);
+      clearTimeout(retake);
+      retake = setTimeout(() => {
+        release ??= shell.claimBack(() => close(layer.id));
+      }, 0);
+    };
+    el?.addEventListener("focusin", onIn);
+    el?.addEventListener("focusout", onOut);
+    return () => {
+      clearTimeout(retake);
+      el?.removeEventListener("focusin", onIn);
+      el?.removeEventListener("focusout", onOut);
+      release?.();
+    };
+  }, [shell, close, layer.id]);
   const context = useMemo<HostContext>(() => ({ depth, push, close }), [depth, push, close]);
 
   return (
     <SheetContext.Provider value={context}>
       {/* `data-ignore-swipe`, as on the rail: swiping the sheet down to close it
           must not also pull down Obsidian's command palette. */}
-      <div className="dg-sheet-layer" data-ignore-swipe="true">
+      <div
+        ref={layerRef}
+        className={typing ? "dg-sheet-layer is-typing" : "dg-sheet-layer"}
+        data-ignore-swipe="true"
+      >
         {/* Closes on the click, the tap's last event, not on the press: a scrim
             gone at `pointerdown` leaves the release and the click to land on
             whatever is under it, and a tap meant to dismiss opens something. */}
