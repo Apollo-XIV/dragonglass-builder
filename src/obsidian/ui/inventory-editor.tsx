@@ -19,6 +19,7 @@ import type { InventoryEntry, InventoryFile, ItemElement } from "../../core/type
 import type { CharacterStore } from "../character-store";
 import { ItemPickerSheet } from "./builder/sections/collections";
 import { Icon } from "./components";
+import { Group, StepperRow, Toggle } from "./form";
 import { GlanceLine, glanceText } from "./item-glance";
 import { itemIcon } from "./builder/item-adapter";
 import { CustomItemFlow } from "./custom-item";
@@ -218,100 +219,77 @@ export function ItemDetail({
     (r) => r.source === item.element.id,
   );
 
+  const equippable = canEquip(item) || item.equipped;
+
   return (
     <div className="dg-inv-detail">
-      {!compact && typeof element.text === "string" ? (
-        <p>{element.text}</p>
-      ) : null}
+      {!compact && typeof element.text === "string" ? <p className="dg-inv-text">{element.text}</p> : null}
+      <Group>
+        {compact ? null : (
+          <>
+            <StepperRow label="Quantity" min={1} value={item.quantity} onChange={(n) => editor.patch(index, { quantity: n })} />
+            {equippable ? (
+              <Toggle label="Equipped" checked={item.equipped} onChange={(v) => editor.patch(index, { equipped: v })} />
+            ) : null}
+            {element.attunement ? (
+              <Toggle label="Attuned" checked={item.attuned} onChange={(v) => editor.patch(index, { attuned: v })} />
+            ) : null}
+          </>
+        )}
+        <label className="dg-form-row">
+          <span className="dg-form-label">Kept in</span>
+          <select
+            className="dropdown dg-form-select"
+            value={entry.container ?? ""}
+            onChange={(e) => editor.put(index, e.currentTarget.value || undefined)}
+          >
+            <option value="">Carried loose</option>
+            {bags.map((b) => (
+              <option key={b.uid} value={b.uid}>
+                {nameOf(b)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {charges ? (
+          <div className="dg-form-row">
+            <span className="dg-form-label">Charges</span>
+            <span className="dg-form-value">
+              {charges.remaining} <span className="dg-muted">/ {charges.max}</span>
+            </span>
+          </div>
+        ) : null}
+      </Group>
+      <Group label="Notes">
+        <label className="dg-form-row is-stacked">
+          <textarea
+            key={entry.uid}
+            className="dg-form-textarea"
+            rows={2}
+            aria-label="Notes"
+            placeholder="Where it came from, who it belonged to, what it's for"
+            defaultValue={entry.notes ?? ""}
+            onBlur={(e) => editor.patch(index, { notes: e.currentTarget.value || undefined })}
+          />
+        </label>
+      </Group>
       <OriginNote store={store} entry={entry} />
-      {compact ? null : (
-        <>
-          <label className="dg-field">
-            <span>Quantity</span>
-            <input
-              type="number"
-              min={1}
-              value={item.quantity}
-              onChange={(e) =>
-                editor.patch(index, {
-                  quantity: Math.max(
-                    1,
-                    Math.floor(Number(e.currentTarget.value)) || 1,
-                  ),
-                })
-              }
-            />
-          </label>
-          <label className="dg-field dg-inv-check">
-            <input
-              type="checkbox"
-              checked={item.equipped}
-              onChange={(e) =>
-                editor.patch(index, { equipped: e.currentTarget.checked })
-              }
-            />
-            <span>Equipped</span>
-          </label>
-          {element.attunement ? (
-            <label className="dg-field dg-inv-check">
-              <input
-                type="checkbox"
-                checked={item.attuned}
-                onChange={(e) =>
-                  editor.patch(index, { attuned: e.currentTarget.checked })
-                }
-              />
-              <span>Attuned</span>
-            </label>
-          ) : null}
-        </>
-      )}
-      <label className="dg-field">
-        <span>Put in</span>
-        <select
-          value={entry.container ?? ""}
-          onChange={(e) =>
-            editor.put(index, e.currentTarget.value || undefined)
-          }
-        >
-          <option value="">Carried loose</option>
-          {bags.map((b) => (
-            <option key={b.uid} value={b.uid}>
-              {nameOf(b)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {charges ? (
-        <p className="dg-muted">
-          Charges: {charges.remaining} / {charges.max}
-        </p>
-      ) : null}
-      <label className="dg-field">
-        <span>Notes</span>
-        <textarea
-          key={entry.uid}
-          defaultValue={entry.notes ?? ""}
-          onBlur={(e) =>
-            editor.patch(index, { notes: e.currentTarget.value || undefined })
-          }
-        />
-      </label>
-      <div className="dg-sheet-actions">
+      <div className="dg-inv-actions">
         {element.itemType === "consumable" ? (
           <button
-            className="dg-sheet-button is-primary"
+            className="dg-add-button is-primary"
             onClick={() => {
               editor.useOne(index);
               if (item.quantity <= 1) close();
             }}
           >
+            <Icon name={itemIcon(item.element as ItemElement)} />
             Use one
           </button>
         ) : null}
         {entry.item ? (
           <button
-            className="dg-sheet-button"
+            className="dg-add-button"
             onClick={() =>
               sheet.open({
                 title: "Edit item",
@@ -319,16 +297,18 @@ export function ItemDetail({
               })
             }
           >
+            <Icon name="pencil" />
             Edit
           </button>
         ) : null}
         <button
-          className="dg-sheet-button is-destructive"
+          className="dg-add-button is-destructive"
           onClick={() => {
             editor.remove(index);
             close();
           }}
         >
+          <Icon name="trash-2" />
           Remove
         </button>
       </div>

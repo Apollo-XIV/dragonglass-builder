@@ -29,6 +29,7 @@ import {
 import type { Element, InventoryFile, Modifier } from "../../core/types";
 import type { CharacterStore } from "../character-store";
 import { Icon, StepHead } from "./components";
+import { Group, NumberRow, Toggle } from "./form";
 import { FacetPicker } from "./builder/facet-picker";
 import { GlanceLine } from "./item-glance";
 import { characterFilterOf } from "./builder/model";
@@ -351,93 +352,6 @@ const pretty = (value: string): string => {
 };
 
 /** A labelled card of rows. */
-function Group({ label, children }: { label: string; children: ReactNode }): ReactNode {
-  return (
-    <section className="dg-form-group">
-      <h6 className="dg-form-group-label">{label}</h6>
-      <div className="dg-form-card">{children}</div>
-    </section>
-  );
-}
-
-/** A number with its unit beside it, right-aligned the way a value reads. */
-function NumberRow({
-  label,
-  value,
-  onChange,
-  unit,
-  prefix,
-  min = 0,
-  whole,
-}: {
-  label: string;
-  value: number;
-  onChange: (n: number) => void;
-  unit?: string;
-  prefix?: string;
-  min?: number;
-  whole?: boolean;
-}): ReactNode {
-  return (
-    <label className="dg-form-row">
-      <span className="dg-form-label">{label}</span>
-      <span className="dg-form-number">
-        {prefix ? <span className="dg-form-unit">{prefix}</span> : null}
-        <input
-          type="number"
-          inputMode={whole ? "numeric" : "decimal"}
-          min={min}
-          step={whole ? 1 : "any"}
-          value={value}
-          onChange={(e) => {
-            const n = Number(e.currentTarget.value) || 0;
-            onChange(whole ? Math.floor(n) : n);
-          }}
-        />
-        {unit ? <span className="dg-form-unit">{unit}</span> : null}
-      </span>
-    </label>
-  );
-}
-
-/** Obsidian's own switch, so it looks like every other toggle in the app. */
-function Toggle({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-}): ReactNode {
-  return (
-    <div className="dg-form-row">
-      <span className="dg-form-label">
-        {label}
-        {hint ? <span className="dg-form-hint">{hint}</span> : null}
-      </span>
-      <div
-        className={checked ? "checkbox-container is-enabled" : "checkbox-container"}
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        tabIndex={0}
-        onClick={() => onChange(!checked)}
-        onKeyDown={(e) => {
-          if (e.key === " " || e.key === "Enter") {
-            e.preventDefault();
-            onChange(!checked);
-          }
-        }}
-      >
-        <input type="checkbox" checked={checked} readOnly tabIndex={-1} />
-      </div>
-    </div>
-  );
-}
-
 /** A few options as chips; `bare` leaves out the label when the group already says it. */
 function ChipRow({
   label,

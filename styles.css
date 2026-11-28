@@ -6621,18 +6621,33 @@ body.is-mobile .dg-ability-stepbar {
   gap: 8px;
   margin: 8px 0;
 }
+/* An item's details: its text, a card of what this one is (how many, worn, where), notes,
+ * where it came from, then what can be done to it. The form pieces are the item form's. */
 .dg-inv-detail {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
 }
-.dg-inv-detail .dg-inv-check {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
+.dg-inv-detail .dg-inv-text {
+  margin: 0;
 }
-.dg-inv-detail textarea {
-  min-height: 4em;
+.dg-inv-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.dg-layout .dg-inv-actions .dg-add-button {
+  flex: 1 1 0;
+  width: auto;
+  margin: 0;
+}
+.dg-layout .dg-add-button.is-destructive {
+  background: color-mix(in srgb, var(--text-error) 14%, transparent);
+  color: var(--text-error);
+}
+.dg-layout .dg-add-button.is-destructive:hover {
+  background: color-mix(in srgb, var(--text-error) 22%, transparent);
 }
 .dg-inv-origin {
   display: flex;
@@ -6969,6 +6984,49 @@ body.is-mobile .dg-ability-stepbar {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   font-weight: 400;
+}
+.dg-form-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+/* − n +: the steps are bare glyphs either side of a well, so the three read as one control. */
+.dg-form-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dg-layout .dg-form-step {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s, 6px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: 1.25em;
+}
+.dg-layout .dg-form-step:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dg-accent) 14%, transparent);
+}
+.dg-layout .dg-form-step:disabled {
+  color: var(--text-faint);
+}
+.dg-layout .dg-form-stepper input {
+  width: 3em;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--radius-s, 6px);
+  background-color: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  box-shadow: none;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.dg-layout .dg-form-stepper input::-webkit-inner-spin-button,
+.dg-layout .dg-form-stepper input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 .dg-form-row > .checkbox-container {
   flex: none;
