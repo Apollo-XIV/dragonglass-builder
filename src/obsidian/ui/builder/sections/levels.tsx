@@ -9,6 +9,7 @@ import {
   normalisedQueue,
 } from "../../../../core/resolver/levels";
 import { previewOf } from "../../../../core/content/preview";
+import { isEquipmentChoice } from "../../../../core/starting-equipment";
 import { choiceKey, choicesIn, levelChildren } from "../../../../core/resolver/grant-tree";
 import { inactivePicks } from "../../../../core/resolver/validity";
 import type {
@@ -45,7 +46,7 @@ export function LevelCard({
   index,
   store,
   character,
-  choices,
+  choices: allChoices,
   nameOf,
   displayNumber,
 }: {
@@ -73,6 +74,8 @@ export function LevelCard({
   const shown = useCardShown();
   if (!build) return null;
 
+  // Starting equipment is chosen in the equipment section; this card only says it is on offer.
+  const choices = allChoices.filter((c) => !isEquipmentChoice(c, (id) => store.index?.get(id)));
   const level = build.levels[index];
   const classElement = store.index?.get(level.class);
   const classLevel = classLevelAt(build, index);

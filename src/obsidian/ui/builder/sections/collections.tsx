@@ -13,13 +13,14 @@ import type { Element, ExtraSpellPick, InventoryFile, SpellEntry } from "../../.
 import type { CharacterStore } from "../../../character-store";
 import { chooseAvatar, importAvatar } from "../../../avatar-actions";
 import { Avatar } from "../../avatar";
+import { Icon } from "../../components";
 import { usePlugin, useStoreVersion } from "../../context";
 import { addInventoryItem, isStackable, removeInventoryEntry } from "../../../../core/index";
 import { useSheet } from "../../narrow/sheet";
 import { DetailBody, InfoRow, useDetail } from "../detail";
 import { FacetPicker } from "../facet-picker";
 import { StartingEquipment } from "../starting-equipment";
-import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "../item-adapter";
+import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "../item-adapter";
 import { useBuilderFeatures } from "../features";
 import { inheritedFilterOf, sourceRefOf } from "../model";
 import { usePicker, usePickerSlot, type PickerOption } from "../picker";
@@ -235,6 +236,7 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
   const sheet = useSheet();
   const detail = useDetail();
   const [editing, setEditing] = useState<string | undefined>();
+  const [custom, setCustom] = useState(false);
   const file = (): InventoryFile => store.data.inventory ?? { kind: "inventory", schemaVersion: 1, items: [] };
   const owned: Record<string, number> = {};
   for (const e of file().items) if (e.id) owned[e.id] = (owned[e.id] ?? 0) + (e.quantity ?? 1);
@@ -247,6 +249,15 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
         <ItemDetail store={store} uid={editing} close={() => setEditing(undefined)} />
       </>
     );
+  if (custom)
+    return (
+      <>
+        <button className="dg-level-button is-multiclass" onClick={() => setCustom(false)}>
+          ← Back to items
+        </button>
+        <CustomItemFlow store={store} close={() => setCustom(false)} />
+      </>
+    );
   return (
     <FacetPicker
       rows={rows}
@@ -256,6 +267,12 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
       facets={ITEM_FACETS}
       iconOf={(r) => itemIcon(r.element)}
       renderMeta={(r) => [weightText(r.weight), costText(r.value)].filter(Boolean).join(" · ")}
+      trailing={
+        <button className="dg-fp-custom" onClick={() => setCustom(true)}>
+          <Icon name="plus-circle" />
+          <span className="dg-sr-only">Custom item</span>
+        </button>
+      }
       added={{}}
       owned={owned}
       onAdd={() => {}}
@@ -267,7 +284,7 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
       }}
       onEdit={(r) => setEditing(file().items.find((e) => e.id === r.id)?.uid)}
       onRead={(r) => {
-        const spec = { title: r.name, tag: r.tag, text: r.element.text as string | undefined, facts: factsOf(r.element) };
+        const spec = itemReading(index, r.element, r.tag);
         // Where there is a sidebar, read there: a sheet would cover the picker.
         if (detail.read) detail.read(spec);
         else sheet.open({ title: r.name, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
@@ -289,12 +306,6 @@ export function EquipmentSection({
   const features = useBuilderFeatures();
   const index = store.index;
   if (!index) return null;
-
-  const addCustom = (): void =>
-    sheet.open({
-      title: "Custom item",
-      body: () => <CustomItemFlow store={store} close={sheet.close} />,
-    });
 
   // The sidebar where the layout has one, a sheet where it does not.
   const add = (): void =>
@@ -344,11 +355,6 @@ export function EquipmentSection({
       >
         + Add items
       </button>
-      {features.customItem ? (
-        <button className="dg-level-button is-multiclass" onClick={addCustom}>
-          + Custom item
-        </button>
-      ) : null}
     </>
   );
 }

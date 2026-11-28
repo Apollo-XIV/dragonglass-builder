@@ -65,7 +65,6 @@ export interface InventoryEditor {
   useOne: (index: number) => void;
   setCurrency: (coin: string, value: number) => void;
   openPicker: () => void;
-  openCustom: () => void;
   /** Opens the detail view of one entry, by uid. */
   openDetail: (uid: string) => void;
 }
@@ -98,11 +97,6 @@ export function useInventoryEditor(store: CharacterStore): InventoryEditor {
         title: "Add items",
         body: () => <ItemPickerSheet store={store} close={sheet.close} />,
       }),
-    openCustom: () =>
-      sheet.open({
-        title: "Custom item",
-        body: () => <CustomItemFlow store={store} close={sheet.close} />,
-      }),
     openDetail: (uid) =>
       sheet.open({
         title:
@@ -113,7 +107,7 @@ export function useInventoryEditor(store: CharacterStore): InventoryEditor {
   };
 }
 
-/** The "+" and "+ Custom Item" buttons that sit with the list. */
+/** The button that sits with the list. */
 export function AddButtons({ editor }: { editor: InventoryEditor }): ReactNode {
   return (
     <div className="dg-inv-add">
@@ -122,12 +116,6 @@ export function AddButtons({ editor }: { editor: InventoryEditor }): ReactNode {
         onClick={editor.openPicker}
       >
         + Add items
-      </button>
-      <button
-        className="dg-level-button is-multiclass"
-        onClick={editor.openCustom}
-      >
-        + Custom Item
       </button>
     </div>
   );

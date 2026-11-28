@@ -16,6 +16,7 @@ import type { PendingChoice, ResolvedElement } from "../../../core/resolver/reso
 import type { CharacterStore } from "../../character-store";
 import { PendingChoiceRow } from "./choice-row";
 import { InfoRow } from "./detail";
+import { useBuilderNav } from "./nav";
 import { usePickerSlot } from "./picker";
 
 /** Kinds that say little on their own, so a parent's are listed together on one row. */
@@ -50,6 +51,8 @@ function keyOf(row: Row): string {
       return `element:${row.element.id}`;
     case "choice":
       return `choice:${choiceKey(row.choice)}`;
+    case "equipment":
+      return "equipment";
     case "spell":
       return `spell:${row.spell.id}:${row.level ?? ""}`;
     case "upcoming":
@@ -115,6 +118,8 @@ export function GrantRows({
         />
       ) : row.type === "choice" ? (
         <PendingChoiceRow choice={row.choice} store={store} nameOf={nameOf} />
+      ) : row.type === "equipment" ? (
+        <EquipmentNote choices={row.choices} className={rowClass} />
       ) : row.type === "list" ? (
         <InfoRow
           title={row.elements.map((e) => e.name).join(", ")}
@@ -203,5 +208,23 @@ export function FeatureChip({
       </InfoRow>
       {slot.node}
     </>
+  );
+}
+
+/** A feature row saying what starting equipment is on offer, with the way to the section where it is chosen. */
+function EquipmentNote({ choices, className }: { choices: PendingChoice[]; className: string }): ReactNode {
+  const nav = useBuilderNav();
+  const names = choices.map((c) => c.name).join(", ");
+  return (
+    <InfoRow
+      title="Starting equipment"
+      subtitle="optional"
+      text={`Offers a choice of starting equipment: ${names}. Make these selections in the Equipment section.`}
+      className={className}
+    >
+      <button className="dg-level-button is-multiclass" onClick={() => nav.goTo("equipment")}>
+        Go to Equipment
+      </button>
+    </InfoRow>
   );
 }

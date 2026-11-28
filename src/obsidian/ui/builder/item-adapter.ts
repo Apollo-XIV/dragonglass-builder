@@ -9,6 +9,8 @@ import type { Element, ItemElement } from "../../../core/types";
 import { rulesetKey, sourceKey, type SourceRef } from "./source-filter";
 import { sourceRefOf } from "./model";
 import type { Facet } from "./facets";
+import type { DetailSpec } from "./detail";
+import { factsOf } from "../../../core/content/facts";
 
 export interface ItemRow {
   id: string;
@@ -82,4 +84,17 @@ export function itemIcon(item: ItemElement): string {
   const type = item.itemType ?? (item.weapon ? "weapon" : item.armor ? "armor" : undefined);
   if (type && ITEM_ICONS.has(type)) return `dg-item-${type}`;
   return item.rarity && item.rarity !== "common" ? "dg-item-magic" : "dg-item-gear";
+}
+
+/** What reading an item shows: its text, then what it holds if it is a pack. */
+export function itemReading(index: ContentIndex, element: Element, tag?: string): DetailSpec {
+  const contents = (element as ItemElement).contents ?? [];
+  const holds = contents.map((c) => {
+    const name = itemDisplayName(index.get(c.item)?.name ?? c.item);
+    return c.quantity && c.quantity > 1 ? `${c.quantity} × ${name}` : name;
+  });
+  const text = [typeof element.text === "string" ? element.text : undefined, holds.length ? `**Contains:** ${holds.join(", ")}` : undefined]
+    .filter(Boolean)
+    .join("\n\n");
+  return { title: itemDisplayName(element.name), tag, text: text || undefined, facts: factsOf(element) };
 }

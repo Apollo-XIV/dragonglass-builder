@@ -12,6 +12,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Icon } from "../components";
 import { useHold } from "../narrow/hold";
+import { useDetail } from "./detail";
 import { cycleFilter, type SourceFilter } from "./source-filter";
 import {
   clearFacet,
@@ -56,6 +57,8 @@ export interface FacetPickerProps<Row> {
   /** Take one row and be done: no quantities, no strip. */
   single?: boolean;
   initialFilter?: SourceFilter;
+  /** Drawn at the end of the search row: a list's own extra action. */
+  trailing?: ReactNode;
   close: () => void;
 }
 
@@ -94,15 +97,18 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   return (
     <div className="dg-fp">
       <div className="dg-picker-search">
-        <input
-          type="search"
-          placeholder="Search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.currentTarget.value);
-            setLimit(WINDOW);
-          }}
-        />
+        <div className="dg-fp-searchrow">
+          <input
+            type="search"
+            placeholder="Search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.currentTarget.value);
+              setLimit(WINDOW);
+            }}
+          />
+          {props.trailing}
+        </div>
         <div className="dg-fp-facets" role="toolbar" aria-label="Filters">
           {usable.map((f) => {
             const { active, onlyExcludes } = facetState(filter, f);
@@ -244,6 +250,7 @@ function FacetRow({
   const lit = !staged && count > 0;
   const className = lit ? "dg-option dg-fp-row is-selected" : "dg-option dg-fp-row";
   const { handlers } = useHold({ onTap: staged ? (onRead ?? (() => {})) : onAdd, onHold: onRead, className });
+  const hover = useDetail().mode === "pane" && onRead ? onRead : undefined;
   const line = ["dg-fp-line", staged ? "is-staged" : "", staged && staged.owned > 0 ? "is-owned" : ""]
     .filter(Boolean)
     .join(" ");
@@ -251,7 +258,7 @@ function FacetRow({
   const [draft, setDraft] = useState<string | undefined>();
   return (
     <div className={line}>
-      <button {...handlers} style={handlers.style}>
+      <button {...handlers} style={handlers.style} onPointerEnter={hover} onFocus={hover}>
         {icon ? <Icon name={icon} className="dg-fp-icon" /> : null}
         <span className="dg-option-main">
           <span className="dg-option-name">

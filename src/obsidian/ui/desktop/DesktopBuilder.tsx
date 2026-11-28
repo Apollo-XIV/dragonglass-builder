@@ -43,7 +43,6 @@ export const DESKTOP_FEATURES: BuilderFeatures = {
   inlinePicker: true,
   pickerSearch: true,
   rowEditing: true,
-  customItem: true,
   abilityStepButtons: false,
   diagnostics: true,
   browse: true,

@@ -2,6 +2,8 @@
 
 import { type ReactNode } from "react";
 import type { ResolvedCharacter } from "../../../../core/resolver/resolved";
+import { isEquipmentChoice } from "../../../../core/starting-equipment";
+import type { CharacterStore } from "../../../character-store";
 import { UI } from "../../narrow/constants";
 import { useSheet } from "../../narrow/sheet";
 import { useShell } from "../../narrow/platform";
@@ -34,7 +36,7 @@ export function DraftBanner(): ReactNode {
   );
 }
 
-export function ReviewSection({ character }: { character: ResolvedCharacter }): ReactNode {
+export function ReviewSection({ character, store }: { character: ResolvedCharacter; store?: CharacterStore }): ReactNode {
   const nav = useBuilderNav();
   const features = useBuilderFeatures();
   const shell = useShell();
@@ -51,7 +53,15 @@ export function ReviewSection({ character }: { character: ResolvedCharacter }): 
           <button
             key={`${choice.id}-${choice.levelIndex ?? "build"}`}
             className="dg-review-link"
-            onClick={() => nav.goTo(choice.levelIndex !== undefined ? `level-${choice.levelIndex}` : "origin")}
+            onClick={() =>
+              nav.goTo(
+                store && isEquipmentChoice(choice, (id) => store.index?.get(id))
+                  ? "equipment"
+                  : choice.levelIndex !== undefined
+                    ? `level-${choice.levelIndex}`
+                    : "origin",
+              )
+            }
           >
             <span>{choice.name}</span>
             <span className="dg-muted">

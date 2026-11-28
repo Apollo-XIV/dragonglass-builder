@@ -68,7 +68,9 @@ function shape(nodes: GrantNode[]): unknown[] {
           ? `? ${node.choice.id}`
           : node.type === "spell"
             ? `spell ${node.spell.id}${node.level ? ` @${node.level}` : ""}`
-            : `later ${node.name} @${node.level}`;
+            : node.type === "equipment"
+              ? `equipment ${node.choices.map((c) => c.id).join(",")}`
+              : `later ${node.name} @${node.level}`;
     return node.children.length ? [label, shape(node.children)] : label;
   });
 }
@@ -175,5 +177,26 @@ describe("levelChildren", () => {
 
   it("stands a later subclass feature as a root on its own level, and nothing from another", () => {
     expect(names(at(2))).toEqual(["test:warlock:invocations", "test:fiend:luck"]);
+  });
+});
+
+describe("starting equipment in the tree", () => {
+  const world = testIndex([
+    TEST_BOOK,
+    el("test:background:monk", "background", {
+      choices: [
+        { id: "test:monk:book", name: "Book or wheel", count: 1, to: "inventory", from: { kind: "item", ids: ["test:item:book"] } },
+        { id: "test:monk:lang", name: "Language", count: 1, from: { kind: "language" } },
+      ],
+    }),
+    el("test:item:book", "item"),
+  ]);
+
+  it("says equipment is on offer instead of listing its choice, and keeps the other choices", () => {
+    const c = resolve({ content: world, build: build({ background: "test:background:monk" }) });
+    const nodes = grantChildren(c, "test:background:monk", (id) => world.get(id));
+    expect(nodes.map((n) => n.type)).toEqual(["equipment", "choice"]);
+    const note = nodes[0];
+    expect(note.type === "equipment" && note.choices.map((x) => x.id)).toEqual(["test:monk:book"]);
   });
 });

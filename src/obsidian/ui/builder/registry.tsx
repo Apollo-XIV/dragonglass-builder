@@ -7,6 +7,7 @@
 
 import { type ReactNode } from "react";
 import type { ResolvedCharacter } from "../../../core/resolver/resolved";
+import { isEquipmentChoice } from "../../../core/starting-equipment";
 import type { CharacterStore } from "../../character-store";
 import { SourcesPanel } from "./sections/sources";
 import { ProgressionBrowser } from "./sections/browse";
@@ -32,8 +33,12 @@ export function builderSections(
   character: ResolvedCharacter,
   features: BuilderFeatures,
 ): SectionDef[] {
-  const openOrigin = character.pendingChoices.filter((c) => c.scope === "build" && !c.complete).length;
-  const openLevels = character.pendingChoices.filter((c) => c.scope === "level" && !c.complete).length;
+  // Starting equipment is chosen in the equipment section, so it is counted there.
+  const equipmentOpen = (c: { complete: boolean }): boolean => !c.complete;
+  const isGear = (c: (typeof character.pendingChoices)[number]): boolean => isEquipmentChoice(c, (id) => store.index?.get(id));
+  const openOrigin = character.pendingChoices.filter((c) => c.scope === "build" && !c.complete && !isGear(c)).length;
+  const openLevels = character.pendingChoices.filter((c) => c.scope === "level" && !c.complete && !isGear(c)).length;
+  const openGear = character.pendingChoices.filter((c) => isGear(c) && equipmentOpen(c)).length;
   const sections: Omit<SectionDef, "icon">[] = [];
 
   sections.push({
@@ -64,6 +69,7 @@ export function builderSections(
     id: "equipment",
     label: "Equipment",
     status: `${character.inventory.length} items`,
+    attention: openGear > 0,
     body: <EquipmentSection store={store} character={character} />,
   });
 
@@ -72,8 +78,8 @@ export function builderSections(
   sections.push({
     id: "review",
     label: "Review",
-    status: openOrigin + openLevels > 0 ? `${openOrigin + openLevels} open` : "ready",
-    body: <ReviewSection character={character} />,
+    status: openOrigin + openLevels + openGear > 0 ? `${openOrigin + openLevels + openGear} open` : "ready",
+    body: <ReviewSection character={character} store={store} />,
   });
 
   if (features.browse)

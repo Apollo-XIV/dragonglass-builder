@@ -5001,6 +5001,26 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   color: var(--text-error);
 }
 
+.dg-fp-searchrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dg-fp-searchrow input[type="search"] {
+  flex: 1;
+  min-width: 0;
+}
+.dg-layout .dg-fp-custom {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+}
 .dg-picker-search {
   display: grid;
   gap: var(--size-4-2);
@@ -6567,12 +6587,6 @@ body.is-mobile .dg-ability-stepbar {
 }
 .dg-layout .dg-starting-card h5 {
   margin: 0;
-}
-.dg-layout .dg-starting-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 .dg-layout .dg-starting-choice {
   display: flex;

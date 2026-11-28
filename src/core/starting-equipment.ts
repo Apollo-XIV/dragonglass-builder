@@ -206,11 +206,11 @@ export function applyStarting(
 }
 
 /** Whether an element, or something it offers, puts items in the inventory. */
-function givesEquipment(index: ContentIndex, el: Element | undefined, depth = 3): boolean {
+function givesEquipment(get: (id: string) => Element | undefined, el: Element | undefined, depth = 3): boolean {
   if (!el || depth < 0) return false;
   if (el.equipment?.length) return true;
   return (el.choices ?? []).some(
-    (c) => c.to === "inventory" || (c.from.ids ?? []).some((id) => givesEquipment(index, index.get(id), depth - 1)),
+    (c) => c.to === "inventory" || (c.from.ids ?? []).some((id) => givesEquipment(get, get(id), depth - 1)),
   );
 }
 
@@ -220,10 +220,14 @@ function givesEquipment(index: ContentIndex, el: Element | undefined, depth = 3)
  * so a later class's level one is left out.
  */
 export function equipmentChoices(pending: PendingChoice[], index: ContentIndex): PendingChoice[] {
-  return pending.filter(
-    (c) =>
-      (c.scope === "build" || c.levelIndex === 0) &&
-      (c.definition.to === "inventory" || c.options.some((o) => givesEquipment(index, index.get(o.id)))),
+  return pending.filter((c) => isEquipmentChoice(c, (id) => index.get(id)));
+}
+
+/** Whether one pending choice is about starting equipment; see `equipmentChoices`. */
+export function isEquipmentChoice(c: PendingChoice, get: (id: string) => Element | undefined): boolean {
+  return (
+    (c.scope === "build" || c.levelIndex === 0) &&
+    (c.definition.to === "inventory" || c.options.some((o) => givesEquipment(get, get(o.id))))
   );
 }
 

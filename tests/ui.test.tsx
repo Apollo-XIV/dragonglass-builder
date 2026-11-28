@@ -618,7 +618,7 @@ describe("the narrow layout", () => {
     expect(bare).toContain(">Spells<");
     expect(noGearHtml).toContain('aria-label="Inventory"');
     expect(noGearHtml).toContain("+ Add items");
-    expect(noGearHtml).toContain("+ Custom Item");
+    expect(noGearHtml).not.toContain("+ Custom Item");
   });
 });
 
@@ -1018,7 +1018,7 @@ describe("inventory editing on the sheet", () => {
       store,
     );
     expect(html).toContain("+ Add items");
-    expect(html).toContain("+ Custom Item");
+    expect(html).not.toContain("+ Custom Item");
     expect(html).toContain("dg-inv-origin");
     expect(html).toContain('value="15"');
   });
@@ -1030,7 +1030,7 @@ describe("inventory editing on the sheet", () => {
         store,
       );
       expect(html).toContain("+ Add items");
-      expect(html).toContain("+ Custom Item");
+      expect(html).not.toContain("+ Custom Item");
       expect(html).not.toContain("builder");
     }
   });
@@ -1085,6 +1085,16 @@ describe("starting equipment in the builder", () => {
     expect(html).toContain("<h5>Acolyte</h5>");
     expect(html).toContain("A martial weapon and a shield");
     expect(html).toContain('aria-pressed="true"');
+  });
+
+  it("ends each card with an Add button until the source has been added", () => {
+    const store = staged({ [EQ]: ["srd:paladin:kit"] });
+    const html = render(createElement(StartingEquipment, { store, character: store.resolved as ResolvedCharacter }), store);
+    expect(html).not.toContain("dg-starting-head");
+    expect(html).not.toContain("dg-starting-add");
+    const open = makeStoreWith(content, { ...store.data.build!, starting: undefined });
+    const bare = render(createElement(StartingEquipment, { store: open, character: open.resolved as ResolvedCharacter }), open);
+    expect(bare.match(/dg-starting-add/g)).toHaveLength(2);
   });
 
   it("asks for X only once the gold option is chosen", () => {

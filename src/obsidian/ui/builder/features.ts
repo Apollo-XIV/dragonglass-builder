@@ -26,8 +26,6 @@ export interface BuilderFeatures {
   pickerSearch: boolean;
   /** Remove a spell or an item from its row. */
   rowEditing: boolean;
-  /** Create an item that is in no source. */
-  customItem: boolean;
   /** Minus and plus fixed to the bottom of the screen, to step the selected ability score. */
   abilityStepButtons: boolean;
   /** The Notes block of file and resolver diagnostics. */
@@ -58,7 +56,6 @@ export const NO_FEATURES: BuilderFeatures = {
   inlinePicker: false,
   pickerSearch: false,
   rowEditing: false,
-  customItem: false,
   abilityStepButtons: false,
   diagnostics: false,
   browse: false,

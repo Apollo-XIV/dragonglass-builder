@@ -5,6 +5,7 @@ import { unverifiedNotes } from "../../../../core/content/provenance";
 import { grantsPreview } from "../../../../core/content/preview";
 import { choiceKey, choicesIn, grantChildren } from "../../../../core/resolver/grant-tree";
 import { inactivePicks } from "../../../../core/resolver/validity";
+import { isEquipmentChoice } from "../../../../core/starting-equipment";
 import type { Element } from "../../../../core/types";
 import type { ResolvedCharacter } from "../../../../core/resolver/resolved";
 import type { CharacterStore } from "../../../character-store";
@@ -110,7 +111,10 @@ export function OriginSection({
       )}
 
       {character.pendingChoices
-        .filter((choice) => choice.scope === "build" && !placed.has(choiceKey(choice)))
+        .filter(
+          (choice) =>
+            choice.scope === "build" && !placed.has(choiceKey(choice)) && !isEquipmentChoice(choice, (id) => index.get(id)),
+        )
         .map((choice) => (
           <PendingChoiceRow
             key={choiceKey(choice)}

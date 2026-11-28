@@ -22,10 +22,11 @@ import type { PendingChoice } from "../../../core/resolver/resolved";
 import type { CharacterStore } from "../../character-store";
 import { useStoreVersion } from "../context";
 import { useSheet } from "../narrow/sheet";
+import { DetailBody, useDetail, type DetailSpec } from "./detail";
 import { useBuildChange } from "./changes";
 import { ChoiceRow, PendingChoiceRow } from "./choice-row";
 import { FacetPicker } from "./facet-picker";
-import { costText, ITEM_FACETS, itemIcon, itemRows, weightText } from "./item-adapter";
+import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "./item-adapter";
 import { RolledField } from "./rolled-field";
 
 export function StartingEquipment({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
@@ -77,15 +78,7 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
         const purse = (el?.equipment ?? []).flatMap((l) => (l.currency ? Object.entries(l.currency).map(([c, n]) => `${n} ${c}`) : []));
         return (
           <div key={root.id} className="dg-starting-card">
-            <div className="dg-starting-head">
-              <h5>{el?.name ?? root.id}</h5>
-              {build.starting?.claimed?.includes(root.id) ? null : (
-                <button className="dg-n-chip dg-starting-add" onClick={() => claim(root.id)}>
-                  <span className="dg-sr-only">Add {el?.name ?? root.id} equipment</span>
-                  <span aria-hidden="true">+</span>
-                </button>
-              )}
-            </div>
+            <h5>{el?.name ?? root.id}</h5>
             {fixed.length || purse.length ? <p className="dg-muted">{[...fixed, ...purse].join(", ")}</p> : null}
             {[...top, ...nested].map((choice) => (
               <EquipmentChoice key={`${choice.id}-${choice.levelIndex ?? "b"}`} choice={choice} store={store} nameOf={nameOf} change={change} />
@@ -102,6 +95,11 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
                   outcome={(x) => `= ${goldAmount(x, g.multiplier)} gp`}
                 />
               ))}
+            {build.starting?.claimed?.includes(root.id) ? null : (
+              <button className="dg-level-button is-multiclass dg-starting-add" onClick={() => claim(root.id)}>
+                Add<span className="dg-sr-only"> {el?.name ?? root.id} equipment</span>
+              </button>
+            )}
           </div>
         );
       })}
@@ -158,19 +156,36 @@ function ItemChoiceRow({
   write: (chosen: string[]) => void;
 }): ReactNode {
   const sheet = useSheet();
+  const detail = useDetail();
   const index = store.index!;
   const allowed = useMemo(() => new Set(choice.options.map((o) => o.id)), [choice.options]);
   const label = `${choice.name} · ${choice.chosen.length} of ${choice.count}`;
   const names = choice.chosen.map((id) => itemDisplayName(index.get(id)?.name ?? id)).join(", ");
 
+  // The sidebar where the layout has one, so hovering a row reads it beside the list; a sheet where it does not.
   const open = (): void =>
-    sheet.open({
-      title: choice.name,
-      subtitle: `Choose ${choice.count}`,
-      body: () => <ItemChoicePicker choice={choice} store={store} allowed={allowed} write={write} close={sheet.close} />,
-    });
+    detail.panel
+      ? detail.panel.open(
+          choice.name,
+          <ItemChoicePicker choice={choice} store={store} allowed={allowed} write={write} close={detail.panel.close} />,
+        )
+      : sheet.open({
+          title: choice.name,
+          subtitle: `Choose ${choice.count}`,
+          body: () => <ItemChoicePicker choice={choice} store={store} allowed={allowed} write={write} close={sheet.close} />,
+        });
 
-  return <ChoiceRow label={label} value={names || undefined} empty={!choice.complete} onOpen={open} />;
+  const picked = choice.chosen.map((id) => index.get(id)).filter((el): el is NonNullable<typeof el> => !!el);
+  const reading: DetailSpec | undefined = picked.length
+    ? picked.length === 1
+      ? itemReading(index, picked[0])
+      : {
+          title: choice.name,
+          text: picked.map((el) => `**${itemDisplayName(el.name)}**\n\n${itemReading(index, el).text ?? ""}`).join("\n\n"),
+        }
+    : undefined;
+
+  return <ChoiceRow label={label} value={names || undefined} reading={reading} empty={!choice.complete} onOpen={open} />;
 }
 
 function ItemChoicePicker({
@@ -187,6 +202,8 @@ function ItemChoicePicker({
   close: () => void;
 }): ReactNode {
   useStoreVersion(store);
+  const sheet = useSheet();
+  const detail = useDetail();
   const rows = useMemo(() => itemRows(store.index!).filter((r) => allowed.has(r.id)), [store.index, allowed]);
   // Read live: the sheet is above the row that opened it, so a prop would be a pick behind.
   const live = store.resolved?.pendingChoices.find(
@@ -209,6 +226,12 @@ function ItemChoicePicker({
       renderMeta={(r) => [weightText(r.weight), costText(r.value)].filter(Boolean).join(" · ")}
       added={added}
       single={choice.count === 1}
+      onRead={(r) => {
+        const spec = itemReading(store.index!, r.element, r.tag);
+        // Where there is a sidebar, read there: a sheet would cover the picker.
+        if (detail.read) detail.read(spec);
+        else sheet.open({ title: spec.title, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
+      }}
       onAdd={(r) => {
         if (choice.count === 1) {
           write([r.id]);
