@@ -7,13 +7,15 @@
  * sheet that sits above whatever opened it, so a prop would be one update behind.
  */
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   containerChoices,
+  inventoryTree,
   removeInventoryEntry,
   setContainer,
   spendOneInventoryItem,
 } from "../../core/index";
+import type { InventoryNode } from "../../core/index";
 import type { ResolvedCharacter, ResolvedItem } from "../../core/resolver/resolved";
 import type { InventoryEntry, InventoryFile, ItemElement } from "../../core/types";
 import type { CharacterStore } from "../character-store";
@@ -124,21 +126,41 @@ export function AddButtons({ editor }: { editor: InventoryEditor }): ReactNode {
   );
 }
 
-/** The narrow sheet's inventory list, which the builder's equipment list shares. Tap equips. */
+/**
+ * The narrow sheet's inventory list, which the builder's equipment list shares. Tap equips; a
+ * bag's contents fold under it, and tapping a bag opens it.
+ */
 export function InventoryRows({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
   const editor = useInventoryEditor(store);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   if (character.inventory.length === 0) return <p className="dg-muted">Nothing carried.</p>;
-  return (
-    <>
-      {character.inventory.map((item) => (
+  const toggle = (uid: string): void =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (!next.delete(uid)) next.add(uid);
+      return next;
+    });
+
+  const row = (node: InventoryNode, depth: number): ReactNode => {
+    const { item, children } = node;
+    const holds = children.length > 0;
+    const shown = holds && open.has(item.entry.uid);
+    const extra = holdNotes(node);
+    return (
+      <Fragment key={item.entry.uid}>
         <ReadRow
-          key={item.entry.uid}
           title={item.quantity > 1 ? `${item.name} ×${item.quantity}` : item.name}
           icon={itemIcon(item.element as ItemElement)}
-          subtitle={glanceText(item.element, entryNotes(item))}
-          meta={<GlanceLine element={item.element} extra={entryNotes(item)} />}
-          className="dg-item-row"
-          onTap={canEquip(item) ? () => editor.patch(item.index, { equipped: !item.equipped }) : undefined}
+          subtitle={glanceText(item.element, extra, holds)}
+          meta={<GlanceLine element={item.element} extra={extra} holds={holds} />}
+          className={["dg-item-row", depth ? "is-nested" : "", shown ? "is-open" : ""].filter(Boolean).join(" ")}
+          onTap={
+            canEquip(item)
+              ? () => editor.patch(item.index, { equipped: !item.equipped })
+              : holds
+                ? () => toggle(item.entry.uid)
+                : undefined
+          }
           detail={(close) => <ItemDetail store={store} uid={item.entry.uid} close={close} />}
         >
           {canEquip(item) ? (
@@ -151,11 +173,39 @@ export function InventoryRows({ store, character }: { store: CharacterStore; cha
               <span className="dg-sr-only"> {item.name}</span>
             </button>
           ) : null}
+          {holds ? (
+            <button className="dg-inv-fold" aria-expanded={shown} onClick={() => toggle(item.entry.uid)}>
+              <Icon name="chevron-down" />
+              <span className="dg-sr-only">
+                {shown ? "Close" : "Open"} {item.name}
+              </span>
+            </button>
+          ) : null}
         </ReadRow>
-      ))}
-    </>
-  );
+        {shown ? (
+          <div className="dg-inv-held">
+            {children.map((child) => row(child, depth + 1))}
+          </div>
+        ) : null}
+      </Fragment>
+    );
+  };
+
+  return <>{inventoryTree(character.inventory).map((node) => row(node, 0))}</>;
 }
+
+/**
+ * What a row's glance adds for the entry: attuned, then its weight. A bag says what it holds and
+ * weighs as it is carried, itself and everything in it, so the row is one number, not two.
+ */
+function holdNotes(node: InventoryNode): string[] {
+  const { item, held, heldWeight } = node;
+  if (!held) return entryNotes(item);
+  const total = item.weight * item.quantity + heldWeight;
+  return [item.attuned ? "Attuned" : "", `${held} inside`, total ? weightLabel(total) : ""].filter(Boolean);
+}
+
+const weightLabel = (lb: number): string => `${Math.round(lb * 100) / 100} lb`;
 
 /** What the entry adds to the item's glance: being attuned, and its weight. Equipped has its own button. */
 function entryNotes(item: ResolvedItem): string[] {
@@ -187,13 +237,10 @@ export function ItemDetail({
   store,
   uid,
   close,
-  compact,
 }: {
   store: CharacterStore;
   uid: string;
   close: () => void;
-  /** Leave out the fields a table row already edits: quantity, equipped, attuned. */
-  compact?: boolean;
 }): ReactNode {
   useStoreVersion(store);
   const editor = useInventoryEditor(store);
@@ -222,20 +269,16 @@ export function ItemDetail({
   const equippable = canEquip(item) || item.equipped;
 
   return (
-    <div className={compact ? "dg-inv-detail is-compact" : "dg-inv-detail"}>
-      {!compact && typeof element.text === "string" ? <p className="dg-inv-text">{element.text}</p> : null}
+    <div className="dg-inv-detail">
+      {typeof element.text === "string" ? <p className="dg-inv-text">{element.text}</p> : null}
       <Group>
-        {compact ? null : (
-          <>
-            <StepperRow label="Quantity" min={1} value={item.quantity} onChange={(n) => editor.patch(index, { quantity: n })} />
-            {equippable ? (
-              <Toggle label="Equipped" checked={item.equipped} onChange={(v) => editor.patch(index, { equipped: v })} />
-            ) : null}
-            {element.attunement ? (
-              <Toggle label="Attuned" checked={item.attuned} onChange={(v) => editor.patch(index, { attuned: v })} />
-            ) : null}
-          </>
-        )}
+        <StepperRow label="Quantity" min={1} value={item.quantity} onChange={(n) => editor.patch(index, { quantity: n })} />
+        {equippable ? (
+          <Toggle label="Equipped" checked={item.equipped} onChange={(v) => editor.patch(index, { equipped: v })} />
+        ) : null}
+        {element.attunement ? (
+          <Toggle label="Attuned" checked={item.attuned} onChange={(v) => editor.patch(index, { attuned: v })} />
+        ) : null}
         <label className="dg-form-row">
           <span className="dg-form-label">Kept in</span>
           <select
@@ -274,7 +317,7 @@ export function ItemDetail({
         </label>
       </Group>
       <OriginNote store={store} entry={entry} />
-      <div className={compact ? "dg-inv-actions is-compact" : "dg-inv-actions"}>
+      <div className="dg-inv-actions">
         {element.itemType === "consumable" ? (
           <button
             className="dg-add-button is-primary"
@@ -301,19 +344,16 @@ export function ItemDetail({
             Edit
           </button>
         ) : null}
-        {/* A table row has a Remove of its own. */}
-        {compact ? null : (
-          <button
-            className="dg-add-button is-destructive"
-            onClick={() => {
-              editor.remove(index);
-              close();
-            }}
-          >
-            <Icon name="trash-2" />
-            Remove
-          </button>
-        )}
+        <button
+          className="dg-add-button is-destructive"
+          onClick={() => {
+            editor.remove(index);
+            close();
+          }}
+        >
+          <Icon name="trash-2" />
+          Remove
+        </button>
       </div>
     </div>
   );

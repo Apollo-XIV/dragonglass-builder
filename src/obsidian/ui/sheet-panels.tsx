@@ -9,7 +9,6 @@ import type {
   ResolvedCharacter,
   ResolvedEffect,
   ResolvedElement,
-  ResolvedItem,
   ResolvedSpell,
 } from "../../core/resolver/resolved";
 import { describeEvent, event } from "../../core/state/fold";
@@ -17,12 +16,11 @@ import { describeRecharge } from "../../core/state/recharge";
 import type { InventoryEntry, ItemElement, SpellEntry } from "../../core/types";
 import { GlanceLine } from "./item-glance";
 import { itemIcon } from "./builder/item-adapter";
-import { removeInventoryEntry } from "../../core/index";
+import { inventoryTree, type InventoryNode } from "../../core/index";
 import type { CharacterStore } from "../character-store";
 import { DETAIL_SECTIONS } from "../character-files";
 import {
   Counter,
-  ElementInfo,
   Empty,
   Icon,
   Markdown,
@@ -34,7 +32,7 @@ import {
   signed,
 } from "./components";
 import { UseAction } from "./use-action";
-import { AddButtons, ItemDetail, useInventoryEditor } from "./inventory-editor";
+import { AddButtons, canEquip, ItemDetail, useInventoryEditor } from "./inventory-editor";
 
 const ACTIVATION_ORDER = ["action", "bonus-action", "reaction", "free", "special", "minute", "hour", "passive"];
 
@@ -474,7 +472,11 @@ function SpellRow({
 // Inventory
 // ---------------------------------------------------------------------------
 
-/** The desktop inventory table, which the builder's equipment list shares. */
+/**
+ * The desktop inventory table, which the builder's equipment list shares. A row reads; the
+ * item's details open under it and are where it is edited. Equipped and attuned are pills that
+ * toggle where they apply, and a bag's contents fold under it as they do on a phone.
+ */
 export function InventoryTable({
   character,
   store,
@@ -484,45 +486,64 @@ export function InventoryTable({
   store: CharacterStore;
   readOnly?: boolean;
 }): ReactNode {
-  const file = store.data.inventory;
-
-  const patch = (index: number, change: Partial<InventoryEntry>): void => {
-    if (!file) return;
-    const items = file.items.map((entry, i) => (i === index ? { ...entry, ...change } : entry));
-    store.update("inventory", { ...file, items });
+  const editor = useInventoryEditor(store);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const [reading, setReading] = useState<string | undefined>();
+  if (character.inventory.length === 0) return <Empty>Nothing carried yet.</Empty>;
+  const flip = (set: ReadonlySet<string>, uid: string): Set<string> => {
+    const next = new Set(set);
+    if (!next.delete(uid)) next.add(uid);
+    return next;
   };
 
-  const remove = (index: number): void => {
-    if (!file) return;
-    store.update("inventory", removeInventoryEntry(file, index));
-  };
+  const rows = (nodes: InventoryNode[], depth: number): ReactNode[] =>
+    nodes.flatMap((node) => {
+      const { item, children } = node;
+      const uid = item.entry.uid;
+      const open = children.length > 0 && unfolded.has(uid);
+      return [
+        <InventoryRow
+          key={uid}
+          node={node}
+          depth={depth}
+          open={open}
+          reading={reading === uid}
+          readOnly={readOnly}
+          onFold={() => setUnfolded((was) => flip(was, uid))}
+          onRead={() => setReading((was) => (was === uid ? undefined : uid))}
+          onPatch={(change) => editor.patch(item.index, change)}
+        />,
+        reading === uid ? (
+          <tr key={`${uid}-detail`} className="dg-item-detail">
+            <td colSpan={4}>
+              {readOnly ? (
+                <>
+                  {typeof item.element.text === "string" ? <p>{item.element.text}</p> : null}
+                  {item.entry.notes ? <p>{item.entry.notes}</p> : null}
+                </>
+              ) : (
+                <ItemDetail store={store} uid={uid} close={() => setReading(undefined)} />
+              )}
+            </td>
+          </tr>
+        ) : null,
+        ...(open ? rows(children, depth + 1) : []),
+      ];
+    });
 
-  return character.inventory.length === 0 ? (
-    <Empty>Nothing carried yet.</Empty>
-  ) : (
-    <table className="dg-table">
+  return (
+    <table className="dg-table dg-inv-table">
       <thead>
         <tr>
           <th>Item</th>
-          <th>Qty</th>
-          <th>Equipped</th>
-          <th>Attuned</th>
-          <th>Weight</th>
-          {readOnly ? null : <th />}
+          <th className="is-number">Qty</th>
+          <th className="is-number">Weight</th>
+          <th>
+            <span className="dg-sr-only">Equipped and attuned</span>
+          </th>
         </tr>
       </thead>
-      <tbody>
-        {character.inventory.map((item) => (
-          <InventoryRow
-            key={`${item.index}-${item.element.id}`}
-            item={item}
-            store={store}
-            readOnly={readOnly}
-            onPatch={(change) => patch(item.index, change)}
-            onRemove={() => remove(item.index)}
-          />
-        ))}
-      </tbody>
+      <tbody>{rows(inventoryTree(character.inventory), 0)}</tbody>
     </table>
   );
 }
@@ -577,96 +598,77 @@ export function InventoryPanel({
 }
 
 function InventoryRow({
-  item,
-  store,
+  node,
+  depth,
+  open,
+  reading,
   readOnly,
+  onFold,
+  onRead,
   onPatch,
-  onRemove,
 }: {
-  item: ResolvedItem;
-  store: CharacterStore;
+  node: InventoryNode;
+  depth: number;
+  open: boolean;
+  reading: boolean;
   readOnly?: boolean;
+  onFold: () => void;
+  onRead: () => void;
   onPatch: (change: Partial<InventoryEntry>) => void;
-  onRemove: () => void;
 }): ReactNode {
-  const [open, setOpen] = useState(false);
+  const { item, children, held, heldWeight } = node;
   const element = item.element;
-  const attunement = element.attunement === true;
+  const holds = children.length > 0;
+  // A bag weighs as it is carried: itself and everything in it.
+  const weight = item.weight * item.quantity + heldWeight;
   return (
-    <>
-      <tr>
-        <td className="dg-item-cell">
-          <Icon name={itemIcon(element as ItemElement)} className="dg-read-icon" />
-          <span className="dg-item-cell-main">
-            <span>
-              <button className="dg-link" onClick={() => setOpen((v) => !v)}>
-                {item.name}
-              </button>
-              {item.resolvedRef ? null : <Pill tone="info">custom</Pill>}
-            </span>
-            <GlanceLine element={element} />
-          </span>
-        </td>
-        <td>
-          <input
-            type="number"
-            min={0}
-            value={item.quantity}
-            disabled={readOnly}
-            onChange={(e) => onPatch({ quantity: Math.max(0, Number(e.currentTarget.value)) })}
-          />
-        </td>
-        <td>
-          <input
-            type="checkbox"
-            checked={item.equipped}
-            disabled={readOnly}
-            onChange={(e) => onPatch({ equipped: e.currentTarget.checked })}
-          />
-        </td>
-        <td>
-          {attunement ? (
-            <input
-              type="checkbox"
-              checked={item.attuned}
-              disabled={readOnly}
-              onChange={(e) => onPatch({ attuned: e.currentTarget.checked })}
-            />
-          ) : (
-            <span className="dg-muted">—</span>
-          )}
-        </td>
-        <td>{item.weight ? `${item.weight} lb` : "—"}</td>
-        {readOnly ? null : (
-          <td>
-            <button className="dg-button is-quiet" onClick={onRemove} aria-label={`Remove ${item.name}`}>
-              Remove
+    <tr className={["dg-inv-tr", depth ? "is-nested" : "", reading ? "is-reading" : ""].filter(Boolean).join(" ")}>
+      <td className="dg-item-cell" style={depth ? { paddingLeft: `${depth * 28}px` } : undefined}>
+        <Icon name={itemIcon(element as ItemElement)} className="dg-read-icon" />
+        <span className="dg-item-cell-main">
+          <span>
+            <button className="dg-link" aria-expanded={reading} onClick={onRead}>
+              {item.name}
             </button>
-          </td>
-        )}
-      </tr>
-      {open ? (
-        <tr className="dg-item-detail">
-          <td colSpan={readOnly ? 5 : 6}>
-            <ElementInfo
-              element={{
-                id: element.id,
-                name: element.name,
-                kind: element.kind,
-                page: element.page,
-                text: typeof element.text === "string" ? element.text : undefined,
-                tags: element.tags,
-              }}
-            />
-            {readOnly ? (
-              item.entry.notes ? <p>{item.entry.notes}</p> : null
-            ) : (
-              <ItemDetail store={store} uid={item.entry.uid} close={() => setOpen(false)} compact />
-            )}
-          </td>
-        </tr>
-      ) : null}
-    </>
+          </span>
+          <GlanceLine element={element} extra={held ? [`${held} inside`] : []} holds={holds} />
+        </span>
+        {holds ? (
+          <button className="dg-inv-fold" aria-expanded={open} onClick={onFold}>
+            <Icon name="chevron-down" />
+            <span className="dg-sr-only">
+              {open ? "Fold" : "Unfold"} {item.name}
+            </span>
+          </button>
+        ) : null}
+      </td>
+      <td className="is-number">{item.quantity > 1 ? `×${item.quantity}` : null}</td>
+      <td className="is-number">{weight ? `${Math.round(weight * 100) / 100} lb` : <span className="dg-muted">—</span>}</td>
+      <td className="dg-inv-state">
+        {canEquip(item) || item.equipped ? (
+          <button
+            className={item.equipped ? "dg-inv-pill is-on" : "dg-inv-pill"}
+            aria-pressed={item.equipped}
+            disabled={readOnly}
+            onClick={() => onPatch({ equipped: !item.equipped })}
+          >
+            {item.equipped ? "Equipped" : "Equip"}
+            <span className="dg-sr-only"> {item.name}</span>
+          </button>
+        ) : null}
+        {element.attunement === true ? (
+          <button
+            className={item.attuned ? "dg-inv-pill is-on" : "dg-inv-pill"}
+            aria-pressed={item.attuned}
+            disabled={readOnly}
+            onClick={() => onPatch({ attuned: !item.attuned })}
+          >
+            {item.attuned ? "Attuned" : "Attune"}
+            <span className="dg-sr-only"> {item.name}</span>
+          </button>
+        ) : null}
+      </td>
+    </tr>
   );
 }
 

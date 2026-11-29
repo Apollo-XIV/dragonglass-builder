@@ -22,8 +22,8 @@ function statIcon(stat: NonNullable<ItemGlance["stat"]>): string | undefined {
 }
 
 /** The glance as plain text, for a sheet's subtitle or a screen reader. */
-export function glanceText(element: Element, extra: (string | undefined)[] = []): string {
-  const glance = itemGlance(element);
+export function glanceText(element: Element, extra: (string | undefined)[] = [], holds = false): string {
+  const glance = itemGlance(element, { contents: !holds });
   const stat = glance.stat ? (glance.stat.kind === "heal" ? `heals ${glance.stat.text}` : glance.stat.text) : undefined;
   return [stat, glance.category, ...glance.notes, ...extra].filter(Boolean).join(" · ");
 }
@@ -31,14 +31,17 @@ export function glanceText(element: Element, extra: (string | undefined)[] = [])
 export function GlanceLine({
   element,
   extra = [],
+  holds,
   className,
 }: {
   element: Element;
   /** What the entry adds: weight, "attuned". */
   extra?: (string | undefined)[];
+  /** The entry holds things, which `extra` says, so what the item comes with is left out. */
+  holds?: boolean;
   className?: string;
 }): ReactNode {
-  const glance = itemGlance(element);
+  const glance = itemGlance(element, { contents: !holds });
   const rest = [glance.category, ...glance.notes, ...extra].filter((part): part is string => !!part);
   if (!glance.stat && !rest.length) return null;
   const icon = glance.stat ? statIcon(glance.stat) : undefined;

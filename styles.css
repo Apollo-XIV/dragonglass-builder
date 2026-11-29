@@ -5016,6 +5016,43 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   color: var(--text-on-accent);
   font-weight: 600;
 }
+/* A bag's contents fold under it: a chevron that turns, and the contents set in on a guide line. */
+.dg-layout .dg-inv-fold {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s, 6px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-layout .dg-inv-fold svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 150ms ease;
+}
+.dg-layout .dg-inv-fold[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.dg-inv-held {
+  margin-left: 24px;
+  padding-left: 8px;
+  border-left: 2px solid color-mix(in srgb, var(--dg-accent) 35%, transparent);
+}
+.dg-read-row.dg-item-row.is-open {
+  border-bottom-color: transparent;
+}
+.dg-inv-held .dg-read-row.dg-item-row {
+  min-height: 44px;
+}
+.dg-inv-held .dg-read-icon {
+  width: 28px;
+  height: 28px;
+}
 
 .dg-fp-searchrow {
   display: flex;
@@ -6628,12 +6665,9 @@ body.is-mobile .dg-ability-stepbar {
   flex-direction: column;
   gap: 16px;
 }
-/* Under a table row: as wide as a form reads well, with nothing to separate when it has no actions. */
-.dg-inv-detail.is-compact {
+/* Under a table row: as wide as a form reads well. */
+.dg-item-detail .dg-inv-detail {
   max-width: 560px;
-}
-.dg-inv-actions.is-compact:empty {
-  display: none;
 }
 .dg-inv-detail .dg-inv-text {
   margin: 0;
@@ -7241,6 +7275,60 @@ body.is-mobile .dg-ability-stepbar {
   font-weight: 500;
   text-align: left;
   white-space: normal;
+}
+/* The desktop inventory: rows that read, numbers aligned right, the pills last. */
+.dg-inv-table th.is-number,
+.dg-inv-table td.is-number {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dg-inv-table td {
+  vertical-align: middle;
+}
+.dg-inv-table .dg-item-cell .dg-inv-fold {
+  margin-left: auto;
+}
+.dg-inv-table tr.is-nested td {
+  background: color-mix(in srgb, var(--text-normal) 2.5%, transparent);
+}
+.dg-inv-table tr.is-nested .dg-read-icon {
+  width: 28px;
+  height: 28px;
+}
+.dg-inv-table tr.is-reading td {
+  border-bottom-color: transparent;
+}
+.dg-inv-table .dg-item-detail td {
+  padding: 4px 8px 16px 48px;
+}
+.dg-inv-state {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+.dg-layout .dg-inv-pill {
+  height: auto;
+  min-height: 26px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+}
+.dg-layout .dg-inv-pill:hover:not(:disabled) {
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--text-normal) 10%, transparent);
+}
+.dg-layout .dg-inv-pill.is-on {
+  background: color-mix(in srgb, var(--dg-accent) 18%, transparent);
+  color: var(--text-accent);
+  font-weight: 600;
 }
 .dg-layout .dg-item-cell .dg-link:hover {
   color: var(--text-accent);

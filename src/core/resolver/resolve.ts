@@ -280,7 +280,7 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
   const actions = resolveActions(collected, engine, resources, spellcasting, hitDicePools, live, content, diagnostics);
   if (spellcasting) resolveSpellActions(spellcasting, engine, resources, hitDicePools, live, content, diagnostics);
   const effects = resolveEffects(effectDefs, live);
-  const items = resolveInventory(collected, inventory);
+  const items = resolveInventory(collected, content);
 
   // --- features by kind -----------------------------------------------------
   const elements: ResolvedElement[] = collected.elements.map((c) => toResolved(c.element, content, c));
@@ -1468,10 +1468,19 @@ function resolveSpellcasting(
 // Inventory
 // ---------------------------------------------------------------------------
 
-function resolveInventory(collected: CollectResult, inventory?: InventoryFile): ResolvedItem[] {
-  void inventory;
+function resolveInventory(collected: CollectResult, content: ContentIndex): ResolvedItem[] {
+  const holders = new Set(collected.items.map(({ entry }) => entry.container).filter(Boolean));
+  const weightOf = (id: string): number => {
+    const w = (content.get(id) as ItemElement | undefined)?.weight;
+    return typeof w === "number" ? w : 0;
+  };
   return collected.items.map(({ entry, index, element }) => {
     const item = element as ItemElement;
+    let weight = typeof item.weight === "number" ? item.weight : 0;
+    // A pack's listed weight is the pack filled. Once its contents are unpacked into it they are
+    // weighed as themselves, so the pack itself counts as what is left: the empty bag.
+    if (item.contents?.length && holders.has(entry.uid))
+      weight = Math.max(0, weight - item.contents.reduce((n, c) => n + weightOf(c.item) * (c.quantity ?? 1), 0));
     return {
       entry,
       index,
@@ -1480,7 +1489,7 @@ function resolveInventory(collected: CollectResult, inventory?: InventoryFile): 
       quantity: entry.quantity ?? 1,
       equipped: entry.equipped === true,
       attuned: entry.attuned === true,
-      weight: typeof item.weight === "number" ? item.weight : 0,
+      weight: Math.round(weight * 100) / 100,
       value: typeof item.value === "number" ? item.value : 0,
       resolvedRef: !entry.item,
     };

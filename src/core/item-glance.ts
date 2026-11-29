@@ -37,7 +37,11 @@ const RARITY_WORDS = new Set(["common", "uncommon", "rare", "very-rare", "legend
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 const words = (id: string): string => id.replace(/-/g, " ");
 
-export function itemGlance(element: Element): ItemGlance {
+export function itemGlance(
+  element: Element,
+  /** Leave out what a pack comes with, where the list shows what it actually holds instead. */
+  options: { contents?: boolean } = {},
+): ItemGlance {
   const item = element as ItemElement;
   const notes: string[] = [];
   let stat: ItemGlance["stat"];
@@ -85,7 +89,7 @@ export function itemGlance(element: Element): ItemGlance {
 
   if (item.attunement) notes.push("Attunement");
   if (item.charges && typeof item.charges.max === "number") notes.push(`${item.charges.max} charges`);
-  if (item.contents?.length) notes.push(`${item.contents.length} items`);
+  if (item.contents?.length && options.contents !== false) notes.push(`${item.contents.length} items`);
 
   return { stat, category, notes };
 }
