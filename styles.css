@@ -1800,6 +1800,15 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   flex: 1 1 auto;
   min-height: 0;
 }
+/* A picker fills it: the search above and Close below stay put, the list between scrolls. */
+.dg-bottom-sheet.is-tall .dg-sheet-body:has(> .dg-fp) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dg-bottom-sheet.is-tall .dg-sheet-body > .dg-fp {
+  flex: 1 1 auto;
+}
 
 .dg-sheet-total {
   margin: var(--size-4-2) 0;

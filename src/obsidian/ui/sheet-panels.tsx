@@ -617,24 +617,26 @@ function InventoryRow({
   const weight = item.weight * item.quantity + heldWeight;
   return (
     <tr className={["dg-inv-tr", depth ? "is-nested" : "", reading ? "is-reading" : ""].filter(Boolean).join(" ")}>
-      <td className="dg-item-cell" style={depth ? { paddingLeft: `${depth * 28}px` } : undefined}>
-        <Icon name={itemIcon(element as ItemElement)} className="dg-read-icon" />
-        <span className="dg-item-cell-main">
-          <span>
-            <button className="dg-link" aria-expanded={reading} onClick={onRead}>
-              {item.name}
-            </button>
-          </span>
-          <GlanceLine element={element} extra={held ? [`${held} inside`] : []} holds={holds} />
-        </span>
-        {holds ? (
-          <button className="dg-inv-fold" aria-expanded={open} onClick={onFold}>
-            <Icon name="chevron-down" />
-            <span className="dg-sr-only">
-              {open ? "Fold" : "Unfold"} {item.name}
+      <td>
+        <div className="dg-item-cell" style={depth ? { paddingLeft: `${depth * 28}px` } : undefined}>
+          <Icon name={itemIcon(element as ItemElement)} className="dg-read-icon" />
+          <span className="dg-item-cell-main">
+            <span>
+              <button className="dg-link" aria-expanded={reading} onClick={onRead}>
+                {item.name}
+              </button>
             </span>
-          </button>
-        ) : null}
+            <GlanceLine element={element} extra={held ? [`${held} inside`] : []} holds={holds} />
+          </span>
+          {holds ? (
+            <button className="dg-inv-fold" aria-expanded={open} onClick={onFold}>
+              <Icon name="chevron-down" />
+              <span className="dg-sr-only">
+                {open ? "Fold" : "Unfold"} {item.name}
+              </span>
+            </button>
+          ) : null}
+        </div>
       </td>
       <td className="is-number">{item.quantity > 1 ? `×${item.quantity}` : null}</td>
       <td className="is-number">{weight ? `${Math.round(weight * 100) / 100} lb` : <span className="dg-muted">—</span>}</td>
