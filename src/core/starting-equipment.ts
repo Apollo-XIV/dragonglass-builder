@@ -35,6 +35,17 @@ export interface StartingPlan {
   golds: { element: string; dice?: string; multiplier: number }[];
 }
 
+/**
+ * Whether a source's (a class's or background's) equipment has been added. A file written
+ * before equipment waited to be added has applied items and no `claimed`: everything chosen
+ * went straight in then, so every source counts as added, or the next reconcile would take
+ * it all back out.
+ */
+export function isClaimed(starting: StartingState | undefined, source: string): boolean {
+  if (starting?.claimed) return starting.claimed.includes(source);
+  return !!starting && (Object.keys(starting.items).length > 0 || Object.keys(starting.currency).length > 0);
+}
+
 export const groupKey = (origin: { element: string; choice: string }): string => `${origin.element}|${origin.choice}`;
 
 const sameOrigin = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -71,7 +82,7 @@ export function startingPlan(collected: CollectResult, build: BuildFile, index?:
     for (const line of lines)
       if (line.gold) plan.golds.push({ element: el.element.id, ...(line.gold.dice ? { dice: line.gold.dice } : {}), multiplier: line.gold.multiplier ?? 1 });
     // Nothing goes in until the player adds that source's equipment.
-    if (!build.starting?.claimed?.includes(el.origin[0] ?? el.element.id)) continue;
+    if (!isClaimed(build.starting, el.origin[0] ?? el.element.id)) continue;
     const choice = el.occurrence?.split("@")[0] ?? "grant";
     const origin = { element: el.element.id, choice };
     const purse: Currency = {};

@@ -59,6 +59,16 @@ describe("the Acolyte's fixed list", () => {
     expect(r.inventory.currency?.gp ?? 0).toBe(0);
   });
 
+  it("keeps what a file written before equipment waited to be added already has", () => {
+    // Such a file applied everything it chose and recorded no `claimed`.
+    const applied = apply(paladin(), empty());
+    const { claimed: _gone, ...legacy } = applied.build.starting!;
+    const r = apply({ ...applied.build, starting: legacy }, applied.inventory);
+    expect(r.removed).toEqual([]);
+    expect(ids(r.inventory)).toEqual(ids(applied.inventory));
+    expect(r.inventory.currency?.gp).toBe(15);
+  });
+
   it("adds the prayer book or wheel the player picks, and swaps it for the other", () => {
     let r = apply(paladin(), empty());
     const withBook = { ...r.build, choices: { ...r.build.choices, "srd:background:acolyte:prayer": ["srd:item:prayer-book"] } };

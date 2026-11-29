@@ -6825,22 +6825,25 @@ body.is-mobile .dg-ability-stepbar {
   align-items: center;
   gap: 8px;
 }
-/* One pill: a sunken well holding the number, the dice beside it. The reel stands over the
- * input in the well, so a roll spins where the number is written. */
+/* One control at an input's height: a sunken well holding the number, the dice beside it,
+ * then what it is multiplied by and comes to. The pill is drawn by its border alone and the
+ * well by its fill alone. The reel stands over the input in the well, so a roll spins where
+ * the number is written. */
 .dg-layout .dg-rolled-pill {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
   gap: 2px;
-  padding: 4px;
-  border: 1px solid var(--background-modifier-border-hover);
-  border-radius: var(--radius-l, 12px);
+  padding: 2px;
+  border: 1px solid var(--d-border, var(--background-modifier-border));
+  border-radius: var(--d-radius-box, var(--radius-m));
+  font-variant-numeric: tabular-nums;
 }
 .dg-layout .dg-rolled-well {
-  position: relative;
   display: grid;
-  width: 6em;
-  border-radius: calc(var(--radius-l, 12px) - 4px);
-  background: var(--d-surface-sunken, var(--background-primary));
+  width: 4.5em;
+  border-radius: calc(var(--d-radius-box, var(--radius-m)) - 2px);
+  /* Narrow has no ladder and its page is already the primary background: a form field's fill there. */
+  background: var(--d-surface-sunken, var(--background-modifier-form-field));
 }
 .dg-layout .dg-rolled-well > * {
   grid-area: 1 / 1;
@@ -6848,12 +6851,12 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout input.dg-rolled-input {
   width: 100%;
   min-width: 0;
-  height: 44px;
+  height: var(--input-height, 30px);
+  padding: 0 4px;
   border: 0;
   background: transparent;
   box-shadow: none;
   text-align: center;
-  font-size: var(--font-ui-large);
   font-variant-numeric: tabular-nums;
 }
 .dg-layout input.dg-rolled-input::placeholder {
@@ -6867,26 +6870,38 @@ body.is-mobile .dg-ability-stepbar {
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  font-size: var(--font-ui-large);
 }
 .dg-layout .dg-rolled-value .dg-reel {
-  height: 1.6em;
+  height: 1.5em;
 }
 .dg-layout button.dg-rolled-roll {
-  min-width: 48px;
-  min-height: 44px;
-  padding: 0 10px;
+  width: var(--input-height, 30px);
+  height: var(--input-height, 30px);
+  padding: 0;
   border: 0;
+  border-radius: calc(var(--d-radius-box, var(--radius-m)) - 2px);
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
 }
 .dg-layout button.dg-rolled-roll:hover {
-  color: var(--text-accent);
+  background: var(--d-tile, var(--background-modifier-hover));
+  color: var(--text-normal);
 }
-.dg-layout button.dg-rolled-roll svg {
-  width: 1.5rem;
-  height: 1.5rem;
+.dg-layout .dg-rolled-tail {
+  display: inline-flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0 var(--d-gap-tight, 8px);
+  border-left: 1px solid var(--d-border, var(--background-modifier-border));
+  white-space: nowrap;
+}
+.dg-layout .dg-rolled-tail .dg-muted {
+  font-size: inherit;
+}
+.dg-layout .dg-rolled-tail strong {
+  font-weight: var(--font-semibold);
 }
 
 /* Polish: the purse's fields shrink to their cell instead of running under the rail. */

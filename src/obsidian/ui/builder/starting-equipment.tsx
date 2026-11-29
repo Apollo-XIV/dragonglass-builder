@@ -14,6 +14,7 @@ import {
   equipmentChoices,
   equipmentRoot,
   goldAmount,
+  isClaimed,
   startingPlan,
   type ResolvedCharacter,
 } from "../../../core/index";
@@ -95,10 +96,21 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
                   dice={g.dice!}
                   value={build.starting?.gold?.[g.element]?.x}
                   onChange={(x) => setX(g.element, x)}
-                  outcome={(x) => `= ${goldAmount(x, g.multiplier)} gp`}
+                  tail={(x) =>
+                    g.multiplier === 1 ? (
+                      "gp"
+                    ) : x === undefined ? (
+                      <span className="dg-muted">× {g.multiplier} gp</span>
+                    ) : (
+                      <>
+                        <span className="dg-muted">× {g.multiplier}</span>
+                        <strong>= {goldAmount(x, g.multiplier)} gp</strong>
+                      </>
+                    )
+                  }
                 />
               ))}
-            {build.starting?.claimed?.includes(root.id) ? null : (
+            {isClaimed(build.starting, root.id) ? null : (
               <button className="dg-add-button is-primary dg-starting-add" onClick={() => claim(root.id)}>
                 <Icon name="plus" />
                 Add to inventory<span className="dg-sr-only"> ({el?.name ?? root.id} equipment)</span>

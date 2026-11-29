@@ -19,15 +19,18 @@ export function RolledField({
   value,
   onChange,
   label,
-  outcome,
+  tail,
 }: {
   dice: string;
   /** The number now; undefined until one is typed or rolled. */
   value: number | undefined;
   onChange: (value: number | undefined) => void;
   label: string;
-  /** What the number comes to, shown beside the field: "= 120 gp". */
-  outcome?: (value: number) => string;
+  /**
+   * The end of the field, after the dice: what the number is multiplied by and comes to,
+   * "× 10 = 120 gp". Given the number once it has landed, undefined until then.
+   */
+  tail?: (value: number | undefined) => ReactNode;
 }): ReactNode {
   const range = diceRange(dice);
   const inRange = value === undefined || (value >= range.min && value <= range.max);
@@ -43,6 +46,9 @@ export function RolledField({
   // The reel stands in the well over the typed number, so a roll spins where the number is
   // written; while the field is being typed in, the input shows through instead.
   const reel = !typing && position !== null && inRange;
+  // The reel counts on past the range, so it has stopped when its position wraps round to the
+  // value. Until then the tail holds back, or it gives the roll away.
+  const landed = !inRange || (position !== null && wrapper(range)(position) === value);
 
   return (
     <div className="dg-rolled">
@@ -71,13 +77,11 @@ export function RolledField({
           ) : null}
         </span>
         <button className="dg-rolled-roll" onClick={roll}>
-          <Icon name="dg-d20" />
+          <Icon name="dices" />
           <span className="dg-sr-only">Roll {dice}</span>
         </button>
+        {tail ? <span className="dg-rolled-tail">{tail(landed ? value : undefined)}</span> : null}
       </span>
-      {/* Not while the reel is still turning, or it gives the roll away. The reel counts on past
-          the range, so it has stopped when its position wraps round to the value. */}
-      {value !== undefined && outcome && (!inRange || (position !== null && wrapper(range)(position) === value)) ? <span className="dg-muted">{outcome(value)}</span> : null}
       {inRange ? null : (
         <span className="dg-warn" role="status">
           {dice} rolls {range.min}–{range.max}; {value} is outside that.
