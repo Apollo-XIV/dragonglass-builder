@@ -1,6 +1,7 @@
 /** Review: what is still open, and how to save. */
 
 import { type ReactNode } from "react";
+import { Icon } from "../../components";
 import type { ResolvedCharacter } from "../../../../core/resolver/resolved";
 import { isEquipmentChoice } from "../../../../core/starting-equipment";
 import type { CharacterStore } from "../../../character-store";
@@ -147,11 +148,8 @@ function SaveControls({
         >
           Save changes · {session.diff.count}
         </button>
-        <button
-          className="dg-level-button is-multiclass"
-          style={{ minHeight: UI.levelButtonHeight }}
-          onClick={session.discard}
-        >
+        <button className="dg-add-button is-destructive" style={{ minHeight: UI.levelButtonHeight }} onClick={session.discard}>
+          <Icon name="undo-2" />
           Discard
         </button>
       </div>

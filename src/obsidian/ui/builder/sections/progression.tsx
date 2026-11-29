@@ -9,6 +9,7 @@
  */
 
 import { useMemo, useState, type ReactNode } from "react";
+import { Icon } from "../../components";
 import { classLevels } from "../../../../core/resolver/levels";
 import type { ResolvedCharacter } from "../../../../core/resolver/resolved";
 import type { HpChoice } from "../../../../core/types";
@@ -186,7 +187,8 @@ export function ProgressionSection({
       {planned ? (
         <>
           <PlannedStaged store={store} character={character} count={shown} />
-          <button className="dg-level-button is-multiclass" onClick={() => setShown((n) => n + PLANNED_PAGE)}>
+          <button className="dg-text-button dg-show-more" onClick={() => setShown((n) => n + PLANNED_PAGE)}>
+            <Icon name="chevron-down" />
             Show more levels
           </button>
         </>

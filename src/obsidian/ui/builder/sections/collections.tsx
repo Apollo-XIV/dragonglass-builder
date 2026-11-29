@@ -207,17 +207,13 @@ export function SpellsSection({
         const limits = casting.limits.find((l) => l.class === cls.class)!;
         return (
           <div key={cls.class}>
-            <button
-              className="dg-level-button is-multiclass"
-              onClick={() => slot.open(() => add(cls, limits))}
-            >
-              + Add {cls.name} spells
+            <button className="dg-add-button" onClick={() => slot.open(() => add(cls, limits))}>
+              <Icon name="plus" />
+              Add {cls.name} spells
             </button>
-            <button
-              className="dg-level-button is-multiclass"
-              onClick={() => slot.open(() => addExtra(cls, limits, false))}
-            >
-              + Add extra {cls.name} spells
+            <button className="dg-text-button" onClick={() => slot.open(() => addExtra(cls, limits, false))}>
+              <Icon name="plus" />
+              Add extra {cls.name} spells
             </button>
             {limits.extraPicks.map((pick, i) => (
               <p key={i} className="dg-muted">{describePick(pick)}</p>

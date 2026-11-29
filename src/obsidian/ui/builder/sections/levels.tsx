@@ -1,6 +1,7 @@
 /** Levels: the card for a level taken, and the buttons that take the next. */
 
 import { type ReactNode } from "react";
+import { Icon } from "../../components";
 import { unverifiedNotes } from "../../../../core/content/provenance";
 import {
   changesStartingClass,
@@ -287,7 +288,8 @@ export function LevelButtons({
             onClick={() => add(classId)}
             disabled={build.levels.length >= 20}
           >
-            + {index.get(classId)?.name ?? classId} level
+            <Icon name="plus" />
+            {index.get(classId)?.name ?? classId} level
           </button>
         ))}
         {taken.length === 0 ? (
@@ -296,15 +298,13 @@ export function LevelButtons({
             style={{ minHeight: UI.levelButtonHeight }}
             onClick={() => slot.open(multiclass)}
           >
-            + First class
+            <Icon name="plus" />
+            First class
           </button>
         ) : (
-          <button
-            className="dg-level-button is-multiclass"
-            style={{ minHeight: UI.levelButtonHeight }}
-            onClick={() => slot.open(multiclass)}
-          >
-            + Multiclass
+          <button className="dg-add-button" style={{ minHeight: UI.levelButtonHeight }} onClick={() => slot.open(multiclass)}>
+            <Icon name="plus" />
+            Multiclass
           </button>
         )}
         {character.level >= 20 ? (

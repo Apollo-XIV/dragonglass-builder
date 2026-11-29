@@ -2523,22 +2523,28 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   flex: 1 1 40%;
 }
 
-.dg-level-buttons.is-pair .dg-level-button.is-multiclass {
-  flex-basis: 100%;
-}
-
 .dg-layout .dg-level-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
   background: var(--dg-accent);
   color: var(--text-on-accent);
   font-weight: 500;
 }
 
-.dg-layout .dg-level-button.is-multiclass {
-  background: transparent;
-  border: 1px dashed var(--dg-accent);
-  color: var(--text-normal);
-  box-shadow: none;
+/* The quieter buttons beside a level button sit on its row, not under it. */
+.dg-save-row .dg-add-button,
+.dg-level-buttons .dg-add-button {
+  flex: 1;
+  margin: 0;
+}
+.dg-level-buttons.is-pair .dg-add-button {
+  flex-basis: 100%;
+}
+.dg-layout .dg-show-more {
+  align-self: center;
 }
 
 .dg-layout .dg-planned-toggle {
@@ -6825,11 +6831,7 @@ body.is-mobile .dg-ability-stepbar {
   min-height: 44px;
 }
 
-/* Polish: buttons that follow each other in a section keep a gap, and the purse's
- * fields shrink to their cell instead of running under the rail. */
-.dg-layout .dg-level-button.is-multiclass ~ .dg-level-button.is-multiclass {
-  margin-top: 8px;
-}
+/* Polish: the purse's fields shrink to their cell instead of running under the rail. */
 .dg-layout .dg-currency label > input {
   width: 100%;
   min-width: 0;

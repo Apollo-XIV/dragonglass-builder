@@ -664,8 +664,8 @@ describe("the narrow builder", () => {
   });
 
   it("offers one class button plus multiclass for a single-class character", () => {
-    expect(html).toContain("+ Paladin level");
-    expect(html).toContain("+ Multiclass");
+    expect(html).toContain("Paladin level");
+    expect(html).toContain("Multiclass</button>");
     expect(html).not.toContain("is-pair");
   });
 
@@ -721,7 +721,7 @@ describe("the narrow builder", () => {
     expect(freshHtml).toContain("Finish");
     expect(freshHtml).not.toContain("Save changes");
     // With no class taken, the first button offers one rather than a level.
-    expect(freshHtml).toContain("+ First class");
+    expect(freshHtml).toContain("First class</button>");
   });
 });
 
