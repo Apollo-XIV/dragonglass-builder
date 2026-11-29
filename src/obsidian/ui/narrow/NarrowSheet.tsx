@@ -34,7 +34,7 @@ import { SpellLevel } from "../spell-level";
 import { CastBox, HoldReadTarget, HoldRollTarget, ReadRow, ResourcePill, RollBox, usePoolControls } from "./targets";
 import { slotFor } from "../../../core/state/cast";
 import { UseAction } from "../use-action";
-import { AddButtons, CurrencyFields, InventoryRows, useInventoryEditor } from "../inventory-editor";
+import { AddButtons, CarryMeter, CurrencyFields, InventoryRows, useInventoryEditor } from "../inventory-editor";
 import { StatusChips } from "../desktop/header";
 import { ALL_SOURCES, spellsView } from "../../../core/resolver/spell-sources";
 import { SourceChips, SpellHeader } from "../spell-header";
@@ -705,9 +705,7 @@ export function InventorySection({ store, character }: { store: CharacterStore; 
   const editor = useInventoryEditor(store);
   return (
     <>
-      <p className="dg-muted">
-        {Math.round(character.carried.weight)} of {Math.round(character.carried.capacity)} lb
-      </p>
+      <CarryMeter carried={character.carried} />
       <InventoryRows store={store} character={character} />
       <AddButtons editor={editor} />
       <CurrencyFields store={store} />

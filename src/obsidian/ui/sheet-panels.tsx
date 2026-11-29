@@ -32,7 +32,7 @@ import {
   signed,
 } from "./components";
 import { UseAction } from "./use-action";
-import { AddButtons, canEquip, ItemDetail, useInventoryEditor } from "./inventory-editor";
+import { AddButtons, CarryMeter, canEquip, ItemDetail, useInventoryEditor } from "./inventory-editor";
 
 const ACTIVATION_ORDER = ["action", "bonus-action", "reaction", "free", "special", "minute", "hour", "passive"];
 
@@ -565,14 +565,8 @@ export function InventoryPanel({
   const editor = useInventoryEditor(store);
   return (
     <>
-      <Section
-        title="Carried"
-        action={
-          <span className="dg-muted">
-            {character.carried.weight} / {character.carried.capacity} lb
-          </span>
-        }
-      >
+      <Section title="Carried">
+        <CarryMeter carried={character.carried} />
         {readOnly ? null : <AddButtons editor={editor} />}
         <InventoryTable character={character} store={store} readOnly={readOnly} />
       </Section>

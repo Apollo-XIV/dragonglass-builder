@@ -6651,6 +6651,43 @@ body.is-mobile .dg-ability-stepbar {
   }
 }
 
+/* Carried weight against capacity: numbers over a thin track. */
+.dg-carry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.dg-carry-numbers {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.dg-carry-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-normal) 8%, transparent);
+  overflow: hidden;
+}
+.dg-carry-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dg-accent);
+  transition: width 200ms ease;
+}
+.dg-carry.is-near .dg-carry-fill {
+  background: var(--color-orange);
+}
+.dg-carry.is-over .dg-carry-fill {
+  background: var(--text-error);
+}
+.dg-carry.is-over .dg-carry-numbers strong {
+  color: var(--text-error);
+}
+
 /* Inventory editing on the sheet. */
 .dg-inv-add {
   display: flex;

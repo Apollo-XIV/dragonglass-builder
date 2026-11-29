@@ -360,6 +360,38 @@ export function ItemDetail({
   );
 }
 
+/**
+ * How much is carried against how much can be: a thin bar under the numbers, warning in its
+ * last fifth and red past the limit, so a glance says whether the next pick-up is a problem.
+ */
+export function CarryMeter({ carried }: { carried: ResolvedCharacter["carried"] }): ReactNode {
+  const share = carried.capacity > 0 ? carried.weight / carried.capacity : 0;
+  const tone = share > 1 ? "is-over" : share >= 0.8 ? "is-near" : "";
+  return (
+    <div className={["dg-carry", tone].filter(Boolean).join(" ")}>
+      <div className="dg-carry-numbers">
+        <span>
+          <strong>{Math.round(carried.weight * 10) / 10}</strong> lb carried
+        </span>
+        <span className="dg-muted">
+          {share > 1 ? "over your " : "of "}
+          {Math.round(carried.capacity)} lb
+        </span>
+      </div>
+      <div
+        className="dg-carry-track"
+        role="meter"
+        aria-label="Carried weight"
+        aria-valuemin={0}
+        aria-valuemax={carried.capacity}
+        aria-valuenow={carried.weight}
+      >
+        <div className="dg-carry-fill" style={{ width: `${Math.min(100, share * 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** The five coin fields, for the narrow sheet; the desktop panel has its own. */
 export function CurrencyFields({
   store,
