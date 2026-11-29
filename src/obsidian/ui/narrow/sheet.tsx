@@ -39,6 +39,11 @@ export interface SheetSpec {
   body: () => ReactNode;
   /** Buttons pinned below the body: Roll / Advantage, Use one / Restore all, Done. */
   actions?: () => ReactNode;
+  /**
+   * A picker or a form: opens at a fixed, nearly full height, so the sheet has room for a list
+   * and does not jump as a search narrows it. A reading stays the height of what it says.
+   */
+  tall?: boolean;
   /** Called when the sheet goes away by any route: a button, the scrim, Escape, a swipe. */
   onClose?: () => void;
 }
@@ -221,11 +226,12 @@ function SheetLayer({
           }}
         />
         <div
-          className="dg-bottom-sheet"
+          className={spec.tall ? "dg-bottom-sheet is-tall" : "dg-bottom-sheet"}
           role="dialog"
           aria-modal="true"
           style={{
-            maxHeight: `${UI.sheetMaxHeightPercent}%`,
+            // A tall sheet's height is the stylesheet's, so a desktop dialog can size its own.
+            maxHeight: spec.tall ? undefined : `${UI.sheetMaxHeightPercent}%`,
             transform: drag ? `translateY(${drag}px)` : undefined,
             transition: pointer.current ? "none" : undefined,
           }}

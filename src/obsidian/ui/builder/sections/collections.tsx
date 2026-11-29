@@ -322,6 +322,7 @@ export function EquipmentSection({
       ? detail.panel.open("Add items", <ItemPickerSheet store={store} close={detail.panel.close} />)
       : sheet.open({
           title: "Add items",
+          tall: true,
           body: () => <ItemPickerSheet store={store} close={sheet.close} />,
         });
 

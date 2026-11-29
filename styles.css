@@ -1791,6 +1791,16 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   padding: var(--size-4-2) 0;
 }
 
+/* A picker or a form: a fixed, nearly full height, so a list has room and a search narrowing
+ * it never resizes the sheet. The body takes what the head leaves. */
+.dg-bottom-sheet.is-tall {
+  height: 92%;
+}
+.dg-bottom-sheet.is-tall .dg-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .dg-sheet-total {
   margin: var(--size-4-2) 0;
   font-size: 2.4em;
@@ -4089,6 +4099,12 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 
 .dg-layout[data-layout="desktop"] .dg-sheet-grip {
   display: none;
+}
+
+/* A picker or a form on desktop is a wide dialog, so an item's whole glance fits on its card. */
+.dg-layout[data-layout="desktop"] .dg-bottom-sheet.is-tall {
+  width: min(46rem, calc(100% - 4rem));
+  height: min(88%, 52rem);
 }
 
 /* The bottom padding exists to clear a phone's floating toolbar; a dialog in the

@@ -102,6 +102,7 @@ export function useInventoryEditor(store: CharacterStore): InventoryEditor {
     openPicker: () =>
       sheet.open({
         title: "Add items",
+        tall: true,
         body: () => <ItemPickerSheet store={store} close={sheet.close} />,
       }),
     openDetail: (uid) =>
@@ -337,6 +338,7 @@ export function ItemDetail({
             onClick={() =>
               sheet.open({
                 title: "Edit item",
+                tall: true,
                 body: () => <CustomItemFlow store={store} close={sheet.close} edit={uid} />,
               })
             }

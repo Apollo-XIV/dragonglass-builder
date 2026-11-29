@@ -176,6 +176,7 @@ function ItemChoiceRow({
       : sheet.open({
           title: choice.name,
           subtitle: `Choose ${choice.count}`,
+          tall: true,
           body: () => <ItemChoicePicker choice={choice} store={store} allowed={allowed} write={write} close={sheet.close} />,
         });
 

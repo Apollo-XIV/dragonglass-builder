@@ -164,6 +164,7 @@ export function usePicker(): (spec: PickerSpec) => void {
     sheet.open({
       title: spec.title,
       subtitle: spec.subtitle,
+      tall: spec.search || spec.options.length > 6,
       body: () => <PickerBody spec={spec} close={sheet.close} />,
     });
   };
