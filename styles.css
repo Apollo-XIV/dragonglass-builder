@@ -6831,15 +6831,15 @@ body.is-mobile .dg-ability-stepbar {
   display: inline-flex;
   align-items: stretch;
   gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m, 8px);
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-l, 12px);
 }
 .dg-layout .dg-rolled-well {
   position: relative;
   display: grid;
-  width: 5em;
-  border-radius: calc(var(--radius-m, 8px) - 3px);
+  width: 6em;
+  border-radius: calc(var(--radius-l, 12px) - 4px);
   background: var(--d-surface-sunken, var(--background-primary));
 }
 .dg-layout .dg-rolled-well > * {
@@ -6848,12 +6848,12 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout input.dg-rolled-input {
   width: 100%;
   min-width: 0;
-  height: 40px;
+  height: 44px;
   border: 0;
   background: transparent;
   box-shadow: none;
   text-align: center;
-  font-size: var(--font-ui-medium);
+  font-size: var(--font-ui-large);
   font-variant-numeric: tabular-nums;
 }
 .dg-layout input.dg-rolled-input::placeholder {
@@ -6867,15 +6867,15 @@ body.is-mobile .dg-ability-stepbar {
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  font-size: var(--font-ui-medium);
+  font-size: var(--font-ui-large);
 }
 .dg-layout .dg-rolled-value .dg-reel {
   height: 1.6em;
 }
 .dg-layout button.dg-rolled-roll {
-  min-width: 44px;
-  min-height: 40px;
-  padding: 0 8px;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 10px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -6883,6 +6883,10 @@ body.is-mobile .dg-ability-stepbar {
 }
 .dg-layout button.dg-rolled-roll:hover {
   color: var(--text-accent);
+}
+.dg-layout button.dg-rolled-roll svg {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 /* Polish: the purse's fields shrink to their cell instead of running under the rail. */

@@ -71,11 +71,13 @@ export function RolledField({
           ) : null}
         </span>
         <button className="dg-rolled-roll" onClick={roll}>
-          <Icon name="dices" />
+          <Icon name="dg-d20" />
           <span className="dg-sr-only">Roll {dice}</span>
         </button>
       </span>
-      {value !== undefined && outcome ? <span className="dg-muted">{outcome(value)}</span> : null}
+      {/* Not while the reel is still turning, or it gives the roll away. The reel counts on past
+          the range, so it has stopped when its position wraps round to the value. */}
+      {value !== undefined && outcome && (!inRange || (position !== null && wrapper(range)(position) === value)) ? <span className="dg-muted">{outcome(value)}</span> : null}
       {inRange ? null : (
         <span className="dg-warn" role="status">
           {dice} rolls {range.min}–{range.max}; {value} is outside that.
