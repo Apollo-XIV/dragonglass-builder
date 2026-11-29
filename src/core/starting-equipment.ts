@@ -31,7 +31,7 @@ export interface StartingPlan {
   groups: Record<string, PlannedGroup>;
   /** By element id: what each has put in the purse, the rolled gold included. */
   currency: Record<string, Currency>;
-  /** Options with gold to roll or type, for the builder to ask X of. */
+  /** Chosen options with gold to roll or type, for the builder to ask X of: added or not, so X can be rolled first. */
   golds: { element: string; dice?: string; multiplier: number }[];
 }
 
@@ -66,10 +66,12 @@ export function startingPlan(collected: CollectResult, build: BuildFile, index?:
       (c) => c.definition.to === "inventory" && c.owner.id === el.element.id && sameOrigin(c.origin, el.origin),
     );
     if (!lines.length && !picks.length) continue;
-    // Nothing goes in until the player adds that source's equipment.
-    if (!build.starting?.claimed?.includes(el.origin[0] ?? el.element.id)) continue;
     // A level-scoped one counts only at character level one.
     if (el.scope === "level" && el.levelIndex !== 0) continue;
+    for (const line of lines)
+      if (line.gold) plan.golds.push({ element: el.element.id, ...(line.gold.dice ? { dice: line.gold.dice } : {}), multiplier: line.gold.multiplier ?? 1 });
+    // Nothing goes in until the player adds that source's equipment.
+    if (!build.starting?.claimed?.includes(el.origin[0] ?? el.element.id)) continue;
     const choice = el.occurrence?.split("@")[0] ?? "grant";
     const origin = { element: el.element.id, choice };
     const purse: Currency = {};
@@ -80,13 +82,9 @@ export function startingPlan(collected: CollectResult, build: BuildFile, index?:
       if (line.gold) {
         const multiplier = line.gold.multiplier ?? 1;
         if (line.gold.dice) {
-          plan.golds.push({ element: el.element.id, dice: line.gold.dice, multiplier });
           const x = build.starting?.gold?.[el.element.id]?.x;
           if (x) purse.gp = (purse.gp ?? 0) + x * multiplier;
-        } else {
-          plan.golds.push({ element: el.element.id, multiplier });
-          purse.gp = (purse.gp ?? 0) + multiplier;
-        }
+        } else purse.gp = (purse.gp ?? 0) + multiplier;
       }
     }
     if (Object.keys(purse).length) plan.currency[el.element.id] = purse;

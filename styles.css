@@ -6825,19 +6825,64 @@ body.is-mobile .dg-ability-stepbar {
   align-items: center;
   gap: 8px;
 }
-.dg-layout .dg-rolled-input {
-  width: 4.5em;
+/* One pill: a sunken well holding the number, the dice beside it. The reel stands over the
+ * input in the well, so a roll spins where the number is written. */
+.dg-layout .dg-rolled-pill {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+}
+.dg-layout .dg-rolled-well {
+  position: relative;
+  display: grid;
+  width: 5em;
+  border-radius: calc(var(--radius-m, 8px) - 3px);
+  background: var(--d-surface-sunken, var(--background-primary));
+}
+.dg-layout .dg-rolled-well > * {
+  grid-area: 1 / 1;
+}
+.dg-layout input.dg-rolled-input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   text-align: center;
+  font-size: var(--font-ui-medium);
   font-variant-numeric: tabular-nums;
 }
-.dg-layout .dg-rolled-value {
-  display: inline-block;
-  min-width: 2em;
-  text-align: center;
+.dg-layout input.dg-rolled-input::placeholder {
+  color: var(--text-faint);
 }
-.dg-layout .dg-rolled-roll {
+.dg-layout .dg-rolled-well.is-rolled input.dg-rolled-input {
+  color: transparent;
+}
+.dg-layout .dg-rolled-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-size: var(--font-ui-medium);
+}
+.dg-layout .dg-rolled-value .dg-reel {
+  height: 1.6em;
+}
+.dg-layout button.dg-rolled-roll {
   min-width: 44px;
-  min-height: 44px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-layout button.dg-rolled-roll:hover {
+  color: var(--text-accent);
 }
 
 /* Polish: the purse's fields shrink to their cell instead of running under the rail. */

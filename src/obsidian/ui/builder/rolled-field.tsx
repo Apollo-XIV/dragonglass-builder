@@ -33,35 +33,48 @@ export function RolledField({
   const inRange = value === undefined || (value >= range.min && value <= range.max);
   const [spin, setSpin] = useState<Spin | undefined>();
   const position = useSpin(value ?? null, spin, inRange ? range : undefined);
+  const [typing, setTyping] = useState(false);
 
   const roll = (): void => {
     setSpin({ count: (spin?.count ?? 0) + 1, rank: 0 });
     onChange(rollNotation(dice).total);
   };
 
+  // The reel stands in the well over the typed number, so a roll spins where the number is
+  // written; while the field is being typed in, the input shows through instead.
+  const reel = !typing && position !== null && inRange;
+
   return (
     <div className="dg-rolled">
       <span className="dg-rolled-label">{label}</span>
-      <span className="dg-rolled-value" aria-hidden="true">
-        {position === null || !inRange ? null : <Reel value={position} label={wrapper(range)} />}
+      <span className="dg-rolled-pill">
+        <span className={reel ? "dg-rolled-well is-rolled" : "dg-rolled-well"}>
+          <input
+            className="dg-rolled-input"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-label={`${label}: ${dice}`}
+            placeholder={`${dice}`}
+            value={value === undefined ? "" : String(value)}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
+            onChange={(e) => {
+              const text = e.currentTarget.value.replace(/\D/g, "");
+              onChange(text === "" ? undefined : Number(text));
+            }}
+          />
+          {reel ? (
+            <span className="dg-rolled-value" aria-hidden="true">
+              <Reel value={position} label={wrapper(range)} />
+            </span>
+          ) : null}
+        </span>
+        <button className="dg-rolled-roll" onClick={roll}>
+          <Icon name="dices" />
+          <span className="dg-sr-only">Roll {dice}</span>
+        </button>
       </span>
-      <input
-        className="dg-rolled-input"
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        aria-label={`${label}: ${dice}`}
-        placeholder={`${dice}`}
-        value={value === undefined ? "" : String(value)}
-        onChange={(e) => {
-          const text = e.currentTarget.value.replace(/\D/g, "");
-          onChange(text === "" ? undefined : Number(text));
-        }}
-      />
-      <button className="dg-rolled-roll" onClick={roll}>
-        <Icon name="dices" />
-        <span className="dg-sr-only">Roll {dice}</span>
-      </button>
       {value !== undefined && outcome ? <span className="dg-muted">{outcome(value)}</span> : null}
       {inRange ? null : (
         <span className="dg-warn" role="status">

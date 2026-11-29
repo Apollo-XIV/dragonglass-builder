@@ -171,6 +171,11 @@ describe("the gold alternative", () => {
       { element: "srd:paladin:gold", dice: "5d4", multiplier: 10 },
     ]);
     expect(startingPlan(collect(index, paladin(), undefined), paladin()).golds).toEqual([]);
+    // Before the equipment is added too, so X can be rolled before deciding to add it.
+    const unclaimed = { ...goldBuild(), starting: undefined };
+    expect(startingPlan(collect(index, unclaimed, undefined), unclaimed).golds).toEqual([
+      { element: "srd:paladin:gold", dice: "5d4", multiplier: 10 },
+    ]);
   });
 });
 
