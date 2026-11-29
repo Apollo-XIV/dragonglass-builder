@@ -270,6 +270,7 @@ export function ItemDetail({
 
   return (
     <div className="dg-inv-detail">
+      {item.aside ? <p className="dg-inv-aside">{item.aside}.</p> : null}
       {typeof element.text === "string" ? <p className="dg-inv-text">{element.text}</p> : null}
       <Group>
         <StepperRow label="Quantity" min={1} value={item.quantity} onChange={(n) => editor.patch(index, { quantity: n })} />

@@ -6669,6 +6669,11 @@ body.is-mobile .dg-ability-stepbar {
 .dg-item-detail .dg-inv-detail {
   max-width: 560px;
 }
+.dg-inv-detail .dg-inv-aside {
+  margin: 0;
+  color: var(--text-muted);
+  font-style: italic;
+}
 .dg-inv-detail .dg-inv-text {
   margin: 0;
 }

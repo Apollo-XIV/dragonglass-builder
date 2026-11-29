@@ -41,3 +41,15 @@ describe("a pack's weight", () => {
     expect(run([{ uid: "p", id: "t:pack" }]).carried.weight).toBe(24);
   });
 });
+
+describe("nameAside", () => {
+  it("splits a phrase off a name, and leaves a qualifier in it", async () => {
+    const { nameAside } = await import("../src/core/display");
+    expect(nameAside("holy symbol (a gift to you when you entered the priesthood)")).toEqual({
+      name: "holy symbol",
+      aside: "A gift to you when you entered the priesthood",
+    });
+    expect(nameAside("Rations (1 day)")).toEqual({ name: "Rations (1 day)" });
+    expect(nameAside("Arrows (20)")).toEqual({ name: "Arrows (20)" });
+  });
+});

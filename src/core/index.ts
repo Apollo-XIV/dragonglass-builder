@@ -1,7 +1,7 @@
 /** The pure rules engine: no Obsidian imports anywhere below this barrel. */
 
 export * from "./types";
-export { itemDisplayName } from "./display";
+export { itemDisplayName, nameAside } from "./display";
 export { itemGlance } from "./item-glance";
 export type { ItemGlance } from "./item-glance";
 export { inventoryTree } from "./inventory-tree";

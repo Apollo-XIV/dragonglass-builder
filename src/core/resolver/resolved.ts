@@ -398,6 +398,8 @@ export interface ResolvedItem {
   index: number;
   element: Element;
   name: string;
+  /** What the name said in brackets when it was a phrase, not a name: "A gift to you when...". */
+  aside?: string;
   quantity: number;
   equipped: boolean;
   attuned: boolean;

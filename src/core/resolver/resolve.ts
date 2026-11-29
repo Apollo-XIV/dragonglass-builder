@@ -15,7 +15,7 @@
  * modifiers included. Both passes are cheap and pure.
  */
 
-import { itemDisplayName } from "../display";
+import { itemDisplayName, nameAside } from "../display";
 import {
   ABILITIES,
   RECHARGE_TRIGGERS,
@@ -1481,11 +1481,13 @@ function resolveInventory(collected: CollectResult, content: ContentIndex): Reso
     // weighed as themselves, so the pack itself counts as what is left: the empty bag.
     if (item.contents?.length && holders.has(entry.uid))
       weight = Math.max(0, weight - item.contents.reduce((n, c) => n + weightOf(c.item) * (c.quantity ?? 1), 0));
+    const { name, aside } = nameAside(element.name);
     return {
       entry,
       index,
       element,
-      name: itemDisplayName(element.name),
+      name: itemDisplayName(name),
+      ...(aside ? { aside } : {}),
       quantity: entry.quantity ?? 1,
       equipped: entry.equipped === true,
       attuned: entry.attuned === true,
