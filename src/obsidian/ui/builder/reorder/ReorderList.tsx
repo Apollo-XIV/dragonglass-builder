@@ -117,9 +117,26 @@ function layoutTransitions(root: HTMLElement): Animation[] {
   });
 }
 
-/** Resolves once every one of them has finished or been cancelled. */
-function finished(animations: Animation[]): Promise<unknown> {
-  return Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
+/** Past this a layout that is still moving is measured anyway, rather than holding the drag up. */
+const SETTLE_LIMIT_MS = 600;
+
+/**
+ * Calls `frame` every animation frame while the list has layout transitions running,
+ * then `done`. Asked afresh each frame rather than waiting on the animations it found
+ * first, since a transition restarted midway is a new one. Returns a cancel.
+ */
+function whileSettling(list: HTMLElement, frame: () => void, done: () => void): () => void {
+  const view = list.ownerDocument.defaultView ?? window;
+  const start = view.performance.now();
+  let id = 0;
+  const tick = (): void => {
+    if (layoutTransitions(list).length && view.performance.now() - start < SETTLE_LIMIT_MS) {
+      frame();
+      id = view.requestAnimationFrame(tick);
+    } else done();
+  };
+  id = view.requestAnimationFrame(tick);
+  return () => view.cancelAnimationFrame(id);
 }
 
 function scrollParent(el: HTMLElement | null): HTMLElement | undefined {
@@ -181,6 +198,10 @@ export function ReorderList(props: ReorderListProps): ReactNode {
 
   const element = (key: string): HTMLElement | null =>
     listRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? null;
+  // What is kept under the thumb: the handle, not the item, whose top stays put while
+  // something it leads with folds away above the handle.
+  const handle = (key: string): HTMLElement | null =>
+    element(key)?.querySelector<HTMLElement>(":scope > .dg-drag-handle") ?? element(key);
 
   // Space added above the list while a drag is under way, when folding the cards
   // above the held one moved it further than the scroll could follow. Positions the
@@ -198,7 +219,7 @@ export function ReorderList(props: ReorderListProps): ReactNode {
   // Collapsing the cards above the held one moves it; so does opening what was
   // hidden. Measure where it was and where it is, and scroll by the difference.
   const keepInPlace = useCallback((key: string) => {
-    const el = element(key);
+    const el = handle(key);
     if (el) anchoring.current = { key, top: el.getBoundingClientRect().top };
   }, []);
 
@@ -207,7 +228,7 @@ export function ReorderList(props: ReorderListProps): ReactNode {
   const hold = useCallback(
     (key: string, top: number, pad: boolean) => {
       const list = listRef.current;
-      const el = element(key);
+      const el = handle(key);
       if (!list || !el) return;
       const scroller = scrollParent(list);
       if (scroller) scroller.scrollTop += el.getBoundingClientRect().top - top;
@@ -227,29 +248,12 @@ export function ReorderList(props: ReorderListProps): ReactNode {
     // A drag that ended gives back the space it borrowed before measuring.
     if (!activeKey) list.style.paddingTop = "";
     const pad = Boolean(activeKey);
-    hold(held.key, held.top, pad);
+    const step = (): void => hold(held.key, held.top, pad);
+    step();
     // What folds or unfolds by a transition keeps moving the card after this; follow it
     // a frame at a time until it settles.
-    const moving = layoutTransitions(list);
-    if (!moving.length) return;
-    const view = list.ownerDocument.defaultView ?? window;
-    let frame = 0;
-    let done = false;
-    const follow = (): void => {
-      hold(held.key, held.top, pad);
-      if (!done) frame = view.requestAnimationFrame(follow);
-    };
-    frame = view.requestAnimationFrame(follow);
-    void finished(moving).then(() => {
-      if (done) return;
-      done = true;
-      view.cancelAnimationFrame(frame);
-      hold(held.key, held.top, pad);
-    });
-    return () => {
-      done = true;
-      view.cancelAnimationFrame(frame);
-    };
+    if (!layoutTransitions(list).length) return;
+    return whileSettling(list, step, step);
   }, [activeKey, hold]);
 
   useEffect(() => () => window.clearTimeout(settleTimer.current), []);
@@ -305,15 +309,8 @@ export function ReorderList(props: ReorderListProps): ReactNode {
       setTick((n) => n + 1);
     };
 
-    const moving = layoutTransitions(list);
-    if (!moving.length) return begin();
-    let cancelled = false;
-    void finished(moving).then(() => {
-      if (!cancelled) begin();
-    });
-    return () => {
-      cancelled = true;
-    };
+    if (!layoutTransitions(list).length) return begin();
+    return whileSettling(list, () => undefined, begin);
   }, [activeKey, entries, pointerLocal, padding]);
 
   useEffect(() => {
