@@ -867,8 +867,28 @@ export type StateEvent =
   | { t: string; type: "concentration.start"; on: string }
   | { t: string; type: "concentration.end" }
   | { t: string; type: "inspiration"; value: boolean }
-  | { t: string; type: "rest.short" }
-  | { t: string; type: "rest.long" };
+  /**
+   * A short rest: the hit dice spent during it and the HP they healed (CON included), then
+   * the short-rest recharges. Without `hitDice` it is a rest where no dice were spent.
+   */
+  | { t: string; type: "rest.short"; hitDice?: Record<string, number>; heal?: number; record?: RestRecord }
+  /**
+   * A long rest. `hitDice` is how many of each die come back, the player's choice within the
+   * allowance; without it the fold regains the allowance largest die first.
+   */
+  | { t: string; type: "rest.long"; hitDice?: Record<string, number>; record?: RestRecord };
+
+/**
+ * What a rest did, written when it was taken, for the log. It is a record, not an input:
+ * the fold never reads it, so it stays true to what was shown even if the content changes.
+ */
+export interface RestRecord {
+  hp: { before: number; after: number };
+  /** The HP entered: rolled (with the roll's parts) or typed (without). */
+  heal?: { amount: number; roll?: string };
+  /** The preview's lines, as shown when the rest was taken. */
+  regained: { label: string; before?: number; after?: number; note?: string }[];
+}
 
 export type StateEventType = StateEvent["type"];
 
@@ -877,7 +897,12 @@ export interface StateFile extends CharacterFile {
   checkpoint: Checkpoint;
   events: StateEvent[];
   /** Archived pre-checkpoint event runs, newest last. Doubles as a session recap. */
-  archive?: { until: string; events: StateEvent[] }[];
+  archive?: {
+    until: string;
+    events: StateEvent[];
+    /** The checkpoint these events were folded onto: what undoing the rest that closed the run goes back to. */
+    before?: Checkpoint;
+  }[];
 }
 
 export interface SpellEntry {

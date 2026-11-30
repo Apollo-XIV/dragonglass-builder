@@ -125,6 +125,7 @@ There are two different questions: what is my character at this level, and what 
 - Holds damage, temp HP, temp max HP effects, spell slots spent, hit dice spent, resource uses, death saves, concentration, inspiration, exhaustion, and active effects and conditions.
 - Stores inputs, not totals. Damage taken rather than current HP, so a level-up or CON change keeps current HP correct. Temp HP as its own pool, where a new grant replaces the old one rather than stacking. Temp max HP as a list of effects with a source and optional duration, so expiring one subtracts the right amount.
 - A new checkpoint is taken at every rest, short or long, and the older events are archived as a session record. Short rests count too, for games with long gaps between long rests such as survival variants. The archive doubles as a "last session" recap.
+- A rest is one event carrying its choices: `rest.short` the hit dice spent and the HP they healed (CON included), `rest.long` the hit dice regained. It also carries a `record` of what it did, written for the log and never read by the fold. Each archived run keeps the checkpoint it began from (`before`), which is what undoing that rest would go back to.
 
 ```json
 {
@@ -139,7 +140,7 @@ There are two different questions: what is my character at this level, and what 
     { "t": "2026-10-27T19:42:00Z", "type": "damage", "amount": 7 },
     { "t": "2026-10-27T19:43:10Z", "type": "spend", "target": "slots.1", "amount": 1 },
     { "t": "2026-10-27T19:44:02Z", "type": "effect.start", "effect": "srd:paladin:devotion:sacred-weapon" },
-    { "t": "2026-10-27T20:15:00Z", "type": "rest.short" }
+    { "t": "2026-10-27T20:15:00Z", "type": "rest.short", "hitDice": { "d10": 1 }, "heal": 9 }
   ]
 }
 ```

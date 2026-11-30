@@ -11,9 +11,10 @@ import type {
   ResolvedElement,
   ResolvedSpell,
 } from "../../core/resolver/resolved";
-import { describeEvent, event } from "../../core/state/fold";
+import { describeDice, describeEvent, event } from "../../core/state/fold";
+import { RestLines } from "./rest-pane";
 import { describeRecharge } from "../../core/state/recharge";
-import type { InventoryEntry, ItemElement, SpellEntry } from "../../core/types";
+import type { InventoryEntry, ItemElement, SpellEntry, StateFile } from "../../core/types";
 import { GlanceLine } from "./item-glance";
 import { itemIcon } from "./builder/item-adapter";
 import { inventoryTree, type InventoryNode } from "../../core/index";
@@ -838,27 +839,70 @@ export function LogPanel({ store, readOnly }: { store: CharacterStore; readOnly?
       </Section>
 
       {archive.length > 0 && (
-        <Section title="Session record">
-          <p className="dg-muted">
-            A checkpoint is taken at every rest. These archived runs double as a recap of what happened.
-          </p>
-          {archive.map((run, i) => (
-            <details key={i}>
-              <summary>
-                {formatTime(run.until)} · {run.events.length} events
-              </summary>
-              <ol className="dg-log">
-                {run.events.map((e, j) => (
-                  <li key={j}>
-                    <time>{formatTime(e.t)}</time> {describeEvent(e, nameOf)}
-                  </li>
-                ))}
-              </ol>
-            </details>
-          ))}
+        <Section title="Rests">
+          <ol className="dg-log-rests">
+            {archive.map((run) => (
+              <RestEntry key={run.until} run={run} nameOf={nameOf} />
+            ))}
+          </ol>
         </Section>
       )}
     </>
+  );
+}
+
+/**
+ * One rest: what it did, from the record it wrote when taken, and the events it closed off
+ * folded underneath. A run from before rests kept a record still shows its events.
+ */
+function RestEntry({ run, nameOf }: { run: NonNullable<StateFile["archive"]>[number]; nameOf: (id: string) => string }): ReactNode {
+  const last = run.events[run.events.length - 1];
+  const rest = last?.type === "rest.short" || last?.type === "rest.long" ? last : undefined;
+  const earlier = rest ? run.events.slice(0, -1) : run.events;
+  const record = rest?.record;
+  const dice = rest?.hitDice ? describeDice(rest.hitDice) : "";
+  const heal = record?.heal
+    ? record.heal.roll
+      ? `Rolled ${record.heal.roll}`
+      : `Healed ${record.heal.amount}, entered by hand`
+    : undefined;
+
+  return (
+    <li className="dg-log-rest">
+      <header className="dg-log-rest-head">
+        <Icon name={rest?.type === "rest.long" ? "dg-rest-long" : rest ? "dg-rest-short" : "history"} className="dg-log-rest-icon" />
+        <strong>{rest?.type === "rest.long" ? "Long rest" : rest ? "Short rest" : "Checkpoint"}</strong>
+        <time>{formatTime(run.until)}</time>
+      </header>
+      {dice || heal ? (
+        <p className="dg-log-rest-dice">
+          {dice ? `${rest?.type === "rest.long" ? "Regained" : "Spent"} ${dice}` : null}
+          {dice && heal ? " · " : null}
+          {heal}
+        </p>
+      ) : null}
+      {record ? (
+        record.regained.length ? (
+          <RestLines lines={record.regained} />
+        ) : (
+          <p className="dg-log-rest-dice">Nothing to regain.</p>
+        )
+      ) : null}
+      {earlier.length ? (
+        <details className="dg-log-rest-events">
+          <summary>
+            {earlier.length} {earlier.length === 1 ? "event" : "events"} before it
+          </summary>
+          <ol className="dg-log">
+            {earlier.map((e, j) => (
+              <li key={j}>
+                <time>{formatTime(e.t)}</time> {describeEvent(e, nameOf)}
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
+    </li>
   );
 }
 

@@ -7,7 +7,7 @@ export interface Fact {
   value: string;
 }
 
-const ordinal = (n: number): string => {
+export const ordinal = (n: number): string => {
   const rem = n % 100;
   if (rem >= 11 && rem <= 13) return `${n}th`;
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;

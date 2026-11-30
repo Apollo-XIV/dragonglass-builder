@@ -117,7 +117,7 @@ describe("Ilsa, dwarf paladin of Devotion", () => {
 
   it("has 49 hit points: 13 at first level then four levels of 9", () => {
     expect(character.hp.max.value).toBe(49);
-    expect(character.hp.hitDice).toEqual([{ die: "d10", max: 5, spent: 0, remaining: 5 }]);
+    expect(character.hp.hitDice).toEqual([{ die: "d10", max: 5, spent: 0, remaining: 5, classes: ["Paladin"] }]);
   });
 
   it("wears chain mail and carries a shield for AC 18", () => {

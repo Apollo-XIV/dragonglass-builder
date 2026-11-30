@@ -643,7 +643,7 @@ describe("live state overlay", () => {
         { t: "t", type: "inspiration", value: true },
       ),
     });
-    expect(r.hp.hitDice).toEqual([{ die: "d10", max: 3, spent: 2, remaining: 1 }]);
+    expect(r.hp.hitDice).toEqual([{ die: "d10", max: 3, spent: 2, remaining: 1, classes: ["Fighter"] }]);
     expect(r.status.conditions).toEqual(["prone"]);
     expect(r.status.inspiration).toBe(true);
   });

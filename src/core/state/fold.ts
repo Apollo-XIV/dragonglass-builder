@@ -134,7 +134,7 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi);
 }
 
-function applyRest(live: LiveState, rest: "short" | "long", rules: FoldRules): void {
+function applyRest(live: LiveState, rest: "short" | "long", rules: FoldRules, hitDice?: Record<string, number>): void {
   for (const pool of rules.pools) {
     if (pool.unlimited) continue;
     const restored = restoredOn(pool.recharge, rest, pool.max);
@@ -153,34 +153,49 @@ function applyRest(live: LiveState, rest: "short" | "long", rules: FoldRules): v
     live.tempHp = 0;
     live.exhaustion = Math.max(0, live.exhaustion - 1);
     live.deathSaves = { successes: 0, failures: 0 };
-    regainHitDice(live, rules);
+    const regain = hitDice ?? defaultRegain(rules.hitDice, live.spent.hitDice);
+    for (const [die, amount] of Object.entries(regain)) spendInto(live, `hitDice.${die}`, -Math.max(0, amount), rules);
   }
 }
 
+/** How many hit dice a long rest gives back: half the total, rounded down, minimum one. */
+export function regainAllowance(hitDice: readonly HitDiceRule[]): number {
+  const total = hitDice.reduce((n, h) => n + h.max, 0);
+  return total ? Math.max(1, Math.floor(total / 2)) : 0;
+}
+
 /**
- * A long rest regains half your total hit dice, minimum one. Which dice is the
- * player's call; the default spends the restoration on the largest dice first,
- * and an explicit `regain hitDice.dX` event overrides it.
+ * Which dice a long rest gives back when the player hasn't said: the allowance, spent on
+ * the largest dice first. The rest pane starts from this, and the player can change it.
  */
-function regainHitDice(live: LiveState, rules: FoldRules): void {
-  const total = rules.hitDice.reduce((n, h) => n + h.max, 0);
-  if (!total) return;
-  let budget = Math.max(1, Math.floor(total / 2));
-  const bySize = [...rules.hitDice].sort((a, b) => dieSize(b.die) - dieSize(a.die));
-  for (const pool of bySize) {
+export function defaultRegain(hitDice: readonly HitDiceRule[], spent: Record<string, number>): Record<string, number> {
+  let budget = regainAllowance(hitDice);
+  const out: Record<string, number> = {};
+  for (const pool of [...hitDice].sort((a, b) => dieSize(b.die) - dieSize(a.die))) {
     if (budget <= 0) break;
-    const spent = live.spent.hitDice[pool.die] ?? 0;
-    if (!spent) continue;
-    const give = Math.min(spent, budget);
+    const give = Math.min(spent[pool.die] ?? 0, budget);
+    if (!give) continue;
+    out[pool.die] = give;
     budget -= give;
-    const next = spent - give;
-    if (next) live.spent.hitDice[pool.die] = next;
-    else delete live.spent.hitDice[pool.die];
   }
+  return out;
 }
 
 function dieSize(die: string): number {
   return Number(die.replace(/^d/i, "")) || 0;
+}
+
+/** Heals from wherever HP stands, never past the effective max. */
+function heal(live: LiveState, amount: number, rules: FoldRules): void {
+  const before = live.damage;
+  // Healing always starts from 0 HP, never from however far damage ran past
+  // the effective max while tracking the massive-damage instant-death rule.
+  const effectiveMax = rules.maxHp + live.tempMaxHp.reduce((n, e) => n + (e.amount ?? 0), 0);
+  const current = Math.max(0, effectiveMax - before);
+  const target = Math.min(current + Math.max(0, amount), effectiveMax);
+  live.damage = Math.max(0, effectiveMax - target);
+  // Any healing from 0 HP stops the dying clock.
+  if (before >= (rules.maxHp || Infinity) && live.damage < before) live.deathSaves = { successes: 0, failures: 0 };
 }
 
 /** Replays the events after the checkpoint. Pure: never mutates its inputs. */
@@ -206,19 +221,9 @@ export function applyEvent(live: LiveState, ev: StateEvent, rules: FoldRules): v
       live.damage = clamp(live.damage + remaining, 0, cap);
       break;
     }
-    case "heal": {
-      const before = live.damage;
-      // Healing always starts from 0 HP, never from however far damage ran past
-      // the effective max while tracking the massive-damage instant-death rule.
-      const effectiveMax = rules.maxHp + live.tempMaxHp.reduce((n, e) => n + (e.amount ?? 0), 0);
-      const current = Math.max(0, effectiveMax - before);
-      const target = Math.min(current + Math.max(0, ev.amount), effectiveMax);
-      live.damage = Math.max(0, effectiveMax - target);
-      // Any healing from 0 HP stops the dying clock.
-      if (before >= (rules.maxHp || Infinity) && live.damage < before)
-        live.deathSaves = { successes: 0, failures: 0 };
+    case "heal":
+      heal(live, ev.amount, rules);
       break;
-    }
     case "hp.set": {
       // The one event that stores a total rather than an input, because "my HP
       // is 35" is what the player is asserting. Clamped the same way damage is.
@@ -275,10 +280,13 @@ export function applyEvent(live: LiveState, ev: StateEvent, rules: FoldRules): v
       live.inspiration = ev.value;
       break;
     case "rest.short":
+      // The dice are spent and their healing taken during the rest, before what it recharges.
+      for (const [die, amount] of Object.entries(ev.hitDice ?? {})) spendInto(live, `hitDice.${die}`, Math.max(0, amount), rules);
+      if (ev.heal) heal(live, ev.heal, rules);
       applyRest(live, "short", rules);
       break;
     case "rest.long":
-      applyRest(live, "long", rules);
+      applyRest(live, "long", rules, ev.hitDice);
       break;
     default: {
       // An unrecognised event is kept in the log and ignored here, so a file written
@@ -321,7 +329,7 @@ export function takeCheckpoint(state: StateFile, rules: FoldRules, at = new Date
     t: at,
   };
   const archive = [...(state.archive ?? [])];
-  if (state.events.length) archive.push({ until: at, events: state.events });
+  if (state.events.length) archive.push({ until: at, events: state.events, before: state.checkpoint });
   return { ...state, checkpoint, events: [], archive };
 }
 
@@ -395,10 +403,19 @@ export function describeEvent(ev: StateEvent, nameOf?: (id: string) => string): 
     case "inspiration":
       return ev.value ? "Gained inspiration" : "Used inspiration";
     case "rest.short":
-      return "Short rest";
+      return ev.hitDice && Object.keys(ev.hitDice).length ? `Short rest, spent ${describeDice(ev.hitDice)}` : "Short rest";
     case "rest.long":
-      return "Long rest";
+      return ev.hitDice && Object.keys(ev.hitDice).length ? `Long rest, regained ${describeDice(ev.hitDice)}` : "Long rest";
     default:
       return (ev as StateEvent).type;
   }
+}
+
+/** "1d10, 2d6": hit dice by size, largest first. */
+export function describeDice(dice: Record<string, number>): string {
+  return Object.entries(dice)
+    .filter(([, n]) => n > 0)
+    .sort(([a], [b]) => dieSize(b) - dieSize(a))
+    .map(([die, n]) => `${n}${die}`)
+    .join(", ");
 }

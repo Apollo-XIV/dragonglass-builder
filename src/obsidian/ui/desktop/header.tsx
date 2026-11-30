@@ -20,6 +20,7 @@ import { event } from "../../../core/state/fold";
 import type { CharacterStore } from "../../character-store";
 import { Avatar } from "../avatar";
 import { Icon } from "../components";
+import { useRestPane } from "../rest-pane";
 import { setConcentration, setCondition, setExhaustion, StatusButton } from "../status-sheet";
 import { useHoverCard } from "./targets";
 
@@ -57,6 +58,7 @@ export function DeskHeader({
   const classLine = character.classes
     .map((c) => `${c.name} ${c.level}`)
     .join(" / ");
+  const openRest = useRestPane(store);
   const subtitle = [
     character.species?.name,
     classLine || `Level ${character.level}`,
@@ -82,7 +84,10 @@ export function DeskHeader({
             Builder
           </button>
         ) : null}
-        <RestMenu store={store} character={character} />
+        <button type="button" className="dg-d-button" onClick={openRest}>
+          <Icon name="dg-rest" />
+          Rest
+        </button>
         <button
           type="button"
           className={
@@ -103,108 +108,6 @@ export function DeskHeader({
       </div>
       <StatusChips store={store} character={character} />
     </header>
-  );
-}
-
-/**
- * Rest is a menu, not two buttons: a long rest is rare and destructive enough
- * that it should take a deliberate second press, and a short rest needs somewhere
- * to spend hit dice from.
- */
-function RestMenu({
-  store,
-  character,
-}: {
-  store: CharacterStore;
-  character: ResolvedCharacter;
-}): ReactNode {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent): void => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const key = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", key);
-    };
-  }, [open]);
-
-  const dice = character.hp.hitDice.filter((pool) => pool.remaining > 0);
-
-  return (
-    <div className="dg-d-menu-anchor" ref={box}>
-      <button
-        type="button"
-        className="dg-d-button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Icon name="moon" />
-        Rest
-      </button>
-      {open ? (
-        <div className="dg-d-menu" role="menu">
-          <button
-            type="button"
-            className="dg-d-menu-item"
-            onClick={() => {
-              store.rest("short");
-              setOpen(false);
-            }}
-          >
-            <Icon name="coffee" />
-            <span>
-              Short rest
-              <small>Recharges short-rest features</small>
-            </span>
-          </button>
-          {dice.length ? (
-            <div className="dg-d-menu-dice">
-              <span className="dg-d-menu-dice-label">Spend a hit die</span>
-              {dice.map((pool) => (
-                <button
-                  key={pool.die}
-                  type="button"
-                  className="dg-d-chip"
-                  onClick={() =>
-                    store.appendEvents(
-                      event("spend", {
-                        target: `hitDice.${pool.die}`,
-                        amount: 1,
-                      }),
-                    )
-                  }
-                >
-                  {pool.die} <small>{pool.remaining} left</small>
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <button
-            type="button"
-            className="dg-d-menu-item"
-            onClick={() => {
-              store.rest("long");
-              setOpen(false);
-            }}
-          >
-            <Icon name="bed" />
-            <span>
-              Long rest
-              <small>Full HP, slots, and half your hit dice back</small>
-            </span>
-          </button>
-        </div>
-      ) : null}
-    </div>
   );
 }
 

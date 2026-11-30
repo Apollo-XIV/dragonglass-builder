@@ -604,16 +604,19 @@ function resolveHitDice(
   collected: CollectResult,
   spent: Record<string, number>,
 ): ResolvedCharacter["hp"]["hitDice"] {
-  const byDie = new Map<string, number>();
+  const byDie = new Map<string, { max: number; classes: string[] }>();
   for (const cls of collected.classLevels) {
     const die = String((cls.element as ClassElement).hitDie ?? "d8");
-    byDie.set(die, (byDie.get(die) ?? 0) + cls.level);
+    const pool = byDie.get(die) ?? { max: 0, classes: [] };
+    pool.max += cls.level;
+    pool.classes.push(cls.element.name);
+    byDie.set(die, pool);
   }
   return [...byDie.entries()]
     .sort((a, b) => maxForDie(b[0]) - maxForDie(a[0]))
-    .map(([die, max]) => {
+    .map(([die, { max, classes }]) => {
       const used = Math.min(spent[die] ?? 0, max);
-      return { die, max, spent: used, remaining: max - used };
+      return { die, max, spent: used, remaining: max - used, classes };
     });
 }
 

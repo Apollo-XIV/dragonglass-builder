@@ -150,6 +150,10 @@ const ALIASES: Record<string, string> = {
   "dg-stat-ac": "shield-half",
   "dg-stat-heal": "heart",
 
+  "dg-rest": "moon",
+  "dg-rest-short": "flame-kindling",
+  "dg-rest-long": "bed",
+
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",
   "dg-school-divination": "scan-eye",

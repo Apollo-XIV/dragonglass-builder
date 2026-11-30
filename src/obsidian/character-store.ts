@@ -23,6 +23,7 @@ import type {
   StateFile,
 } from "../core/types";
 import { appendEvent, takeCheckpoint, undoLast, type FoldRules } from "../core/state/fold";
+import type { RestEvent } from "../core/state/rest";
 import {
   blankState,
   parseDetails,
@@ -289,6 +290,10 @@ export class CharacterStore {
           max: s.max,
           recharge: [{ on: "long-rest" as const, amount: "all" as const }],
         })),
+        // Pact magic comes back on a short rest, as the resolver's own rules have it.
+        ...(character.spellcasting?.pact
+          ? [{ key: "slots.pact", max: character.spellcasting.pact.max, recharge: [{ on: "short-rest" as const, amount: "all" as const }] }]
+          : []),
       ],
     };
   }
@@ -451,14 +456,12 @@ export class CharacterStore {
   }
 
   /**
-   * A checkpoint is taken at every rest, short or long, and the events it replaces
-   * are archived as a session record.
+   * Takes a rest: appends its event (from `commitRest`, carrying the dice, the heal and the
+   * record the log shows) and folds the log into a checkpoint, in one write, so a partial
+   * rest is never on screen. The events it replaces are archived as a session record.
    */
-  rest(kind: "short" | "long"): void {
-    const state = appendEvent(this.data.state ?? blankState(), {
-      t: new Date().toISOString(),
-      type: kind === "short" ? "rest.short" : "rest.long",
-    });
+  rest(event: RestEvent): void {
+    const state = appendEvent(this.data.state ?? blankState(), event);
     // Fold with the rules from before the rest, then start a fresh log.
     this.update("state", takeCheckpoint(state, this.foldRules()));
   }

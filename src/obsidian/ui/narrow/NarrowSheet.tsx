@@ -20,6 +20,7 @@ import type { CharacterStore } from "../../character-store";
 import { Avatar } from "../avatar";
 import { AbilityBlock } from "../abilities";
 import { HpPanel } from "../hp-panel";
+import { useRestPane } from "../rest-pane";
 import { Icon, Markdown, signed } from "../components";
 import { prettyPath } from "../sheet-panels";
 import { useNarrowSettings } from "./context";
@@ -169,7 +170,7 @@ export function OverviewSection({ store, character }: { store: CharacterStore; c
       <div className="dg-n-chips">
         <StatusChips store={store} character={character} />
       </div>
-      <RestRow store={store} character={character} />
+      <RestButton store={store} />
       <div className="dg-d-cluster dg-n-stat-cluster">
         <SpeedTile character={character} Read={HoldReadTarget} />
         <ArmourTile character={character} Read={HoldReadTarget} />
@@ -197,20 +198,14 @@ export function OverviewSection({ store, character }: { store: CharacterStore; c
   );
 }
 
-/** Rests have no other home in this layout, so they sit with the hit dice. */
-function RestRow({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
+/** A placeholder home for Rest until the narrow layout's Inspiration and Log find theirs. */
+function RestButton({ store }: { store: CharacterStore }): ReactNode {
+  const openRest = useRestPane(store);
   return (
-    <div className="dg-n-hp-rests">
-      <button className="dg-sheet-button" onClick={() => store.rest("short")}>
-        Short rest
-      </button>
-      <button className="dg-sheet-button" onClick={() => store.rest("long")}>
-        Long rest
-      </button>
-      <span className="dg-muted">
-        Hit dice: {character.hp.hitDice.map((pool) => `${pool.remaining}${pool.die}`).join(", ") || "none"}
-      </span>
-    </div>
+    <button className="dg-sheet-button dg-n-rest" onClick={openRest}>
+      <Icon name="dg-rest" />
+      Rest
+    </button>
   );
 }
 

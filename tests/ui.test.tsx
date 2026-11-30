@@ -33,6 +33,7 @@ import { progressionRows } from "../src/obsidian/ui/builder/progression";
 import { PickerBody } from "../src/obsidian/ui/builder/picker";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { HpPanel } from "../src/obsidian/ui/hp-panel";
+import { RestPane } from "../src/obsidian/ui/rest-pane";
 import { SourceBrowser } from "../src/obsidian/ui/content-browser";
 import { ContentWizard } from "../src/obsidian/ui/content-wizard";
 import { CONTENT_ROOT } from "./helpers";
@@ -390,6 +391,38 @@ describe("panel dispatch by file kind", () => {
     expect(html).toContain("Spell save DC");
   });
 
+  it("shows a rest as one entry, from the record it wrote", () => {
+    const rested = makeStore({
+      state: {
+        ...state,
+        events: [],
+        archive: [
+          {
+            until: "2026-10-27T20:00:00Z",
+            events: [
+              ...state.events,
+              {
+                t: "2026-10-27T20:00:00Z",
+                type: "rest.short",
+                hitDice: { d10: 2 },
+                heal: 15,
+                record: {
+                  hp: { before: 37, after: 49 },
+                  heal: { amount: 15, roll: "11 (2d10) + 4 = 15" },
+                  regained: [{ label: "HP", before: 37, after: 49 }],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const html = render(createElement(CharacterApp, { store: rested, kind: "state", path: "x" }), rested);
+    expect(html).toContain("Short rest");
+    expect(html).toContain("Spent 2d10 · Rolled 11 (2d10) + 4 = 15");
+    expect(html).toContain("4 events before it");
+  });
+
   it("renders the event log newest first", () => {
     const html = render(createElement(CharacterApp, { store, kind: "state", path: "x" }), store);
     expect(html.indexOf("Gained frightened")).toBeLessThan(html.indexOf("Took 12 damage"));
@@ -575,6 +608,12 @@ describe("the narrow layout", () => {
     store,
   );
 
+  it("has one Rest button where the two rest buttons were", () => {
+    expect(html).toContain("dg-n-rest");
+    expect(html).not.toContain(">Short rest<");
+    expect(html).not.toContain(">Long rest<");
+  });
+
   it("renders one scroll of sections rather than tabs", () => {
     expect(html).toContain("dg-narrow-scroll");
     expect(html).not.toContain("dg-tabs");
@@ -617,11 +656,10 @@ describe("the narrow layout", () => {
     expect(html).toContain("dg-roll-box is-dice");
   });
 
-  it("shows hit points in the vial and register, with a rest row", () => {
+  it("shows hit points in the vial and register", () => {
     expect(html).toContain("dg-hp-panel");
     expect(html).toContain("dg-hp-register");
     expect(html).toContain("37");
-    expect(html).toContain("Short rest");
   });
 
   it("shows resources as pill targets rather than steppers", () => {
@@ -666,6 +704,34 @@ describe("the narrow layout", () => {
     expect(noGearHtml).toContain('aria-label="Inventory"');
     expect(noGearHtml).toContain("Add items");
     expect(noGearHtml).not.toContain("+ Custom Item");
+  });
+});
+
+describe("the rest pane", () => {
+  const store = makeStore();
+  const html = render(createElement(RestPane, { store, onTaken: () => undefined }), store);
+
+  it("heads the pane with the hit dice and the classes they come from", () => {
+    expect(html).toContain("dg-rest-die-size\">d10<");
+    expect(html).toContain(">Paladin<");
+  });
+
+  it("opens on the short rest, the long rest folded", () => {
+    expect(html).toMatch(/dg-rest-row is-open.*Short rest.*dg-rest-row".*Long rest/s);
+    expect(html.match(/>Take rest</g)).toHaveLength(2);
+  });
+
+  it("keeps the heal field shut until a die is chosen", () => {
+    expect(html).toContain('placeholder="Choose dice to spend"');
+    expect(html).toMatch(/<input[^>]*class="dg-rest-heal-input"[^>]*disabled/);
+  });
+
+  it("previews only what a rest would change, before to after", () => {
+    // A short rest brings nothing of Ilsa's back; the long rest heals her and refills the slot.
+    expect(html).toContain("Nothing to regain.");
+    expect(html).toMatch(/HP<\/span>.*dg-rest-diff-before">37<.*dg-rest-diff-after">49</s);
+    expect(html).toContain("1st-level slots");
+    expect(html).toContain("Every hit die is ready.");
   });
 });
 

@@ -54,6 +54,7 @@ src/obsidian/        the plugin
                      (dg-concentration, dg-damage-fire, dg-school-evocation...)
   ui/                React
   ui/hp-panel.tsx    the HP vial, register and calc; belongs to neither layout
+  ui/rest-pane.tsx   the rest pane, opened as a sheet; its rules are core/state/rest.ts
   ui/builder/        the builder, for both layouts: sections, picker, change confirmation,
                      session and drafts, the feature flags, the registry that lists sections
   ui/builder/reorder/  dragging levels: the pure state machine, the list, the fold override
@@ -142,6 +143,10 @@ The desktop layout's own rules:
 - **The HP calc is parsed, never evaluated** (`core/state/hp-calc.ts`), and the preview
   is the commit run without committing, so the vial's ghosts and the register's row can
   never disagree about what Enter will do.
+- **A rest is previewed by folding its own event** (`core/state/rest.ts`): the pane's "you will
+  regain" is the fold with the rest's event appended, compared with the fold without it, and
+  Take rest appends that same event. The event carries the hit dice and heal, so there is one
+  account of what a rest does, in `fold.ts`.
 - **`hp.set` is the one event that stores a total** rather than an input. "My HP is 35"
   is what the player is asserting, and expressing it as damage would eat their temp HP
   on the way past.

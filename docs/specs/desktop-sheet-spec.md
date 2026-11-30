@@ -34,7 +34,7 @@ The name sits on the first line in bold. Beneath it, in italics, is species, cla
 
 The avatar is the image `details.5e` names in its `avatar` frontmatter, set from the builder's Details section. The gallery (`gallery.5e`) is post-MVP. A character with no avatar, or whose image cannot be loaded, shows initials on a colour derived from the character, so every character still has a distinct tile.
 
-**Rest** opens a small menu with short and long rest. Rests apply recharges through the existing engine, and a short rest offers hit dice spending.
+**Rest** opens the rest pane in the side panel: Short rest and Long rest as two rows, each unfolding into what that rest would do (hit dice to spend or regain, the heal, and a before-to-after list of what comes back) and a Take rest button that applies it as one change.
 
 **Inspiration** is a toggle. Its on and off states must be clearly different at a glance, using an accent fill when on.
 

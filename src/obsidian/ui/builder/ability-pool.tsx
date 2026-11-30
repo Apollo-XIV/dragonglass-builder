@@ -50,9 +50,9 @@ export interface PoolActions {
   removePool: () => void;
 }
 
-const SPIN_MS = 900;
+export const SPIN_MS = 900;
 /** In a batch, each reel runs this much longer than the one to its left, so they land in turn. */
-const SPIN_STAGGER_MS = 220;
+export const SPIN_STAGGER_MS = 220;
 /** At least this many numbers go past, so even a reroll to the same value spins. */
 const SPIN_STEPS = 12;
 

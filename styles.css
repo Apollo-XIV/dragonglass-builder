@@ -2035,17 +2035,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   height: 14rem;
 }
 
-.dg-n-hp-rests {
-  padding: var(--size-4-2) 0;
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-}
-
-.dg-n-hp-rests .dg-muted {
-  margin-left: auto;
-}
-
 /* The Spells header: one card per stat set, stacked on a phone. A small muted label
  * names the sources and the ability; under it the save DC and the attack are two equal
  * cells in one row, each a value over its caption. */
@@ -2901,7 +2890,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 .dg-n-ability-block,
 .dg-n-stat-cluster,
 .dg-n-chips,
-.dg-d-menu-portal {
+.dg-d-menu-portal,
+.dg-rest {
   /* One spacing scale. Every gap and padding in the layout is one of these. */
   --d-gap: var(--size-4-3);
   --d-gap-tight: var(--size-4-2);
@@ -3263,7 +3253,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   opacity: 0.7;
 }
 
-/* -- Menus (Rest, conditions) -------------------------------------------- */
+/* -- Menus (conditions) -------------------------------------------- */
 
 .dg-d-menu-anchor {
   position: relative;
@@ -3280,42 +3270,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   border-radius: var(--d-radius-box);
   background: var(--background-secondary);
   box-shadow: var(--shadow-s);
-}
-
-.dg-layout .dg-d-menu-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--d-gap-tight);
-  width: 100%;
-  padding: var(--size-4-2);
-  border: none;
-  border-radius: var(--d-radius);
-  background: transparent;
-  box-shadow: none;
-  text-align: left;
-}
-
-.dg-layout .dg-d-menu-item:hover {
-  background: var(--background-modifier-hover);
-}
-
-.dg-d-menu-item span {
-  display: flex;
-  flex-direction: column;
-}
-
-.dg-d-menu-item small,
-.dg-d-menu-dice-label {
-  color: var(--text-muted);
-  font-size: var(--d-label);
-}
-
-.dg-d-menu-dice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--d-gap-tight);
-  align-items: center;
-  padding: var(--size-4-1) var(--size-4-2) var(--size-4-2);
 }
 
 .dg-d-menu.is-conditions {
@@ -4277,12 +4231,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   width: auto;
   min-width: 14rem;
   max-width: 24rem;
-}
-
-/* The menu rows need air between a label and the line under it. */
-.dg-d-menu-item small {
-  line-height: 1.4;
-  padding-top: 1px;
 }
 
 /* ==========================================================================
@@ -8272,4 +8220,657 @@ body.dg-pane-resizing * {
   .dg-layout .dg-pane-rail {
     transition: none;
   }
+}
+
+/* ==========================================================================
+ * The rest pane (`ui/rest-pane.tsx`). Shared by both layouts: the desktop draws it in
+ * the side panel and a phone in a bottom sheet, so it carries the design scale itself.
+ * ========================================================================== */
+
+.dg-rest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+}
+
+/* The hit dice, one tile per die size: what is left large, the classes under it. */
+.dg-rest-dice {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+}
+
+/* Three die sizes share a row on a phone; a fourth wraps. */
+.dg-rest-die {
+  flex: 1 1 0;
+  min-width: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--d-gap-tight) clamp(var(--d-gap-tight), 3cqi, var(--d-pad));
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+}
+
+.dg-rest-die-count {
+  display: flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.dg-rest-die-count strong {
+  font-size: clamp(var(--d-value-small), 7cqi, var(--d-value));
+  font-weight: var(--font-semibold);
+}
+
+.dg-rest-die-max {
+  color: var(--text-muted);
+  font-size: var(--d-value-small);
+}
+
+.dg-rest-die-size {
+  margin-left: 0.25em;
+  color: var(--text-accent);
+  font-size: var(--d-value-small);
+  font-weight: var(--font-semibold);
+}
+
+.dg-rest-die-classes {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--d-label);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* -- The rows ------------------------------------------------------------ */
+
+.dg-rest-row {
+  border: 1px solid color-mix(in srgb, var(--text-normal) 14%, transparent);
+  border-radius: var(--d-radius-box);
+  transition: border-color 180ms ease;
+}
+
+.dg-rest-row.is-open {
+  border-color: color-mix(in srgb, var(--d-accent) 45%, var(--d-border));
+}
+
+.dg-rest button.dg-rest-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: var(--d-gap-tight) var(--d-pad);
+  border: 0;
+  border-radius: calc(var(--d-radius-box) - 1px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dg-rest button.dg-rest-row-head:hover {
+  background: var(--d-tile);
+}
+
+.dg-rest-row.is-open button.dg-rest-row-head {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.dg-rest-row-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--d-tile);
+  color: var(--text-muted);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.dg-rest-row-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dg-rest-row.is-open .dg-rest-row-icon {
+  background: color-mix(in srgb, var(--d-accent) 18%, transparent);
+  color: var(--d-accent);
+}
+
+.dg-rest-row-name {
+  font-weight: var(--font-semibold);
+}
+
+.dg-rest-row-hint {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-rest-row-chevron {
+  flex: none;
+  display: grid;
+  color: var(--text-muted);
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dg-rest-row-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dg-rest-row.is-open .dg-rest-row-chevron {
+  transform: rotate(90deg);
+}
+
+/* The body folds by its row track, so it opens to its own height with no measuring. */
+.dg-rest-row-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dg-rest-row.is-open .dg-rest-row-body {
+  grid-template-rows: 1fr;
+}
+
+.dg-rest-row-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+  padding: 0 var(--d-pad);
+  opacity: 0;
+  transition: opacity 160ms ease, padding 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dg-rest-row.is-open .dg-rest-row-inner {
+  padding: var(--d-gap-tight) var(--d-pad) var(--d-pad);
+  opacity: 1;
+  transition-delay: 60ms, 0ms;
+}
+
+.dg-rest-caption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* -- Pips ------------------------------------------------------------------ */
+
+.dg-rest-pips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+.dg-rest-pip-row {
+  --pip: 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--d-gap-tight);
+}
+
+@media (pointer: coarse) {
+  .dg-rest-pip-row {
+    --pip: 30px;
+  }
+}
+
+.dg-rest-pip-die {
+  flex: none;
+  width: 2.25em;
+  /* The divider's height, which sets the track's first line. */
+  line-height: calc(var(--pip) + 6px);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-rest-pip-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Available pips are filled, spent ones an outline, chosen ones the accent: a fill or a
+ * border, never both, so the hover outline arrives on something that had no edge. */
+.dg-rest button.dg-rest-pip {
+  flex: none;
+  width: var(--pip);
+  height: var(--pip);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.dg-rest button.dg-rest-pip.is-available {
+  background: color-mix(in srgb, var(--text-normal) 24%, transparent);
+}
+
+.dg-rest button.dg-rest-pip.is-spent {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-normal) 22%, transparent);
+}
+
+.dg-rest button.dg-rest-pip.is-selected {
+  background: var(--d-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--d-accent) 22%, transparent);
+}
+
+.dg-rest button.dg-rest-pip:disabled {
+  cursor: default;
+}
+
+.dg-rest button.dg-rest-pip.is-available:disabled {
+  opacity: 0.55;
+}
+
+.dg-rest button.dg-rest-pip:not(:disabled):hover:not(.is-selected) {
+  box-shadow: inset 0 0 0 1.5px var(--d-accent);
+}
+
+.dg-rest button.dg-rest-pip:not(:disabled):active {
+  transform: scale(0.88);
+}
+
+.dg-rest-divider {
+  flex: none;
+  width: 2px;
+  height: calc(var(--pip) + 6px);
+  margin: 0 3px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text-normal) 35%, transparent);
+}
+
+/* -- The heal field ---------------------------------------------------------- */
+
+.dg-rest-heal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--d-gap-tight);
+}
+
+.dg-rest-heal-label {
+  flex: none;
+  width: 2.25em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.dg-rest-heal-pill {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--d-border);
+  border-radius: var(--d-radius-box);
+  transition: border-color 140ms ease;
+}
+
+.dg-rest-heal-pill:focus-within {
+  border-color: var(--d-accent);
+}
+
+/* With no dice chosen the field is an empty slot, not a well to type in. */
+.dg-rest-heal.is-disabled .dg-rest-heal-pill {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--text-normal) 22%, transparent);
+}
+
+.dg-rest-heal.is-disabled .dg-rest-heal-well {
+  background: transparent;
+}
+
+.dg-rest-heal-well {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  border-radius: calc(var(--d-radius-box) - 2px);
+  background: var(--d-surface-sunken, var(--background-modifier-form-field));
+}
+
+.dg-rest-heal-well > * {
+  grid-area: 1 / 1;
+}
+
+.dg-rest input.dg-rest-heal-input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--d-gap-tight);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--font-ui-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.dg-rest input.dg-rest-heal-input::placeholder {
+  color: var(--text-faint);
+}
+
+.dg-rest input.dg-rest-heal-input:disabled {
+  cursor: default;
+}
+
+.dg-rest .dg-rest-heal.is-disabled input.dg-rest-heal-input::placeholder {
+  font-size: var(--font-ui-small);
+}
+
+.dg-rest-heal-well.is-rolling input.dg-rest-heal-input {
+  color: transparent;
+}
+
+.dg-rest button.dg-rest-heal-roll {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--d-radius-box) - 2px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.dg-rest button.dg-rest-heal-roll:not(:disabled):hover {
+  background: var(--d-tile);
+  color: var(--d-accent);
+}
+
+.dg-rest button.dg-rest-heal-roll:disabled {
+  opacity: 0.45;
+}
+
+.dg-rest-heal-rolled {
+  flex-basis: 100%;
+  padding-left: calc(2.25em + var(--d-gap-tight));
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The roll, over the input: each die size's reel with its dice under it, then the total. */
+.dg-rest-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  font-size: var(--font-ui-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-rest-strip-term {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dg-rest-strip-reel,
+.dg-rest-strip-bonus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.dg-rest-strip-reel .dg-reel {
+  height: 1.35em;
+  font-weight: var(--font-semibold);
+}
+
+.dg-rest-strip-bonus {
+  font-weight: var(--font-semibold);
+}
+
+/* The bonus sits on the reels' line, its label under it as theirs are. */
+.dg-rest-strip-bonus {
+  padding-top: calc((1.35em - 1lh) / 2);
+}
+
+.dg-rest-strip-reel small,
+.dg-rest-strip-bonus small {
+  color: var(--text-faint);
+  font-size: 9px;
+  letter-spacing: 0.02em;
+}
+
+.dg-rest-strip-op {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dg-rest-strip-total {
+  min-width: 1.5em;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.dg-rest-strip-total.is-landed {
+  color: var(--d-heal);
+  font-weight: var(--font-bold);
+  animation: dg-rest-land 360ms cubic-bezier(0.2, 0.8, 0.2, 1.4);
+}
+
+@keyframes dg-rest-land {
+  from {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* -- The diff ------------------------------------------------------------- */
+
+.dg-rest-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: var(--d-gap-tight);
+  border-top: 1px solid var(--d-border);
+}
+
+.dg-rest .dg-rest-diff-title {
+  margin: 0 0 2px;
+  color: var(--text-muted);
+  font-size: var(--d-label);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dg-rest-diff-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-rest-diff-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--d-gap-tight);
+  padding: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-rest-diff-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dg-rest-diff-change {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dg-rest-diff-before {
+  color: var(--text-muted);
+}
+
+.dg-rest-diff-arrow {
+  display: grid;
+  color: var(--text-faint);
+}
+
+.dg-rest-diff-arrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dg-rest-diff-after {
+  min-width: 1.5ch;
+  font-weight: var(--font-semibold);
+  text-align: right;
+}
+
+.dg-rest-diff-note {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.dg-rest-diff-line.is-muted {
+  color: var(--text-faint);
+}
+
+.dg-rest-diff-line.is-muted .dg-rest-diff-note {
+  color: var(--text-faint);
+}
+
+.dg-rest-diff-empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.dg-rest button.dg-rest-take {
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: var(--d-radius-box);
+  background: var(--d-accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.dg-rest button.dg-rest-take:hover {
+  filter: brightness(1.08);
+}
+
+.dg-rest button.dg-rest-take:active {
+  transform: scale(0.99);
+}
+
+/* The narrow layout's placeholder way in, until Rest has a proper home there. */
+.dg-layout .dg-sheet-button.dg-n-rest {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin: var(--size-4-2) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-rest-row-body,
+  .dg-rest-row-inner,
+  .dg-rest-row-chevron {
+    transition: none;
+  }
+
+  .dg-rest-strip-total.is-landed {
+    animation: none;
+  }
+}
+
+/* The Log's rests: one entry per rest, read from the record it wrote, the run before it folded. */
+.dg-log-rests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight, 8px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-log-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--d-gap-tight, 8px) var(--d-pad, 12px);
+  border-radius: var(--d-radius-box, var(--radius-m));
+  background: var(--d-tile, var(--background-secondary));
+  font-size: var(--font-ui-small);
+}
+
+.dg-log-rest-head {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight, 8px);
+}
+
+.dg-log-rest-icon {
+  display: grid;
+  color: var(--text-muted);
+}
+
+.dg-log-rest-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dg-log-rest-head time {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dg-log-rest-dice {
+  margin: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-log-rest .dg-rest-diff-line {
+  padding: 1px 0;
+}
+
+.dg-log-rest-events summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.dg-log-rest-events .dg-log {
+  margin-top: 4px;
 }

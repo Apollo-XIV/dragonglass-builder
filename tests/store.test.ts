@@ -290,7 +290,7 @@ describe("writing", () => {
     const { store } = await loadStore();
     store.appendEvents({ t: "t1", type: "damage", amount: 6 });
     store.appendEvents({ t: "t2", type: "spend", target: "slots.1", amount: 1 });
-    store.rest("short");
+    store.rest({ t: "t3", type: "rest.short" });
     const state = store.data.state!;
     expect(state.events).toHaveLength(0);
     expect(state.archive?.[0].events.map((e) => e.type)).toEqual(["damage", "spend", "rest.short"]);
@@ -302,7 +302,7 @@ describe("writing", () => {
     const { store } = await loadStore();
     store.appendEvents({ t: "t1", type: "damage", amount: 6 });
     store.appendEvents({ t: "t2", type: "spend", target: "srd:paladin:lay-on-hands", amount: 5 });
-    store.rest("long");
+    store.rest({ t: "t3", type: "rest.long" });
     expect(store.resolved?.hp.damage).toBe(0);
     expect(store.resolved?.resources.find((r) => r.key === "srd:paladin:lay-on-hands")?.remaining).toBe(10);
   });

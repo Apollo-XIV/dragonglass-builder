@@ -116,6 +116,8 @@ export interface HitDicePool {
   max: number;
   spent: number;
   remaining: number;
+  /** The classes whose levels give these dice, in build order. Spending is by die, not by class. */
+  classes: string[];
 }
 
 export interface ResolvedHp {
