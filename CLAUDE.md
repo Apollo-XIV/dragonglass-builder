@@ -120,6 +120,13 @@ The desktop layout's own rules:
   session, so the HP panel carries a `max-height` rather than being allowed to set the
   row — and `.dg-desk` needs `height: 100%`, not `min-height`, or a 1fr row sizes to
   its content and the page scrolls instead of the boxes.
+- **A sidebar is a `SidePanel`** (`ui/desktop/side-panel.tsx`), not a grid column: dragged
+  by its inner edge, tucked into a rail by its header button (or by dragging it below half
+  its minimum), and remembered per device through `shell.prefs`, never the synced settings.
+  It docks while the frame fits it plus the main column's `mainMin`, and floats over the
+  main column past that, which keeps the rail's width free so tucking it never moves the
+  page. Content that opens something in it calls `useSidePanel()?.expand()`. Use it in
+  place of a modal wherever the desktop wants to show something beside the page.
 - **Which resources are pinned is `choosePins` in core**, not a layout decision: three
   layers, most specific first — the character's `layout.5e`, the plugin settings, then
   the `pin` weight the content carries.

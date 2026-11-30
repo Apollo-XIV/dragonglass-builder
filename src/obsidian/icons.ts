@@ -92,6 +92,12 @@ const DRAWN: Record<string, string> = {
 
 /** Icons that are a Lucide icon Obsidian ships, by name. */
 const ALIASES: Record<string, string> = {
+  // A side panel's tuck-away and bring-back buttons, by the side it sits on.
+  "dg-pane-close-right": "panel-right-close",
+  "dg-pane-open-right": "panel-right-open",
+  "dg-pane-close-left": "panel-left-close",
+  "dg-pane-open-left": "panel-left-open",
+
   "dg-concentration": "hourglass",
   "dg-material-cost": "coins",
   "dg-action": "play",

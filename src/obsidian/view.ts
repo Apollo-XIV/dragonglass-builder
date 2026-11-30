@@ -57,6 +57,11 @@ export class DragonglassFileView extends FileView {
   private hud?: string;
   private shell: Shell = {
     haptics: createHaptics(() => this.plugin.settings.narrow.haptics),
+    prefs: {
+      // Per vault and per device: Obsidian namespaces local storage by vault.
+      get: <T>(key: string) => (this.app.loadLocalStorage(`dragonglass-${key}`) ?? undefined) as T | undefined,
+      set: (key, value) => this.app.saveLocalStorage(`dragonglass-${key}`, value),
+    },
     drafts: {
       get: (folder) => this.plugin.draftStore.get(folder),
       set: (folder, draft) => this.plugin.draftStore.set(folder, draft),

@@ -4888,15 +4888,10 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   border-color: transparent;
 }
 
-/* Main column and reading sidebar. The sidebar is the desktop's answer to a hold,
- * so it wants to be there without taking the work area. */
+/* Main column and reading sidebar: a side panel (below). The sidebar is the desktop's
+ * answer to a hold, so it wants to be there without taking the work area. */
 .dg-b-main {
   flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--d-gap);
 }
 
 .dg-b-body {
@@ -4923,18 +4918,43 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   letter-spacing: 0.06em;
 }
 
+/* The sidebar's contents. The side panel is the box; this is only what is read in it. */
 .dg-b-detail {
-  min-height: 0;
-  overflow-y: auto;
-  /* The containing block for the `.dg-sr-only` spans inside: see `.dg-d-tab-body`. */
-  position: relative;
+  flex: 1 0 auto;
+}
+
+.dg-b-detail-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--d-gap-tight);
+  min-height: 12rem;
   padding: var(--d-pad);
-  border: 1px solid var(--d-border);
-  border-radius: var(--d-radius-box);
-  background: var(--d-surface);
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  text-align: center;
+}
+
+.dg-b-detail-empty p {
+  margin: 0;
+  max-width: 14rem;
+}
+
+.dg-b-detail-empty .dg-icon {
+  --icon-size: 1.25rem;
+  opacity: 0.7;
+}
+
+.dg-b-detail:has(.dg-b-detail-empty) {
+  display: flex;
+  flex-direction: column;
 }
 
 .dg-b-detail.is-panel {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--d-gap-tight);
@@ -4955,6 +4975,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   flex-direction: column;
 }
 .dg-b-panel-read {
+  position: relative;
   flex: 0 1 40%;
   min-height: 0;
   overflow-y: auto;
@@ -6493,6 +6514,10 @@ body.is-mobile .dg-ability-stepbar {
 }
 .dg-layout .dg-fp-list {
   overflow-y: auto;
+  /* The containing block for the `.dg-sr-only` spans inside: see `.dg-d-tab-body`. In a
+   * side panel the next one out is the panel's body, which then scrolls the list's
+   * whole length a second time. */
+  position: relative;
   min-height: 0;
   flex: 1 1 auto;
 }
@@ -7466,4 +7491,393 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout .dg-item-cell .dg-link:hover {
   color: var(--text-accent);
   text-decoration: none;
+}
+
+/* -- Side panel ------------------------------------------------------------
+ *
+ * A panel beside a main column (`desktop/side-panel.tsx`): resized by its inner
+ * edge, tucked into a rail by its header button, and floated over the main
+ * column when the two don't fit. One box on the page's rung, like every other.
+ *
+ * Its width animates between the rail and the chosen size; the sheet inside it
+ * keeps the chosen size and is anchored to the outer edge throughout, so its
+ * text never reflows mid-animation — it slides under the edge instead. */
+
+.dg-pane-frame {
+  --dg-pane-rail: 36px;
+  --dg-pane-ease: cubic-bezier(0.2, 0, 0, 1);
+  --dg-pane-time: 220ms;
+  position: relative;
+  display: flex;
+  gap: var(--d-gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.dg-pane-frame.is-left {
+  flex-direction: row-reverse;
+}
+
+.dg-pane-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dg-pane-main > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dg-pane {
+  position: relative;
+  flex: none;
+  /* The width is the inside's, so the sheet (which is that wide) meets the border
+   * exactly and the handle's line isn't clipped under it. */
+  box-sizing: content-box;
+  width: var(--dg-pane-w);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--d-border);
+  border-radius: var(--d-radius-box);
+  background: var(--d-surface);
+  transition:
+    width var(--dg-pane-time) var(--dg-pane-ease),
+    box-shadow var(--dg-pane-time) var(--dg-pane-ease);
+}
+
+.dg-pane-frame.is-collapsed > .dg-pane {
+  width: var(--dg-pane-rail);
+}
+
+/* Not enough room for both: the main column keeps the rail's place free and the
+ * panel floats over the rest of it. The shadow is what says it is above. */
+.dg-pane-frame.is-overlay > .dg-pane-main {
+  margin-inline-end: calc(var(--dg-pane-rail) + var(--d-gap));
+}
+
+.dg-pane-frame.is-left.is-overlay > .dg-pane-main {
+  margin-inline-end: 0;
+  margin-inline-start: calc(var(--dg-pane-rail) + var(--d-gap));
+}
+
+.dg-pane-frame.is-overlay > .dg-pane {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 5;
+  border-color: var(--background-modifier-border-hover);
+  /* Cast towards the page it covers, deep enough to read in a dark theme where a box
+   * and the page are only a step apart. */
+  box-shadow:
+    -16px 0 32px -12px rgba(0, 0, 0, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.dg-pane-frame.is-left.is-overlay > .dg-pane {
+  right: auto;
+  left: 0;
+  box-shadow:
+    16px 0 32px -12px rgba(0, 0, 0, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.dg-pane-frame.is-dragging > .dg-pane {
+  transition: none;
+}
+
+/* Dragged past tucking away: the rail it will become, outlined in the accent so
+ * letting go reads as a decision rather than an accident. */
+.dg-pane-frame.is-dragging.is-collapsed > .dg-pane {
+  border-color: var(--d-accent);
+  background: color-mix(in srgb, var(--d-surface) 88%, var(--d-accent));
+}
+
+.dg-layout .dg-pane-frame.is-dragging.is-collapsed .dg-pane-rail {
+  transition: none;
+  color: var(--d-accent);
+}
+
+.dg-pane-frame.is-dragging.is-collapsed .dg-pane-sheet {
+  transition: none;
+}
+
+/* The open panel. */
+.dg-pane-sheet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--dg-pane-w);
+  display: flex;
+  flex-direction: column;
+  transition: opacity 140ms ease;
+}
+
+.dg-pane-frame.is-left .dg-pane-sheet {
+  right: auto;
+  left: 0;
+}
+
+.dg-pane-frame.is-collapsed .dg-pane-sheet {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dg-pane-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  height: 2.5rem;
+  padding: 0 var(--size-4-1) 0 var(--d-pad);
+  border-bottom: 1px solid var(--d-border);
+  color: var(--text-muted);
+}
+
+.dg-pane-frame.is-left .dg-pane-head {
+  flex-direction: row-reverse;
+  padding: 0 var(--d-pad) 0 var(--size-4-1);
+}
+
+.dg-pane-head-icon {
+  --icon-size: 0.875rem;
+  display: inline-flex;
+  color: var(--text-faint);
+}
+
+.dg-pane-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--d-label);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dg-pane-frame.is-left .dg-pane-title {
+  text-align: right;
+}
+
+.dg-pane-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.dg-pane-actions:empty {
+  display: none;
+}
+
+.dg-layout .dg-pane-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--d-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.dg-layout .dg-pane-collapse:hover {
+  background: var(--d-tile);
+  color: var(--text-normal);
+}
+
+.dg-layout .dg-pane-collapse:focus-visible,
+.dg-layout .dg-pane-rail:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: -2px;
+}
+
+.dg-pane-collapse .dg-icon {
+  --icon-size: 1rem;
+  display: inline-flex;
+}
+
+.dg-pane-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* The containing block for the `.dg-sr-only` spans inside: see `.dg-d-tab-body`. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--d-pad);
+}
+
+/* The inner edge, which is the grab handle. Wider than it looks: a line to see, a
+ * strip to catch. It shows itself on a short delay, so a pointer crossing on its
+ * way somewhere else doesn't flash it. */
+.dg-pane-handle {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.dg-pane-frame.is-left .dg-pane-handle {
+  left: auto;
+  right: 0;
+}
+
+.dg-pane-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--d-accent);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.dg-pane-frame.is-left .dg-pane-handle::before {
+  left: auto;
+  right: 0;
+}
+
+.dg-pane-grip {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 2rem;
+  margin-top: -1rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--text-faint);
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+.dg-pane-frame.is-left .dg-pane-grip {
+  left: auto;
+  right: 3px;
+}
+
+.dg-pane-handle:hover::before,
+.dg-pane-handle:hover .dg-pane-grip {
+  opacity: 1;
+  transition-delay: 150ms;
+}
+
+.dg-pane-handle:hover::before {
+  opacity: 0.5;
+}
+
+.dg-pane-frame.is-dragging .dg-pane-handle::before,
+.dg-pane-handle:focus-visible::before {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+.dg-pane-frame.is-dragging .dg-pane-grip,
+.dg-pane-handle:focus-visible .dg-pane-grip {
+  opacity: 1;
+  background: var(--d-accent);
+  transition-delay: 0s;
+}
+
+body.dg-pane-resizing,
+body.dg-pane-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* The tucked-away rail: the whole strip is the button that brings the panel back. */
+.dg-layout .dg-pane-rail {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--d-gap-tight);
+  width: auto;
+  height: auto;
+  padding: var(--size-4-2) 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.dg-layout .dg-pane-frame.is-collapsed .dg-pane-rail {
+  opacity: 1;
+  pointer-events: auto;
+  /* After the panel has narrowed, so the label doesn't sit over the sheet's text. */
+  transition-delay: 80ms, 0s, 0s;
+}
+
+.dg-layout .dg-pane-frame.is-collapsed .dg-pane-rail:hover {
+  background: var(--d-tile);
+  color: var(--text-normal);
+}
+
+.dg-pane-rail .dg-icon {
+  --icon-size: 1rem;
+  display: inline-flex;
+}
+
+.dg-pane-rail-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: calc((2.5rem - 1.75rem) / 2 - var(--size-4-2));
+  border-radius: var(--d-radius);
+}
+
+.dg-layout .dg-pane-rail:hover .dg-pane-rail-toggle {
+  color: var(--d-accent);
+}
+
+.dg-pane-rail-icon {
+  margin-top: var(--size-4-1);
+  color: var(--text-faint);
+}
+
+.dg-pane-rail-label {
+  writing-mode: vertical-rl;
+  font-size: var(--d-label);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dg-pane-frame.is-left .dg-pane-rail-label {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-pane,
+  .dg-pane-sheet,
+  .dg-layout .dg-pane-rail {
+    transition: none;
+  }
 }

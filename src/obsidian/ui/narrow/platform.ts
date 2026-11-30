@@ -13,8 +13,28 @@ export interface Haptics {
   buzz(ms: number): void;
 }
 
+/**
+ * Small per-device preferences the UI remembers for itself: a side panel's width and
+ * whether it is tucked away. Not settings — nobody chooses them in a tab, and a laptop
+ * and a big monitor want different answers — so they never reach the synced data file.
+ */
+export interface Prefs {
+  get<T>(key: string): T | undefined;
+  set(key: string, value: unknown): void;
+}
+
+/** Remembers for as long as the plugin is loaded, which is what tests and a shell-less render get. */
+export function memoryPrefs(): Prefs {
+  const values = new Map<string, unknown>();
+  return {
+    get: <T>(key: string) => values.get(key) as T | undefined,
+    set: (key, value) => void values.set(key, value),
+  };
+}
+
 export interface Shell {
   haptics: Haptics;
+  prefs: Prefs;
   /** Where builder drafts are kept, outside the character's files (spec 7.9). */
   drafts: DraftStore;
   /** Updates the view's title, which carries the HUD (spec 2.2). */
@@ -50,6 +70,7 @@ export const NO_HAPTICS: Haptics = { buzz: () => {} };
 
 export const ShellContext = createContext<Shell>({
   haptics: NO_HAPTICS,
+  prefs: memoryPrefs(),
   drafts: NO_DRAFTS,
   setTitle: () => {},
   setLayout: () => {},

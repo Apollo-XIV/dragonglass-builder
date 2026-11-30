@@ -33,6 +33,7 @@ import { useShell } from "../narrow/platform";
 import { SheetHost } from "../narrow/sheet";
 import { ToastHost } from "../narrow/toast";
 import { DetailPane, DesktopDetailProvider } from "./builder-detail";
+import { SidePanel } from "./side-panel";
 import { TabBar, type TabSpec } from "./tabs";
 
 /** What the desktop turns on. Every key is named, so a new flag cannot be forgotten here. */
@@ -51,6 +52,10 @@ export const DESKTOP_FEATURES: BuilderFeatures = {
   liveCommit: true,
   plannedOpen: true,
 };
+
+/** How wide the tabs panel wants to be beside the reading sidebar, in px: the tab bar on
+ * one line and a level card's controls side by side. Narrower and the sidebar floats over it. */
+const BUILDER_MAIN_MIN = 600;
 
 /** Sections that share a tab: the first names it, the rest follow it down the page. None do
  * today: Levels and Planned were one list long before they were one section. */
@@ -154,30 +159,38 @@ function BuilderBody({
     <BuilderNavProvider nav={nav}>
       <BuilderHeader character={character} onSheet={leave} />
       <DraftBanner />
-      <div className="dg-b-main">
-        <section className="dg-d-tabs-panel">
-          <TabBar tabs={tabs} active={active} onPick={setWanted} />
-          <div className="dg-b-body" role="tabpanel">
-            {sections
-              .filter(
-                (section) => (TAB_OF[section.id] ?? section.id) === active,
-              )
-              .map((section) => (
-                <div
-                  className="dg-b-section"
-                  key={section.id}
-                  data-section={section.id}
-                >
-                  {TAB_OF[section.id] ? (
-                    <h3 className="dg-b-subhead">{section.label}</h3>
-                  ) : null}
-                  {section.body}
-                </div>
-              ))}
-          </div>
-        </section>
+      <SidePanel
+        id="builder-detail"
+        className="dg-b-main"
+        label="Details"
+        icon="book-open"
+        mainMin={BUILDER_MAIN_MIN}
+        main={
+          <section className="dg-d-tabs-panel">
+            <TabBar tabs={tabs} active={active} onPick={setWanted} />
+            <div className="dg-b-body" role="tabpanel">
+              {sections
+                .filter(
+                  (section) => (TAB_OF[section.id] ?? section.id) === active,
+                )
+                .map((section) => (
+                  <div
+                    className="dg-b-section"
+                    key={section.id}
+                    data-section={section.id}
+                  >
+                    {TAB_OF[section.id] ? (
+                      <h3 className="dg-b-subhead">{section.label}</h3>
+                    ) : null}
+                    {section.body}
+                  </div>
+                ))}
+            </div>
+          </section>
+        }
+      >
         <DetailPane />
-      </div>
+      </SidePanel>
       {features.diagnostics ? (
         <Diagnostics
           diagnostics={[...store.fileDiagnostics, ...character.diagnostics]}

@@ -6,8 +6,10 @@
  * choice it bears on while the pointer works somewhere else.
  */
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Icon } from "../components";
 import { ProvenanceMark } from "../provenance";
+import { useSidePanel } from "./side-panel";
 import {
   DetailBody,
   DetailContext,
@@ -91,11 +93,19 @@ export function DesktopDetailProvider({ children }: { children: ReactNode }): Re
 export function DetailPane(): ReactNode {
   const spec = useContext(CurrentContext);
   const { panel, close } = useContext(PanelContext);
+  // Something opened in the sidebar is something asked for, so a tucked-away sidebar comes
+  // back for it. What is only hovered doesn't: tucking it away is how to stop reading.
+  const side = useSidePanel();
+  const headingId = useId();
+  useEffect(() => {
+    if (panel && side && !side.open) side.expand();
+  }, [panel]);
   if (panel)
     return (
-      <aside className="dg-b-detail is-panel" aria-label={panel.title}>
+      // Labelled by its heading: an `aria-label` raises Obsidian's tooltip wherever the pointer is.
+      <section className="dg-b-detail is-panel" aria-labelledby={headingId}>
         <div className="dg-b-panel-head">
-          <h3>{panel.title}</h3>
+          <h3 id={headingId}>{panel.title}</h3>
           <button className="dg-b-panel-close" onClick={close}>
             Close
           </button>
@@ -107,10 +117,10 @@ export function DetailPane(): ReactNode {
             <DetailBody spec={spec} />
           </div>
         ) : null}
-      </aside>
+      </section>
     );
   return (
-    <aside className="dg-b-detail" aria-label="Details" aria-live="polite">
+    <div className="dg-b-detail" aria-live="polite">
       {spec ? (
         <>
           <h3>{spec.title}</h3>
@@ -133,8 +143,11 @@ export function DetailPane(): ReactNode {
           ) : null}
         </>
       ) : (
-        <p className="dg-muted">Hover a feature or option to read it here.</p>
+        <div className="dg-b-detail-empty">
+          <Icon name="mouse-pointer-2" />
+          <p>Hover a feature or option to read it here.</p>
+        </div>
       )}
-    </aside>
+    </div>
   );
 }
