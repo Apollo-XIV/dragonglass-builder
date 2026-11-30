@@ -109,6 +109,7 @@ export function LevelCard({
   const remove = (): void => {
     const starting = changesStartingClass(build, index);
     sheet.open({
+      modal: true,
       title: `Remove level ${index + 1}?`,
       subtitle: starting
         ? "This is the first level, so it also changes the starting class, its proficiencies and its starting equipment."

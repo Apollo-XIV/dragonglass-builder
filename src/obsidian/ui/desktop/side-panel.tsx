@@ -46,6 +46,18 @@ interface Stored {
   open: boolean;
 }
 
+/** One step of the way into what the panel shows. The last is where it is; the rest go back. */
+export interface Crumb {
+  label: ReactNode;
+  go?: () => void;
+}
+
+/** What the panel has open, in place of its label: the way in, and how to put it all away. */
+export interface Trail {
+  crumbs: Crumb[];
+  close: () => void;
+}
+
 export interface SidePanelControl {
   open: boolean;
   /** Floating over the main column rather than beside it. */
@@ -53,6 +65,8 @@ export interface SidePanelControl {
   expand(): void;
   collapse(): void;
   toggle(): void;
+  /** Name what is open, across the head and down the rail; nothing puts the label back. */
+  setTrail(trail: Trail | undefined): void;
 }
 
 const ControlContext = createContext<SidePanelControl | undefined>(undefined);
@@ -146,8 +160,9 @@ export function SidePanel({
   const expand = useCallback(() => remember({ ...stored, open: true }), [remember, stored]);
   const collapse = useCallback(() => remember({ ...stored, open: false }), [remember, stored]);
   const toggle = useCallback(() => remember({ ...stored, open: !stored.open }), [remember, stored]);
+  const [trail, setTrail] = useState<Trail | undefined>();
   const control = useMemo<SidePanelControl>(
-    () => ({ open, overlay, expand, collapse, toggle }),
+    () => ({ open, overlay, expand, collapse, toggle, setTrail }),
     [open, overlay, expand, collapse, toggle],
   );
 
@@ -251,8 +266,17 @@ export function SidePanel({
             tabIndex={open ? -1 : 0}
           >
             <Icon name={expandIcon} className="dg-pane-rail-toggle" />
-            {icon ? <Icon name={icon} className="dg-pane-rail-icon" /> : null}
-            <span className="dg-pane-rail-label">{label}</span>
+            {icon && !trail ? <Icon name={icon} className="dg-pane-rail-icon" /> : null}
+            <span className={trail ? "dg-pane-rail-label is-trail" : "dg-pane-rail-label"}>
+              {trail
+                ? trail.crumbs.map((crumb, i) => (
+                    <span key={i} className="dg-pane-rail-crumb">
+                      {i > 0 ? <span className="dg-pane-crumb-sep">›</span> : null}
+                      {crumb.label}
+                    </span>
+                  ))
+                : label}
+            </span>
             <span className="dg-sr-only">Show</span>
           </button>
           {/* Never inert mid-drag: the handle holds the pointer even while the drag shows it tucked. */}
@@ -276,10 +300,22 @@ export function SidePanel({
             >
               <span className="dg-pane-grip" />
             </div>
-            <div className="dg-pane-head">
-              {icon ? <Icon name={icon} className="dg-pane-head-icon" /> : null}
-              <span className="dg-pane-title">{label}</span>
+            <div className={trail ? "dg-pane-head has-trail" : "dg-pane-head"}>
+              {trail ? (
+                <TrailCrumbs crumbs={trail.crumbs} />
+              ) : (
+                <>
+                  {icon ? <Icon name={icon} className="dg-pane-head-icon" /> : null}
+                  <span className="dg-pane-title">{label}</span>
+                </>
+              )}
               <span className="dg-pane-actions">{actions}</span>
+              {trail ? (
+                <button type="button" className="dg-pane-collapse dg-pane-close" onClick={trail.close}>
+                  <Icon name="x" />
+                  <span className="dg-sr-only">Close</span>
+                </button>
+              ) : null}
               <button type="button" className="dg-pane-collapse" onClick={collapse} aria-expanded>
                 <Icon name={collapseIcon} />
                 <span className="dg-sr-only">Hide {label.toLowerCase()}</span>
@@ -290,5 +326,32 @@ export function SidePanel({
         </aside>
       </div>
     </ControlContext.Provider>
+  );
+}
+
+/** The trail across the head: every step but the last a button back to it. */
+function TrailCrumbs({ crumbs }: { crumbs: Crumb[] }): ReactNode {
+  return (
+    <nav className="dg-pane-crumbs">
+      <ol>
+        {crumbs.map((crumb, i) => {
+          const last = i === crumbs.length - 1;
+          return (
+            <li key={i} className={last ? "dg-pane-crumb is-current" : "dg-pane-crumb"}>
+              {i > 0 ? <Icon name="chevron-right" className="dg-pane-crumb-sep" /> : null}
+              {crumb.go && !last ? (
+                <button type="button" className="dg-pane-crumb-link" onClick={crumb.go}>
+                  {crumb.label}
+                </button>
+              ) : (
+                <span className="dg-pane-crumb-text" aria-current={last ? "location" : undefined}>
+                  {crumb.label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }

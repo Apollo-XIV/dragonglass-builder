@@ -1,23 +1,27 @@
 /**
- * The desktop sheet's side panel, drawing what the narrow layout would open as a
- * bottom sheet: a right-click's details, a resource menu, an item's editor. It is
- * the same stack of the same bodies (`SheetHost docked`); what changes is that the
- * sheet stays usable beside it, which is the point of a resource menu left open.
+ * A desktop side panel drawing what the narrow layout would open as bottom sheets: a
+ * right-click's details, a resource menu, a picker, an item read from that picker. It is
+ * the same stack of the same bodies (`SheetHost docked`); what changes is that the page
+ * stays usable beside it, which is the point of a resource menu left open.
  *
- * Only the top layer shows. The ones under it stay mounted, so going back finds
- * a picker's search and scroll where they were.
+ * Only the top layer shows. Its way in is the panel's trail — "Add items › Greataxe" —
+ * across the head and down the rail when tucked away, and any step of it goes back there.
+ * The layers under it stay mounted, so going back finds a picker's search and scroll
+ * where they were.
  *
- * The panel opens itself for something to show, and tucks itself away again when
- * the last thing closes — but only if it was tucked away to begin with. Opened by
- * hand, it stays open, empty, until it is put away by hand.
+ * With nothing open it shows `base`: the builder's hover reading, the sheet's hint.
+ *
+ * The panel opens itself for something to show, and tucks itself away again when the
+ * last thing closes — but only if it was tucked away to begin with. Opened by hand, it
+ * stays open until it is put away by hand.
  */
 
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../components";
 import { DockedLayerContext, useDockedSheets } from "../narrow/sheet";
 import { useSidePanel } from "./side-panel";
 
-export function SheetDock({ empty }: { empty: ReactNode }): ReactNode {
+export function SheetDock({ base }: { base: ReactNode }): ReactNode {
   const { layers, close } = useDockedSheets();
   const side = useSidePanel();
   const opened = useRef(false);
@@ -34,8 +38,24 @@ export function SheetDock({ empty }: { empty: ReactNode }): ReactNode {
     }
   }, [count]);
 
-  // Escape goes back one layer when focus is in the panel, before the panel's own
-  // Escape (tuck a floating panel away) or the host's (close the top layer) see it.
+  // Each step goes back to itself by closing the one above it, with whatever is on that.
+  useEffect(() => {
+    side?.setTrail(
+      count
+        ? {
+            crumbs: layers.map((layer, i) => ({
+              label: layer.spec.title,
+              go: i < count - 1 ? () => close(layers[i + 1].id) : undefined,
+            })),
+            close: () => close(layers[0].id),
+          }
+        : undefined,
+    );
+  }, [layers]);
+  useEffect(() => () => side?.setTrail(undefined), []);
+
+  // Escape goes back one step when focus is in the panel, before the panel's own Escape
+  // (tuck a floating panel away) or the host's (close the top layer) see it.
   const onKey = (event: KeyboardEvent<HTMLDivElement>): void => {
     const top = layers[layers.length - 1];
     if (event.key !== "Escape" || !top) return;
@@ -43,78 +63,43 @@ export function SheetDock({ empty }: { empty: ReactNode }): ReactNode {
     close(top.id);
   };
 
-  if (!count)
-    return (
-      <div className="dg-dock-empty">
-        <Icon name="mouse-pointer-click" />
-        <p>{empty}</p>
-      </div>
-    );
+  if (!count) return base;
 
   return (
     <div className="dg-dock" onKeyDown={onKey}>
       {layers.map((layer, depth) => (
         <DockedLayerContext key={layer.id} depth={depth}>
-          <DockLayer
-            title={layer.spec.title}
-            subtitle={layer.spec.subtitle}
-            body={layer.spec.body}
-            actions={layer.spec.actions}
-            tall={layer.spec.tall}
-            top={depth === count - 1}
-            back={depth > 0 ? { title: layers[depth - 1].spec.title, go: () => close(layer.id) } : undefined}
-            dismiss={() => close(layers[0].id)}
-          />
+          <section
+            className={layer.spec.tall ? "dg-dock-layer is-tall" : "dg-dock-layer"}
+            hidden={depth !== count - 1}
+          >
+            {/* A reading is headed by what it is; a picker or a form is named by the trail alone,
+                and the room goes to its list. */}
+            {layer.spec.tall ? (
+              layer.spec.subtitle ? (
+                <p className="dg-dock-subtitle">{layer.spec.subtitle}</p>
+              ) : null
+            ) : (
+              <header className="dg-dock-head">
+                <h3>{layer.spec.title}</h3>
+                {layer.spec.subtitle ? <p className="dg-dock-subtitle">{layer.spec.subtitle}</p> : null}
+              </header>
+            )}
+            <div className="dg-dock-body">{layer.spec.body()}</div>
+            {layer.spec.actions ? <footer className="dg-dock-actions">{layer.spec.actions()}</footer> : null}
+          </section>
         </DockedLayerContext>
       ))}
     </div>
   );
 }
 
-function DockLayer({
-  title,
-  subtitle,
-  body,
-  actions,
-  tall,
-  top,
-  back,
-  dismiss,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  body: () => ReactNode;
-  actions?: () => ReactNode;
-  tall?: boolean;
-  top: boolean;
-  back?: { title: ReactNode; go: () => void };
-  dismiss: () => void;
-}): ReactNode {
-  const heading = useId();
+/** What an empty panel says: where things come from. */
+export function DockHint({ icon, children }: { icon: string; children: ReactNode }): ReactNode {
   return (
-    <section
-      className={tall ? "dg-dock-layer is-tall" : "dg-dock-layer"}
-      aria-labelledby={heading}
-      hidden={!top}
-    >
-      {back ? (
-        <button type="button" className="dg-dock-back" onClick={back.go}>
-          <Icon name="chevron-left" />
-          <span className="dg-dock-back-label">{back.title}</span>
-        </button>
-      ) : null}
-      <header className="dg-dock-head">
-        <div className="dg-dock-titles">
-          <h3 id={heading}>{title}</h3>
-          {subtitle ? <p className="dg-dock-subtitle">{subtitle}</p> : null}
-        </div>
-        <button type="button" className="dg-dock-close" onClick={dismiss}>
-          <Icon name="x" />
-          <span className="dg-sr-only">Close</span>
-        </button>
-      </header>
-      <div className="dg-dock-body">{body()}</div>
-      {actions ? <footer className="dg-dock-actions">{actions()}</footer> : null}
-    </section>
+    <div className="dg-dock-empty">
+      <Icon name={icon} />
+      <p>{children}</p>
+    </div>
   );
 }

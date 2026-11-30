@@ -49,6 +49,12 @@ export interface SheetSpec {
    * and does not jump as a search narrows it. A reading stays the height of what it says.
    */
   tall?: boolean;
+  /**
+   * A decision to make before going on — a confirmation. Where sheets open in a panel
+   * beside the page (`SheetHost docked`), this one is still a dialog over it, so the
+   * page can't be changed under it. Elsewhere it changes nothing.
+   */
+  modal?: boolean;
   /** Called when the sheet goes away by any route: a button, the scrim, Escape, a swipe. */
   onClose?: () => void;
 }
@@ -58,32 +64,46 @@ interface SheetController {
   close: () => void;
 }
 
+/**
+ * Where a sheet is opened from. Sheets stack on the layer they are opened from; a docked
+ * host keeps two stacks, so a dialog opened from a docked layer leaves that layer be.
+ */
+type Where = "page" | "layer" | "dock" | "modal";
+
 interface HostContext {
+  where: Where;
   /** The layer this context sits in: -1 on the page, 0 inside the bottom sheet. */
   depth: number;
-  push: (depth: number, spec: SheetSpec) => number;
+  push: (where: Where, depth: number, spec: SheetSpec) => number;
   close: (id: number) => void;
 }
 
-const SheetContext = createContext<HostContext>({ depth: -1, push: () => 0, close: () => {} });
+const SheetContext = createContext<HostContext>({ where: "page", depth: -1, push: () => 0, close: () => {} });
+
+/** Whether this is drawn in a docked host's panel, which has its own close and its own way back. */
+export function useInDock(): boolean {
+  return useContext(SheetContext).where === "dock";
+}
 
 export interface DockedSheets {
   layers: Layer<SheetSpec>[];
-  push: HostContext["push"];
   close: HostContext["close"];
 }
 
-const DockContext = createContext<DockedSheets>({ layers: [], push: () => 0, close: () => {} });
+const DockContext = createContext<DockedSheets>({ layers: [], close: () => {} });
 
 /** The stack a docked host holds, for whatever draws it. */
 export function useDockedSheets(): DockedSheets {
   return useContext(DockContext);
 }
 
+const PushContext = createContext<HostContext["push"]>(() => 0);
+
 /** Inside a docked layer: the host context that layer's own `useSheet` calls push from. */
 export function DockedLayerContext({ depth, children }: { depth: number; children: ReactNode }): ReactNode {
-  const { push, close } = useContext(DockContext);
-  const context = useMemo<HostContext>(() => ({ depth, push, close }), [depth, push, close]);
+  const push = useContext(PushContext);
+  const { close } = useContext(DockContext);
+  const context = useMemo<HostContext>(() => ({ where: "dock", depth, push, close }), [depth, push, close]);
   return <SheetContext.Provider value={context}>{children}</SheetContext.Provider>;
 }
 
@@ -94,7 +114,7 @@ export function useSheet(): SheetController {
   return useMemo<SheetController>(
     () => ({
       open: (spec) => {
-        mine.current = host.push(host.depth, spec);
+        mine.current = host.push(host.where, host.depth, spec);
       },
       close: () => {
         if (mine.current !== undefined) host.close(mine.current);
@@ -107,65 +127,91 @@ export function useSheet(): SheetController {
 /** Dragged this far down, a release dismisses rather than springing back. */
 const DISMISS_DISTANCE = 80;
 
-export function SheetHost({ children, docked = false }: { children: ReactNode; docked?: boolean }): ReactNode {
-  // The ref is the truth, read and written synchronously: one tap can open a
-  // confirmation and close the picker it came from before React renders.
-  const stack = useRef<Layer<SheetSpec>[]>([]);
+/** One stack of layers: a ref that is the truth, and the state that draws it. */
+function useStack(): {
+  ref: { current: Layer<SheetSpec>[] };
+  layers: Layer<SheetSpec>[];
+  settle: (next: Layer<SheetSpec>[], removed: Layer<SheetSpec>[]) => void;
+} {
+  // The ref is read and written synchronously: one tap can open a confirmation
+  // and close the picker it came from before React renders.
+  const ref = useRef<Layer<SheetSpec>[]>([]);
   const [layers, setLayers] = useState<Layer<SheetSpec>[]>([]);
-  const nextId = useRef(1);
-
   const settle = useCallback((next: Layer<SheetSpec>[], removed: Layer<SheetSpec>[]): void => {
-    stack.current = next;
+    ref.current = next;
     setLayers(next);
     for (const layer of removed) layer.spec.onClose?.();
   }, []);
+  return { ref, layers, settle };
+}
+
+/**
+ * `docked`: sheets are drawn in a panel beside the page by a `SheetDock`, and only the
+ * ones marked `modal` — a decision to make before going on — are dialogs over it. Those
+ * keep a stack of their own, so a confirmation never takes the panel's layers with it.
+ */
+export function SheetHost({ children, docked = false }: { children: ReactNode; docked?: boolean }): ReactNode {
+  const main = useStack();
+  const modals = useStack();
+  const nextId = useRef(1);
 
   const push = useCallback(
-    (depth: number, spec: SheetSpec): number => {
+    (where: Where, depth: number, spec: SheetSpec): number => {
       const id = nextId.current++;
-      const { next, removed } = pushLayer(stack.current, depth, { id, spec });
-      settle(next, removed);
+      // Undocked, everything is one stack of sheets, wherever it was opened from.
+      const target = docked && spec.modal ? modals : main;
+      const from = !docked ? depth : target === modals ? (where === "modal" ? depth : -1) : where === "dock" ? depth : -1;
+      const { next, removed } = pushLayer(target.ref.current, from, { id, spec });
+      target.settle(next, removed);
       return id;
     },
-    [settle],
+    [docked, main.settle, modals.settle], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const close = useCallback(
     (id: number): void => {
-      const { next, removed } = closeLayer(stack.current, id);
-      if (removed.length) settle(next, removed);
+      for (const target of [modals, main]) {
+        const { next, removed } = closeLayer(target.ref.current, id);
+        if (removed.length) target.settle(next, removed);
+      }
     },
-    [settle],
+    [main.settle, modals.settle], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // Escape closes the top sheet, on desktop and with an attached keyboard. One
-  // already handled closed it through the layer's back claim.
-  const open = layers.length > 0;
+  // Escape closes the top sheet, on desktop and with an attached keyboard: a dialog
+  // before anything in the panel under it. One already handled closed it through the
+  // layer's back claim.
+  const open = main.layers.length + modals.layers.length > 0;
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent): void => {
-      const top = stack.current[stack.current.length - 1];
+      const top = modals.ref.current[modals.ref.current.length - 1] ?? main.ref.current[main.ref.current.length - 1];
       if (event.key === "Escape" && !event.defaultPrevented && top) close(top.id);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, close]);
+  }, [open, close]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const page = useMemo<HostContext>(() => ({ depth: -1, push, close }), [push, close]);
-  const dock = useMemo<DockedSheets>(() => ({ layers, push, close }), [layers, push, close]);
+  const page = useMemo<HostContext>(() => ({ where: "page", depth: -1, push, close }), [push, close]);
+  const dock = useMemo<DockedSheets>(() => ({ layers: main.layers, close }), [main.layers, close]);
 
   if (docked)
     return (
       <SheetContext.Provider value={page}>
-        <DockContext.Provider value={dock}>{children}</DockContext.Provider>
+        <PushContext.Provider value={push}>
+          <DockContext.Provider value={dock}>{children}</DockContext.Provider>
+        </PushContext.Provider>
+        {modals.layers.map((layer, depth) => (
+          <SheetLayer key={layer.id} layer={layer} where="modal" depth={depth} push={push} close={close} />
+        ))}
       </SheetContext.Provider>
     );
 
   return (
     <SheetContext.Provider value={page}>
       {children}
-      {layers.map((layer, depth) => (
-        <SheetLayer key={layer.id} layer={layer} depth={depth} push={push} close={close} />
+      {main.layers.map((layer, depth) => (
+        <SheetLayer key={layer.id} layer={layer} where="layer" depth={depth} push={push} close={close} />
       ))}
     </SheetContext.Provider>
   );
@@ -173,11 +219,13 @@ export function SheetHost({ children, docked = false }: { children: ReactNode; d
 
 function SheetLayer({
   layer,
+  where,
   depth,
   push,
   close,
 }: {
   layer: Layer<SheetSpec>;
+  where: Where;
   depth: number;
   push: HostContext["push"];
   close: HostContext["close"];
@@ -233,7 +281,7 @@ function SheetLayer({
       release?.();
     };
   }, [shell, close, layer.id]);
-  const context = useMemo<HostContext>(() => ({ depth, push, close }), [depth, push, close]);
+  const context = useMemo<HostContext>(() => ({ where, depth, push, close }), [where, depth, push, close]);
 
   return (
     <SheetContext.Provider value={context}>

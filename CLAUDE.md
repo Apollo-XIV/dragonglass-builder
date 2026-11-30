@@ -127,11 +127,15 @@ The desktop layout's own rules:
   main column past that, which keeps the rail's width free so tucking it never moves the
   page. Content that opens something in it calls `useSidePanel()?.expand()`. Use it in
   place of a modal wherever the desktop wants to show something beside the page.
-- **The desktop sheet opens nothing as a dialog.** Its `SheetHost` is `docked`: the same
-  stack of the same bodies, drawn by `desktop/sheet-dock.tsx` in a side panel — the top
-  layer, with a back link to the one below, which stays mounted. The panel opens itself
-  for something to show and tucks itself away when the last thing closes, only if it was
-  tucked away to begin with. `useSheet` callers can't tell; the builder's host still draws dialogs.
+- **Both desktop shells open sheets in their side panel.** Their `SheetHost` is `docked`:
+  the same stack of the same bodies, drawn by `desktop/sheet-dock.tsx` — the top layer,
+  named by a trail of every layer's title across the panel's head ("Add items › Greataxe",
+  each step a way back) and down its rail when tucked away. Layers under the top stay
+  mounted, so going back finds a picker as it was. Reading something from a sheet is
+  `sheet.open` from inside it: one step in. With nothing open the builder's panel shows its
+  hover reading and the sheet's a hint. The panel opens itself for a sheet and tucks itself
+  away after the last, only if it was tucked away to begin with. A `modal` sheet — a
+  confirmation — is still a dialog, on a stack of its own, so it never closes the panel's.
 - **Which resources are pinned is `choosePins` in core**, not a layout decision: three
   layers, most specific first — the character's `layout.5e`, the plugin settings, then
   the `pin` weight the content carries.
@@ -147,8 +151,8 @@ change confirmation (`changes.tsx`), the session and drafts, and `registry.tsx`,
 sections exist and what each says about itself — and nothing about how they are arranged.
 `NarrowBuilder` scrolls them under the rail; `desktop/DesktopBuilder` sets them out as tabs with a
 reading sidebar. Levels and Planned are one section, the Progression list. Shared code never imports `narrow/scroller` or
-`rail`. Two known exceptions: the picker still uses narrow's `hold` and sheet host (the sheet host is
-already a dialog on desktop), and `sections/sources.tsx` imports `obsidian`. The seams that differ are:
+`rail`. Two known exceptions: the picker still uses narrow's `hold` and sheet host (which the desktop
+docks in its sidebar), and `sections/sources.tsx` imports `obsidian`. The seams that differ are:
 
 - **`builder/nav.tsx`**: register a card, jump to a card. The narrow scroller and the desktop tab shell
   each answer it, so Review's "go to this choice" works in both.

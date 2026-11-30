@@ -1,6 +1,8 @@
 /**
  * The builder in the desktop layout: tabs for the sections, a sidebar for
- * reading, and the save controls pinned in the header.
+ * reading, and the save controls pinned in the header. The sidebar is also where
+ * the shared sections' sheets open — a picker, an item read from it — over the
+ * hover reading, which comes back when they close. Confirmations are still dialogs.
  *
  * The sections themselves are the narrow builder's (`ui/builder/`), as are the
  * pickers, the change confirmation and the save flow. What differs is the
@@ -33,6 +35,7 @@ import { useShell } from "../narrow/platform";
 import { SheetHost } from "../narrow/sheet";
 import { ToastHost } from "../narrow/toast";
 import { DetailPane, DesktopDetailProvider } from "./builder-detail";
+import { SheetDock } from "./sheet-dock";
 import { SidePanel } from "./side-panel";
 import { TabBar, type TabSpec } from "./tabs";
 
@@ -85,7 +88,7 @@ export function DesktopBuilder({
       <FeaturesContext.Provider value={DESKTOP_FEATURES}>
         <DesktopDetailProvider>
           <ToastHost>
-            <SheetHost>
+            <SheetHost docked>
               <BuilderSessionProvider store={store} active>
                 <PickerSlotProvider>
                   <div className="dg-desk dg-b">
@@ -189,7 +192,7 @@ function BuilderBody({
           </section>
         }
       >
-        <DetailPane />
+        <SheetDock base={<DetailPane />} />
       </SidePanel>
       {features.diagnostics ? (
         <Diagnostics

@@ -12,7 +12,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Icon } from "../components";
 import { useHold } from "../narrow/hold";
-import { useDetail } from "./detail";
+import { useInDock } from "../narrow/sheet";
 import { cycleFilter, type SourceFilter } from "./source-filter";
 import {
   clearFacet,
@@ -64,6 +64,7 @@ export interface FacetPickerProps<Row> {
 
 export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   const { rows, facets, added, single } = props;
+  const inDock = useInDock();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SourceFilter>(() => usableStart(props.initialFilter ?? {}, facets, rows));
   const [open, setOpen] = useState<string | undefined>();
@@ -215,11 +216,14 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
           })}
         </div>
       ) : null}
-      <div className="dg-sheet-actions">
-        <button className="dg-sheet-button" onClick={props.close}>
-          {single ? "Cancel" : "Close"}
-        </button>
-      </div>
+      {/* A panel has a close of its own, in its head. A bottom sheet has only this. */}
+      {inDock ? null : (
+        <div className="dg-sheet-actions">
+          <button className="dg-sheet-button" onClick={props.close}>
+            {single ? "Cancel" : "Close"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -265,7 +269,10 @@ function FacetRow({
   const lit = !staged && count > 0;
   const className = lit ? "dg-option dg-fp-row is-selected" : "dg-option dg-fp-row";
   const { handlers } = useHold({ onTap: staged ? (onRead ?? (() => {})) : onAdd, onHold: onRead, className });
-  const hover = useDetail().mode === "pane" && onRead ? onRead : undefined;
+  // In a desktop panel a tap that adds can't also read, so reading is a right-click, the
+  // desktop's hold, or the chevron at the row's end. A phone holds.
+  const docked = useInDock();
+  const drill = docked && !staged ? onRead : undefined;
   const line = ["dg-fp-line", staged ? "is-staged" : "", staged && staged.owned > 0 ? "is-owned" : ""]
     .filter(Boolean)
     .join(" ");
@@ -273,7 +280,18 @@ function FacetRow({
   const [draft, setDraft] = useState<string | undefined>();
   return (
     <div className={line}>
-      <button {...handlers} style={handlers.style} onPointerEnter={hover} onFocus={hover}>
+      <button
+        {...handlers}
+        style={handlers.style}
+        onContextMenu={
+          docked && onRead
+            ? (event) => {
+                event.preventDefault();
+                onRead();
+              }
+            : handlers.onContextMenu
+        }
+      >
         {icon ? <Icon name={icon} className="dg-fp-icon" /> : null}
         <span className="dg-option-main">
           <span className="dg-option-name">
@@ -281,9 +299,8 @@ function FacetRow({
             {source ? <span className="dg-fp-source">{source}</span> : null}
             {staged && staged.owned > 0 ? <span className="dg-fp-owned"> ×{staged.owned}</span> : null}
           </span>
-          {staged && meta ? <span className="dg-fp-meta">{meta}</span> : null}
+          {meta ? <span className="dg-fp-meta">{meta}</span> : null}
         </span>
-        {!staged && meta ? <span className="dg-fp-meta">{meta}</span> : null}
       </button>
       {staged ? (
         <div className="dg-fp-controls">
@@ -335,6 +352,12 @@ function FacetRow({
             +<span className="dg-sr-only"> one {name}</span>
           </button>
         </span>
+      ) : null}
+      {drill ? (
+        <button className="dg-fp-more" onClick={drill}>
+          <Icon name="chevron-right" />
+          <span className="dg-sr-only">About {name}</span>
+        </button>
       ) : null}
     </div>
   );

@@ -4955,40 +4955,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   flex-direction: column;
 }
 
-.dg-b-detail.is-panel {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--d-gap-tight);
-}
-.dg-b-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--d-gap-tight);
-}
-.dg-b-panel-head h3 {
-  margin: 0;
-}
-.dg-b-panel-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.dg-b-panel-read {
-  position: relative;
-  flex: 0 1 40%;
-  min-height: 0;
-  overflow-y: auto;
-  border-top: 1px solid var(--d-border);
-  padding-top: var(--d-gap-tight);
-}
-.dg-b-panel-read h4 {
-  margin: 0 0 var(--size-4-1);
-}
-
 .dg-b-detail h3 {
   margin: 0 0 var(--size-4-1);
 }
@@ -6534,10 +6500,22 @@ body.is-mobile .dg-ability-stepbar {
   min-height: 44px;
   height: auto;
 }
+/* The glance line sits under the name, never beside it: beside it, a long one squeezes
+ * the name into a column of its own. */
 .dg-layout .dg-fp-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller, 12px);
   white-space: nowrap;
+}
+.dg-layout .dg-fp-line > .dg-fp-row {
+  justify-content: flex-start;
+}
+.dg-layout .dg-fp-row .dg-option-main {
+  flex: 1 1 auto;
+  align-items: flex-start;
 }
 .dg-layout .dg-fp-stepper {
   display: flex;
@@ -6547,6 +6525,31 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout .dg-fp-stepper .dg-fp-step {
   min-width: 44px;
   min-height: 44px;
+}
+/* One step in: the item's own reading, on top of the list. */
+.dg-layout .dg-fp-line .dg-fp-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.dg-layout .dg-fp-line .dg-fp-more:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.dg-layout .dg-fp-more .dg-icon {
+  --icon-size: 1rem;
+  display: inline-flex;
 }
 .dg-layout .dg-fp-qty {
   min-width: 1.5em;
@@ -7668,6 +7671,84 @@ body.is-mobile .dg-ability-stepbar {
   text-align: right;
 }
 
+/* The way into what is open, in place of the label. Earlier steps give up their
+ * width first; the step you are on keeps its own as long as it can. */
+.dg-pane-crumbs {
+  flex: 1;
+  min-width: 0;
+}
+
+.dg-pane-crumbs ol {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-pane-crumb {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 2.5rem;
+}
+
+.dg-pane-crumb.is-current {
+  flex-shrink: 0.2;
+}
+
+.dg-pane-crumb-sep {
+  --icon-size: 0.75rem;
+  display: inline-flex;
+  flex: none;
+  margin: 0 var(--size-2-1);
+  color: var(--text-faint);
+}
+
+.dg-pane-crumb-text,
+.dg-layout .dg-pane-crumb-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-ui-small);
+}
+
+.dg-pane-crumb.is-current .dg-pane-crumb-text {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.dg-layout .dg-pane-crumb-link {
+  height: auto;
+  padding: var(--size-2-1) var(--size-2-2);
+  margin: 0 calc(-1 * var(--size-2-2));
+  border: none;
+  border-radius: var(--d-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.dg-layout .dg-pane-crumb-link:hover {
+  background: var(--d-tile);
+  color: var(--d-accent);
+}
+
+.dg-layout .dg-pane-crumb-link:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: -2px;
+}
+
+/* The close sits beside the tuck-away, one step quieter than the text it ends. */
+.dg-pane-head.has-trail {
+  padding-left: var(--d-pad);
+  gap: var(--size-2-2);
+}
+
 .dg-pane-actions {
   display: inline-flex;
   align-items: center;
@@ -7873,6 +7954,28 @@ body.dg-pane-resizing * {
   white-space: nowrap;
 }
 
+/* Tucked away with something open, the rail says what: the trail, read downwards, the
+ * step you were on in the text colour. Too long, and it ends in an ellipsis. */
+.dg-pane-rail-label.is-trail {
+  max-height: calc(100% - 3rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+
+.dg-pane-rail-crumb:last-child {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.dg-pane-rail-label .dg-pane-crumb-sep {
+  display: inline;
+  margin: var(--size-2-2) 0;
+}
+
 .dg-pane-frame.is-left .dg-pane-rail-label {
   transform: rotate(180deg);
 }
@@ -7914,97 +8017,29 @@ body.dg-pane-resizing * {
   }
 }
 
-.dg-layout .dg-dock-back {
-  display: flex;
-  align-items: center;
-  gap: var(--size-2-2);
-  width: auto;
-  height: auto;
-  margin: var(--d-gap-tight) var(--d-pad) 0;
-  padding: var(--size-2-2) var(--size-2-3) var(--size-2-2) var(--size-2-1);
-  align-self: flex-start;
-  max-width: calc(100% - 2 * var(--d-pad));
-  border: none;
-  border-radius: var(--d-radius);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-  cursor: pointer;
-}
-
-.dg-layout .dg-dock-back:hover {
-  background: var(--d-tile);
-  color: var(--text-normal);
-}
-
-.dg-dock-back .dg-icon {
-  --icon-size: 0.875rem;
-  display: inline-flex;
-  flex: none;
-}
-
-.dg-dock-back-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
+/* A reading's own heading, under the trail. */
 .dg-dock-head {
   flex: none;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--d-gap-tight);
-  padding: var(--d-pad) var(--size-4-1) var(--d-gap-tight) var(--d-pad);
+  padding: var(--d-pad) var(--d-pad) 0;
 }
 
-.dg-dock-back + .dg-dock-head {
-  padding-top: var(--size-4-1);
-}
-
-.dg-dock-titles {
-  flex: 1;
-  min-width: 0;
-}
-
-.dg-dock-titles h3 {
+.dg-dock-head h3 {
   margin: 0;
   font-size: var(--d-value-small);
   line-height: 1.3;
 }
 
+/* What a layer says of itself: "d20 roll", "long rest · Rage". */
 .dg-dock-subtitle {
-  margin: 2px 0 0;
+  flex: none;
+  margin: 0;
+  padding: var(--d-gap-tight) var(--d-pad) 0;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
 
-.dg-layout .dg-dock-close {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-top: -2px;
-  padding: 0;
-  border: none;
-  border-radius: var(--d-radius);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-faint);
-  cursor: pointer;
-}
-
-.dg-layout .dg-dock-close:hover {
-  background: var(--d-tile);
-  color: var(--text-normal);
-}
-
-.dg-dock-close .dg-icon {
-  --icon-size: 1rem;
-  display: inline-flex;
+.dg-dock-head .dg-dock-subtitle {
+  padding: 2px 0 0;
 }
 
 .dg-dock-body {
@@ -8013,7 +8048,12 @@ body.dg-pane-resizing * {
   overflow-y: auto;
   /* The containing block for the `.dg-sr-only` spans inside: see `.dg-d-tab-body`. */
   position: relative;
-  padding: var(--size-2-2) var(--d-pad) var(--d-pad);
+  padding: var(--d-pad);
+}
+
+.dg-dock-head + .dg-dock-body,
+.dg-dock-subtitle + .dg-dock-body {
+  padding-top: var(--d-gap-tight);
 }
 
 /* A picker fills it: the search above and Close below stay put, the list between scrolls. */

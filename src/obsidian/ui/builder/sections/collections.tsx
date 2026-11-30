@@ -13,7 +13,7 @@ import type { Element, ExtraSpellPick, InventoryFile, SpellEntry } from "../../.
 import type { CharacterStore } from "../../../character-store";
 import { chooseAvatar, importAvatar } from "../../../avatar-actions";
 import { Avatar } from "../../avatar";
-import { BackLink, Icon } from "../../components";
+import { Icon } from "../../components";
 import { GlanceLine } from "../../item-glance";
 import { usePlugin, useStoreVersion } from "../../context";
 import { addInventoryItem, isStackable } from "../../../../core/index";
@@ -232,19 +232,10 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
   const index = store.index!;
   const rows = useMemo(() => itemRows(index), [index]);
   const sheet = useSheet();
-  const detail = useDetail();
-  const [editing, setEditing] = useState<string | undefined>();
   const [custom, setCustom] = useState(false);
   const file = (): InventoryFile => store.data.inventory ?? { kind: "inventory", schemaVersion: 1, items: [] };
   const owned: Record<string, number> = {};
   for (const e of file().items) if (e.id) owned[e.id] = (owned[e.id] ?? 0) + (e.quantity ?? 1);
-  if (editing)
-    return (
-      <div className="dg-wizard">
-        <BackLink label="Items" onClick={() => setEditing(undefined)} />
-        <ItemDetail store={store} uid={editing} close={() => setEditing(undefined)} />
-      </div>
-    );
   if (custom)
     return (
       <CustomItemFlow store={store} close={() => setCustom(false)} exit={() => setCustom(false)} />
@@ -275,6 +266,7 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
         for (let n = 0; n < quantity; n++) next = addInventoryItem(next, r.id, (i) => isStackable(index.get(i)));
         store.update("inventory", next);
       }}
+      // Reading an item goes one step in, on top of the picker: back is the picker as it was.
       onRead={(r) => {
         const uid = file().items.find((e) => e.id === r.id)?.uid;
         const spec = {
@@ -282,18 +274,16 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
           actions: uid ? (
             <button
               className="dg-sheet-button"
-              onClick={() => {
-                if (!detail.read) sheet.close();
-                setEditing(uid);
-              }}
+              // The editor takes the reading's place, so it is still one step in from the list.
+              onClick={() =>
+                sheet.open({ title: r.name, body: () => <ItemDetail store={store} uid={uid} close={sheet.close} /> })
+              }
             >
               Edit
             </button>
           ) : undefined,
         };
-        // Where there is a sidebar, read there: a sheet would cover the picker.
-        if (detail.read) detail.read(spec);
-        else sheet.open({ title: r.name, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
+        sheet.open({ title: r.name, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
       }}
       close={close}
     />
@@ -312,15 +302,13 @@ export function EquipmentSection({
   const index = store.index;
   if (!index) return null;
 
-  // The sidebar where the layout has one, a sheet where it does not.
+  // A sheet, which the desktop opens in its sidebar.
   const add = (): void =>
-    detail.panel
-      ? detail.panel.open("Add items", <ItemPickerSheet store={store} close={detail.panel.close} />)
-      : sheet.open({
-          title: "Add items",
-          tall: true,
-          body: () => <ItemPickerSheet store={store} close={sheet.close} />,
-        });
+    sheet.open({
+      title: "Add items",
+      tall: true,
+      body: () => <ItemPickerSheet store={store} close={sheet.close} />,
+    });
 
   return (
     <>

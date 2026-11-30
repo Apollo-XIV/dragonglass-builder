@@ -61,6 +61,7 @@ export function useBuildChange(store: CharacterStore): (change: BuildChange, opt
     // One sheet, whatever the change costs. Two confirmations in a row for one
     // tap is how a builder teaches people to stop reading them.
     sheet.open({
+      modal: true,
       title:
         report.removed.length || report.invalidated.length
           ? "This affects other choices"

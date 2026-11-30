@@ -23,7 +23,7 @@ import type { PendingChoice } from "../../../core/resolver/resolved";
 import type { CharacterStore } from "../../character-store";
 import { useStoreVersion } from "../context";
 import { useSheet } from "../narrow/sheet";
-import { DetailBody, useDetail, type DetailSpec } from "./detail";
+import { DetailBody, type DetailSpec } from "./detail";
 import { useBuildChange } from "./changes";
 import { ChoiceRow, PendingChoiceRow } from "./choice-row";
 import { FacetPicker } from "./facet-picker";
@@ -172,25 +172,19 @@ function ItemChoiceRow({
   write: (chosen: string[]) => void;
 }): ReactNode {
   const sheet = useSheet();
-  const detail = useDetail();
   const index = store.index!;
   const allowed = useMemo(() => new Set(choice.options.map((o) => o.id)), [choice.options]);
   const label = `${choice.name} · ${choice.chosen.length} of ${choice.count}`;
   const names = choice.chosen.map((id) => itemDisplayName(index.get(id)?.name ?? id)).join(", ");
 
-  // The sidebar where the layout has one, so hovering a row reads it beside the list; a sheet where it does not.
+  // A sheet, which the desktop opens in its sidebar.
   const open = (): void =>
-    detail.panel
-      ? detail.panel.open(
-          choice.name,
-          <ItemChoicePicker choice={choice} store={store} allowed={allowed} write={write} close={detail.panel.close} />,
-        )
-      : sheet.open({
-          title: choice.name,
-          subtitle: `Choose ${choice.count}`,
-          tall: true,
-          body: () => <ItemChoicePicker choice={choice} store={store} allowed={allowed} write={write} close={sheet.close} />,
-        });
+    sheet.open({
+      title: choice.name,
+      subtitle: `Choose ${choice.count}`,
+      tall: true,
+      body: () => <ItemChoicePicker choice={choice} store={store} allowed={allowed} write={write} close={sheet.close} />,
+    });
 
   const picked = choice.chosen.map((id) => index.get(id)).filter((el): el is NonNullable<typeof el> => !!el);
   const reading: DetailSpec | undefined = picked.length
@@ -220,7 +214,6 @@ function ItemChoicePicker({
 }): ReactNode {
   useStoreVersion(store);
   const sheet = useSheet();
-  const detail = useDetail();
   const rows = useMemo(() => itemRows(store.index!).filter((r) => allowed.has(r.id)), [store.index, allowed]);
   // Read live: the sheet is above the row that opened it, so a prop would be a pick behind.
   const live = store.resolved?.pendingChoices.find(
@@ -231,6 +224,12 @@ function ItemChoicePicker({
   for (const id of chosen) added[id] = (added[id] ?? 0) + 1;
   const room = chosen.length < choice.count;
   const repeatable = choice.definition.repeatable === true;
+  const take = (id: string): void => {
+    if (choice.count === 1) {
+      write([id]);
+      close();
+    } else if (room && (repeatable || !chosen.includes(id))) write([...chosen, id]);
+  };
 
   return (
     <FacetPicker
@@ -245,18 +244,27 @@ function ItemChoicePicker({
       renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
       added={added}
       single={choice.count === 1}
+      // Reading an item goes one step in, on top of the picker, and it can be taken from there.
       onRead={(r) => {
-        const spec = itemReading(store.index!, r.element, r.tag);
-        // Where there is a sidebar, read there: a sheet would cover the picker.
-        if (detail.read) detail.read(spec);
-        else sheet.open({ title: spec.title, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
+        const takeable = choice.count === 1 || (room && (repeatable || !chosen.includes(r.id)));
+        const spec = {
+          ...itemReading(store.index!, r.element, r.tag),
+          actions: takeable ? (
+            <button
+              className="dg-sheet-button is-primary"
+              onClick={() => {
+                take(r.id);
+                // Taking the one answer closes the picker with it; otherwise back to the list.
+                if (choice.count !== 1) sheet.close();
+              }}
+            >
+              {choice.count === 1 ? "Choose" : "Add"}
+            </button>
+          ) : undefined,
+        };
+        sheet.open({ title: spec.title, subtitle: r.tag, body: () => <DetailBody spec={spec} /> });
       }}
-      onAdd={(r) => {
-        if (choice.count === 1) {
-          write([r.id]);
-          close();
-        } else if (room && (repeatable || !chosen.includes(r.id))) write([...chosen, r.id]);
-      }}
+      onAdd={(r) => take(r.id)}
       onStep={(r, d) => {
         if (d > 0) {
           if (room && (repeatable || !chosen.includes(r.id))) write([...chosen, r.id]);

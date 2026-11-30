@@ -31,7 +31,7 @@ import { DeskHeader } from "./header";
 import { IdentityColumn } from "./identity";
 import { StatCluster } from "./stats";
 import { TabsPanel } from "./tabs";
-import { SheetDock } from "./sheet-dock";
+import { DockHint, SheetDock } from "./sheet-dock";
 import { SidePanel } from "./side-panel";
 
 /** How wide the two columns want to be beside the side panel, in px: the identity column and
@@ -100,7 +100,9 @@ export function DesktopSheet({
                 </div>
               }
             >
-              <SheetDock empty="Right-click a roll, feature, spell or item to see it here." />
+              <SheetDock
+                base={<DockHint icon="mouse-pointer-click">Right-click a roll, feature, spell or item to see it here.</DockHint>}
+              />
             </SidePanel>
 
             <Diagnostics diagnostics={[...store.fileDiagnostics, ...character.diagnostics]} title="Notes" />

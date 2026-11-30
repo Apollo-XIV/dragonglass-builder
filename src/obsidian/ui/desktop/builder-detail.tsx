@@ -6,10 +6,9 @@
  * choice it bears on while the pointer works somewhere else.
  */
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Icon } from "../components";
 import { ProvenanceMark } from "../provenance";
-import { useSidePanel } from "./side-panel";
 import {
   DetailBody,
   DetailContext,
@@ -24,7 +23,6 @@ type Sink = (spec: DetailSpec | undefined) => void;
 
 const SinkContext = createContext<Sink>(() => {});
 const CurrentContext = createContext<DetailSpec | undefined>(undefined);
-const PanelContext = createContext<{ panel?: { title: string; body: ReactNode }; close: () => void }>({ close: () => {} });
 
 function DeskRow({ title, subtitle, text, fluff, facts, preview, tag, page, tags, overriddenBy, unverified, className, children }: InfoRowProps): ReactNode {
   const sink = useContext(SinkContext);
@@ -62,63 +60,33 @@ function DeskReadable({ spec, onTap, className, children }: ReadableProps): Reac
 
 export function DesktopDetailProvider({ children }: { children: ReactNode }): ReactNode {
   const [current, setCurrent] = useState<DetailSpec | undefined>();
-  const [panel, setPanel] = useState<{ title: string; body: ReactNode } | undefined>();
   const sink = useMemo<Sink>(() => (spec) => {
     if (spec) setCurrent(spec);
   }, []);
-  const close = useCallback(() => setPanel(undefined), []);
   const strategy = useMemo<DetailStrategy>(
     () => ({
       Row: DeskRow,
       Readable: DeskReadable,
       mode: "pane",
       read: sink,
-      panel: { open: (title, body) => setPanel({ title, body }), close },
     }),
-    [sink, close],
+    [sink],
   );
 
   return (
     <DetailContext.Provider value={strategy}>
       <SinkContext.Provider value={sink}>
         <CurrentContext.Provider value={current}>
-          <PanelContext.Provider value={{ panel, close }}>{children}</PanelContext.Provider>
+          {children}
         </CurrentContext.Provider>
       </SinkContext.Provider>
     </DetailContext.Provider>
   );
 }
 
-/** The sidebar: whatever was last hovered. */
+/** The sidebar, when nothing is open in it: whatever was last hovered. */
 export function DetailPane(): ReactNode {
   const spec = useContext(CurrentContext);
-  const { panel, close } = useContext(PanelContext);
-  // Something opened in the sidebar is something asked for, so a tucked-away sidebar comes
-  // back for it. What is only hovered doesn't: tucking it away is how to stop reading.
-  const side = useSidePanel();
-  const headingId = useId();
-  useEffect(() => {
-    if (panel && side && !side.open) side.expand();
-  }, [panel]);
-  if (panel)
-    return (
-      // Labelled by its heading: an `aria-label` raises Obsidian's tooltip wherever the pointer is.
-      <section className="dg-b-detail is-panel" aria-labelledby={headingId}>
-        <div className="dg-b-panel-head">
-          <h3 id={headingId}>{panel.title}</h3>
-          <button className="dg-b-panel-close" onClick={close}>
-            Close
-          </button>
-        </div>
-        <div className="dg-b-panel-body">{panel.body}</div>
-        {spec ? (
-          <div className="dg-b-panel-read">
-            <h4>{spec.title}</h4>
-            <DetailBody spec={spec} />
-          </div>
-        ) : null}
-      </section>
-    );
   return (
     <div className="dg-b-detail" aria-live="polite">
       {spec ? (
