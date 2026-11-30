@@ -30,11 +30,15 @@ const SCALE = 100 / 24;
 
 const STROKE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
 
-/** A d20 in plan: the outer hexagon, the upper face, and the spokes to its points. */
+/**
+ * A d20 face-on: one face in the middle, its edges running out to the silhouette's corners.
+ * The facets are Iconoir's `hexagon-dice` (MIT, copyright (c) 2021 Luca Burgio), redrawn on
+ * Lucide's `hexagon` so its corners round like the icons beside it.
+ */
 const D20 = `
-  <path d="M12 2 21 7v10l-9 5-9-5V7z" />
-  <path d="M12 7 17.5 10 12 13 6.5 10z" />
-  <path d="M12 2v5M3 7l3.5 3M21 7l-3.5 3M6.5 10 12 22M17.5 10 12 22" />
+  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+  <path d="M12 7.5 16.5 15h-9z" />
+  <path d="M12 2.5v5M3.5 6.7 12 7.5l8.5-.8M3.5 6.7 7.5 15M20.5 6.7 16.5 15M3.5 17.3l4-2.3M20.5 17.3l-4-2.3M7.5 15l4.5 6.5 4.5-6.5" />
 `;
 
 /** A flask with a fill line, for the hit point panel. */
