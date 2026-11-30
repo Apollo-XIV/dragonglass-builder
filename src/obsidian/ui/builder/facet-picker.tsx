@@ -16,6 +16,7 @@ import { useInDock } from "../narrow/sheet";
 import { cycleFilter, type SourceFilter } from "./source-filter";
 import {
   clearFacet,
+  dividesRows,
   facetKey,
   facetState,
   facetValues,
@@ -80,8 +81,12 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
       ),
     [rows, facets, filter, query], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  // A facet no row has a value for would be a chip that opens on nothing.
-  const usable = useMemo(() => facets.filter((f) => facetValues(f, rows).length > 0), [facets, rows]);
+  // A facet that cannot divide the list would be a chip that filters nothing, unless a
+  // remembered filter is using it and needs a way to be cleared.
+  const usable = useMemo(
+    () => facets.filter((f) => dividesRows(f, rows) || facetState(filter, f).active > 0),
+    [facets, rows, filter],
+  );
   const facet = usable.find((f) => f.key === open);
   const byId = useMemo(() => new Map(rows.map((r) => [props.idOf(r), r])), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const addedRows = Object.entries(added).filter(([, n]) => n > 0);

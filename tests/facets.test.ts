@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearFacet, facetState, facetValues, matchesFacets, matchesSearch, type Facet } from "../src/obsidian/ui/builder/facets";
+import { clearFacet, dividesRows, facetState, facetValues, matchesFacets, matchesSearch, type Facet } from "../src/obsidian/ui/builder/facets";
 import { cycleFilter } from "../src/obsidian/ui/builder/source-filter";
 import { costText, ITEM_FACETS, type ItemRow } from "../src/obsidian/ui/builder/item-adapter";
 
@@ -96,9 +96,31 @@ describe("items", () => {
     expect(by("ruleset").values(rows[0])).toEqual(["2014"]);
   });
 
+  it("reads an item with no rarity as mundane, and very rare as one value however it is written", () => {
+    const rarity = ITEM_FACETS.find((f) => f.key === "rarity")!;
+    expect(rarity.values(rows[0])).toEqual(["mundane"]);
+    expect(rarity.values(row({ rarity: "very rare" }))).toEqual(["very-rare"]);
+    expect(rarity.values(row({ rarity: "very-rare" }))).toEqual(["very-rare"]);
+    expect(facetValues(rarity, [...rows, row({ rarity: "very rare" }), row({ rarity: "common" })]).map((v) => v.label)).toEqual([
+      "Mundane",
+      "Common",
+      "Rare",
+      "Very rare",
+    ]);
+  });
+
   it("filters an item list and a spell list with the same code", () => {
     expect(rows.filter((r) => matchesFacets({ "type:weapon": "exclude" }, ITEM_FACETS, r))).toHaveLength(2);
     expect(rows.filter((r) => matchesFacets({ "attunement:required": "include" }, ITEM_FACETS, r))).toHaveLength(1);
+  });
+
+  it("offers a facet only where it divides the list", () => {
+    const by = (key: string) => ITEM_FACETS.find((f) => f.key === key)!;
+    const mundane = rows.slice(0, 2);
+    expect(dividesRows(by("rarity"), mundane)).toBe(false);
+    expect(dividesRows(by("attunement"), mundane)).toBe(false);
+    expect(dividesRows(by("rarity"), rows)).toBe(true);
+    expect(dividesRows(by("category"), mundane)).toBe(true);
   });
 
   it("reads costs as the biggest whole coin", () => {

@@ -53,9 +53,11 @@ export const ITEM_FACETS: Facet<ItemRow>[] = [
   {
     key: "rarity",
     label: "Rarity",
-    values: (r) => one(r.element.rarity),
+    // An item with no rarity is mundane, which is a value to filter by like any other. Sources
+    // write "very rare" and "very-rare" both, so they are one value here.
+    values: (r) => [r.element.rarity?.trim().toLowerCase().replace(/\s+/g, "-") || "mundane"],
     format: titled,
-    order: ["common", "uncommon", "rare", "very-rare", "legendary", "artifact"],
+    order: ["mundane", "common", "uncommon", "rare", "very-rare", "legendary", "artifact", "varies"],
   },
   { key: "attunement", label: "Attunement", values: (r) => [r.element.attunement ? "required" : "none"], format: titled },
   { key: "ruleset", label: "Ruleset", values: (r) => one(r.source?.ruleset) },

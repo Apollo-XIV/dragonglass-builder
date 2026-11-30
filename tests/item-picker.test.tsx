@@ -47,10 +47,12 @@ describe("the facet picker", () => {
     expect(out).toContain("Close");
   });
 
-  it("shows a chip only for a facet some row has values for", () => {
-    const out = html();
+  it("shows a chip only for a facet that divides the list", () => {
+    const out = html({ rows: [row(0), row(1, { itemType: "weapon" })] });
     expect(out).toContain(">Type<");
     expect(out).not.toContain(">Rarity<");
+    expect(out).not.toContain(">Attunement<");
+    expect(html({ rows: [row(0), row(1, { rarity: "rare" })] })).toContain(">Rarity<");
   });
 
   it("reveals a stepper on an added row and lists it in the strip", () => {

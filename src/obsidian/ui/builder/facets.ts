@@ -55,6 +55,15 @@ export function facetValues<Row>(facet: Facet<Row>, rows: Row[]): { value: strin
     .sort((a, b) => rank(a.value) - rank(b.value) || a.label.localeCompare(b.label));
 }
 
+/**
+ * Whether filtering by a facet could change a list: some row lacks a value another has. A
+ * facet every row reads the same on (every item mundane, none needing attunement) has no chip.
+ */
+export function dividesRows<Row>(facet: Facet<Row>, rows: Row[]): boolean {
+  const values = facetValues(facet, rows);
+  return values.length > 1 || (values.length === 1 && values[0].count < rows.length);
+}
+
 /** How a facet's chip reads: how many of its values are active, and whether it only excludes. */
 export function facetState(filter: SourceFilter, facet: { key: string }): { active: number; onlyExcludes: boolean } {
   const entries = entriesOf(filter, facet);
