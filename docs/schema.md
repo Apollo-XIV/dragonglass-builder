@@ -318,7 +318,9 @@ for what the player picks:
   themselves. Coins are not contents: the purse is one pool, so a pouch "containing 15 gp" is a
   pouch item plus a `currency` line.
 - **`to: "inventory"`** on a `ChoiceDef` marks a choice whose picks are items that go into the
-  inventory, not only referenced. Without it a choice of items adds nothing.
+  inventory, not only referenced. Without it a choice of items adds nothing. Starting equipment
+  is mundane: such a choice offers an item with a `rarity` only when its filter names it in `ids`,
+  so "any simple weapon" as a category is not also every magic staff (`choiceOptions`).
 - **When it applies.** A choice declared at any level but the character's first is ignored, so
   multiclassing adds no class equipment, and the first level's class is whichever class holds it:
   reordering levels moves the equipment exactly as changing the class does. Background equipment

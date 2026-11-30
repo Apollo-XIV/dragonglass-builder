@@ -15,7 +15,7 @@ import type { ContentIndex } from "./content";
 import { addStartingEquipment, applyGoldDelta, entryItemId, sweepEntries, type Currency, type EntryOrigin } from "./inventory";
 import { collect, type CollectResult } from "./resolver/collect";
 import type { PendingChoice } from "./resolver/resolved";
-import type { BuildFile, ChoiceDef, Element, InventoryEntry, InventoryFile, StartingState } from "./types";
+import type { BuildFile, ChoiceDef, Element, InventoryEntry, InventoryFile, ItemElement, StartingState } from "./types";
 import { itemDisplayName } from "./display";
 
 const COINS = ["cp", "sp", "ep", "gp", "pp"] as const;
@@ -214,6 +214,20 @@ export function applyStarting(
   const file = inventory ?? { kind: "inventory" as const, schemaVersion: 1, items: [] };
   return reconcileStarting(build, file, startingPlan(collect(index, build, inventory), build, index), next);
 }
+
+/**
+ * What a choice offers. Starting equipment is mundane: a `to: "inventory"` choice offers an
+ * item with a rarity only when its filter names it in `ids`, so "any simple weapon" is the
+ * table's simple weapons and not every magic staff and mace in the source.
+ */
+export function choiceOptions(index: ContentIndex, def: ChoiceDef): Element[] {
+  const matches = index.query(def.from);
+  if (def.to !== "inventory") return matches;
+  const named = new Set(namedIds(def.from));
+  return matches.filter((el) => !(el as ItemElement).rarity || named.has(el.id));
+}
+
+const namedIds = (filter: ChoiceDef["from"]): string[] => [...(filter.ids ?? []), ...(filter.anyOf ?? []).flatMap(namedIds)];
 
 /** Whether an element, or something it offers, puts items in the inventory. */
 export function givesEquipment(get: (id: string) => Element | undefined, el: Element | undefined, depth = 3): boolean {

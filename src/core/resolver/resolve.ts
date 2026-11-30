@@ -58,7 +58,7 @@ import { hitPointLevels } from "./hit-points";
 import { attackRollParts, sumParts } from "./attacks";
 import { onClassList } from "./spell-list";
 import { heldElsewhere } from "./held";
-import { givesEquipment } from "../starting-equipment";
+import { choiceOptions, givesEquipment } from "../starting-equipment";
 import { EXPERTISE_KIND, isProficient, settleExpertise } from "./expertise";
 import { collect, innatePoolId, occurrencePrefix, type CollectResult, type DeclaredChoice, type Part, type PartSource } from "./collect";
 import {
@@ -1102,7 +1102,7 @@ function resolveChoices(
   const out: PendingChoice[] = [];
   for (const declared of collected.choices) {
     const { definition, owner } = declared;
-    const matches = content.query(definition.from);
+    const matches = choiceOptions(content, definition);
     for (const missing of content.unresolvedIn(definition.from))
       diagnostics.push({
         severity: "warning",

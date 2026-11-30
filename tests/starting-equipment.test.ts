@@ -11,7 +11,7 @@ import {
   startingItems,
   sweepOrigin,
 } from "../src/core/inventory";
-import { readStarting } from "../src/core/starting-equipment";
+import { choiceOptions, readStarting } from "../src/core/starting-equipment";
 import { diceRange } from "../src/core/dice";
 import { validateElement } from "../src/core/content/validate";
 import { resolve } from "../src/core/resolver/resolve";
@@ -178,6 +178,26 @@ describe("the equipment part", () => {
     const el = { ...base, id: "test:opt", equipment: [{ item: "test:item:missing" }] } as Element;
     const index = testIndex([TEST_BOOK, el]);
     expect(index.diagnostics.some((d) => d.code === "unresolved-reference" && d.path === "equipment[0].item")).toBe(true);
+  });
+});
+
+describe("what an inventory choice offers", () => {
+  const item = (id: string, rarity?: string): Element =>
+    ({ id: `test:item:${id}`, kind: "item", name: id, source: "test", tags: ["simple-weapon"], ...(rarity ? { rarity } : {}) }) as Element;
+  const index = testIndex([TEST_BOOK, item("mace"), item("dagger"), item("mace-of-smiting", "rare")]);
+  const ids = (from: object, to?: "inventory") => choiceOptions(index, { id: "c", count: 1, from, to }).map((el) => el.id);
+
+  it("leaves magic items out of a category", () => {
+    expect(ids({ kind: "item", tags: ["simple-weapon"] }, "inventory")).toEqual(["test:item:dagger", "test:item:mace"]);
+  });
+
+  it("offers a magic item the filter names", () => {
+    expect(ids({ ids: ["test:item:mace", "test:item:mace-of-smiting"] }, "inventory")).toContain("test:item:mace-of-smiting");
+    expect(ids({ anyOf: [{ tags: ["simple-weapon"] }, { ids: ["test:item:mace-of-smiting"] }] }, "inventory")).toHaveLength(3);
+  });
+
+  it("is only a rule for starting equipment", () => {
+    expect(ids({ kind: "item", tags: ["simple-weapon"] })).toHaveLength(3);
   });
 });
 
