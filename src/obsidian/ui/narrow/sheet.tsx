@@ -16,6 +16,11 @@
  *
  * Each open layer claims the phone's back gesture, so back closes the top sheet
  * and goes back to the one below rather than leaving the app.
+ *
+ * A host can be `docked` instead: it keeps the same stack, but draws nothing over
+ * the page, and a `useDockedSheets` reader — the desktop sheet's side panel —
+ * shows the top layer beside it, with a way back to the one below. Callers can't
+ * tell the difference; `useSheet` is the same either way.
  */
 
 import {
@@ -62,6 +67,26 @@ interface HostContext {
 
 const SheetContext = createContext<HostContext>({ depth: -1, push: () => 0, close: () => {} });
 
+export interface DockedSheets {
+  layers: Layer<SheetSpec>[];
+  push: HostContext["push"];
+  close: HostContext["close"];
+}
+
+const DockContext = createContext<DockedSheets>({ layers: [], push: () => 0, close: () => {} });
+
+/** The stack a docked host holds, for whatever draws it. */
+export function useDockedSheets(): DockedSheets {
+  return useContext(DockContext);
+}
+
+/** Inside a docked layer: the host context that layer's own `useSheet` calls push from. */
+export function DockedLayerContext({ depth, children }: { depth: number; children: ReactNode }): ReactNode {
+  const { push, close } = useContext(DockContext);
+  const context = useMemo<HostContext>(() => ({ depth, push, close }), [depth, push, close]);
+  return <SheetContext.Provider value={context}>{children}</SheetContext.Provider>;
+}
+
 /** Opens a sheet, and closes the one it opened. Each call has its own. */
 export function useSheet(): SheetController {
   const host = useContext(SheetContext);
@@ -82,7 +107,7 @@ export function useSheet(): SheetController {
 /** Dragged this far down, a release dismisses rather than springing back. */
 const DISMISS_DISTANCE = 80;
 
-export function SheetHost({ children }: { children: ReactNode }): ReactNode {
+export function SheetHost({ children, docked = false }: { children: ReactNode; docked?: boolean }): ReactNode {
   // The ref is the truth, read and written synchronously: one tap can open a
   // confirmation and close the picker it came from before React renders.
   const stack = useRef<Layer<SheetSpec>[]>([]);
@@ -127,6 +152,14 @@ export function SheetHost({ children }: { children: ReactNode }): ReactNode {
   }, [open, close]);
 
   const page = useMemo<HostContext>(() => ({ depth: -1, push, close }), [push, close]);
+  const dock = useMemo<DockedSheets>(() => ({ layers, push, close }), [layers, push, close]);
+
+  if (docked)
+    return (
+      <SheetContext.Provider value={page}>
+        <DockContext.Provider value={dock}>{children}</DockContext.Provider>
+      </SheetContext.Provider>
+    );
 
   return (
     <SheetContext.Provider value={page}>

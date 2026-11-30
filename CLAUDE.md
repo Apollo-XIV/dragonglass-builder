@@ -127,6 +127,11 @@ The desktop layout's own rules:
   main column past that, which keeps the rail's width free so tucking it never moves the
   page. Content that opens something in it calls `useSidePanel()?.expand()`. Use it in
   place of a modal wherever the desktop wants to show something beside the page.
+- **The desktop sheet opens nothing as a dialog.** Its `SheetHost` is `docked`: the same
+  stack of the same bodies, drawn by `desktop/sheet-dock.tsx` in a side panel — the top
+  layer, with a back link to the one below, which stays mounted. The panel opens itself
+  for something to show and tucks itself away when the last thing closes, only if it was
+  tucked away to begin with. `useSheet` callers can't tell; the builder's host still draws dialogs.
 - **Which resources are pinned is `choosePins` in core**, not a layout decision: three
   layers, most specific first — the character's `layout.5e`, the plugin settings, then
   the `pin` weight the content carries.

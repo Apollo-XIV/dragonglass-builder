@@ -4923,7 +4923,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   flex: 1 0 auto;
 }
 
-.dg-b-detail-empty {
+.dg-b-detail-empty,
+.dg-dock-empty {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -4937,12 +4938,14 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   text-align: center;
 }
 
-.dg-b-detail-empty p {
+.dg-b-detail-empty p,
+.dg-dock-empty p {
   margin: 0;
   max-width: 14rem;
 }
 
-.dg-b-detail-empty .dg-icon {
+.dg-b-detail-empty .dg-icon,
+.dg-dock-empty .dg-icon {
   --icon-size: 1.25rem;
   opacity: 0.7;
 }
@@ -7874,7 +7877,171 @@ body.dg-pane-resizing * {
   transform: rotate(180deg);
 }
 
+/* -- The sheet's dock -----------------------------------------------------
+ *
+ * What a phone opens as a bottom sheet, drawn in the desktop sheet's side panel
+ * (`desktop/sheet-dock.tsx`). The head and the actions stay put and the body
+ * scrolls between them, so a resource menu's buttons are always in reach. */
+
+.dg-pane-body:has(> .dg-dock) {
+  padding: 0;
+}
+
+.dg-dock {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dg-dock-layer {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: dg-dock-in var(--dg-pane-time) var(--dg-pane-ease);
+}
+
+/* Lower layers stay mounted for going back to; `display` would otherwise beat `hidden`. */
+.dg-dock-layer[hidden] {
+  display: none;
+}
+
+@keyframes dg-dock-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+.dg-layout .dg-dock-back {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  width: auto;
+  height: auto;
+  margin: var(--d-gap-tight) var(--d-pad) 0;
+  padding: var(--size-2-2) var(--size-2-3) var(--size-2-2) var(--size-2-1);
+  align-self: flex-start;
+  max-width: calc(100% - 2 * var(--d-pad));
+  border: none;
+  border-radius: var(--d-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.dg-layout .dg-dock-back:hover {
+  background: var(--d-tile);
+  color: var(--text-normal);
+}
+
+.dg-dock-back .dg-icon {
+  --icon-size: 0.875rem;
+  display: inline-flex;
+  flex: none;
+}
+
+.dg-dock-back-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-dock-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--d-gap-tight);
+  padding: var(--d-pad) var(--size-4-1) var(--d-gap-tight) var(--d-pad);
+}
+
+.dg-dock-back + .dg-dock-head {
+  padding-top: var(--size-4-1);
+}
+
+.dg-dock-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.dg-dock-titles h3 {
+  margin: 0;
+  font-size: var(--d-value-small);
+  line-height: 1.3;
+}
+
+.dg-dock-subtitle {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-layout .dg-dock-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -2px;
+  padding: 0;
+  border: none;
+  border-radius: var(--d-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.dg-layout .dg-dock-close:hover {
+  background: var(--d-tile);
+  color: var(--text-normal);
+}
+
+.dg-dock-close .dg-icon {
+  --icon-size: 1rem;
+  display: inline-flex;
+}
+
+.dg-dock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* The containing block for the `.dg-sr-only` spans inside: see `.dg-d-tab-body`. */
+  position: relative;
+  padding: var(--size-2-2) var(--d-pad) var(--d-pad);
+}
+
+/* A picker fills it: the search above and Close below stay put, the list between scrolls. */
+.dg-dock-body:has(> .dg-fp) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dg-dock-body > .dg-fp {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dg-dock-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+  padding: var(--d-gap-tight) var(--d-pad) var(--d-pad);
+  border-top: 1px solid var(--d-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .dg-dock-layer {
+    animation: none;
+  }
+
   .dg-pane,
   .dg-pane-sheet,
   .dg-layout .dg-pane-rail {

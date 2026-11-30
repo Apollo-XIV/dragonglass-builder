@@ -11,6 +11,10 @@
  * are the narrow layout's own, so the sheet bodies, toasts, roll boxes and
  * resource menus a phone uses are the same objects here. What changes between
  * the two is arrangement and the gesture that opens things, never behaviour.
+ *
+ * What a phone opens as a bottom sheet opens here in a side panel beside the
+ * columns rather than as a dialog over them, so the sheet stays in reach while a
+ * resource menu or an item's details are up.
  */
 
 import { type ReactNode } from "react";
@@ -27,6 +31,13 @@ import { DeskHeader } from "./header";
 import { IdentityColumn } from "./identity";
 import { StatCluster } from "./stats";
 import { TabsPanel } from "./tabs";
+import { SheetDock } from "./sheet-dock";
+import { SidePanel } from "./side-panel";
+
+/** How wide the two columns want to be beside the side panel, in px: the identity column and
+ * its two lists at their widths, and the stat cluster beside the HP panel. Narrower and the
+ * panel floats over them. */
+const SHEET_MAIN_MIN = 820;
 
 export function DesktopSheet({
   store,
@@ -50,34 +61,47 @@ export function DesktopSheet({
   return (
     <NarrowSettingsContext.Provider value={narrow}>
       <ToastHost>
-        <SheetHost>
+        <SheetHost docked>
           <div className="dg-desk">
             <DeskHeader store={store} character={character} onBuilder={onBuilder} />
 
-            <div className="dg-desk-grid">
-              <div className="dg-desk-left">
-                <div className="dg-desk-identity">
-                  <IdentityColumn character={character} />
-                </div>
-                <div className="dg-desk-skills">
-                  <SkillsBox character={character} />
-                </div>
-                <div className="dg-desk-stack">
-                  <SensesBox character={character} />
-                  <ProficienciesBox character={character} store={store} />
-                </div>
-              </div>
+            <SidePanel
+              id="sheet-detail"
+              className="dg-desk-body"
+              label="Details"
+              icon="book-open"
+              mainMin={SHEET_MAIN_MIN}
+              defaultWidth={360}
+              defaultOpen={false}
+              main={
+                <div className="dg-desk-grid">
+                  <div className="dg-desk-left">
+                    <div className="dg-desk-identity">
+                      <IdentityColumn character={character} />
+                    </div>
+                    <div className="dg-desk-skills">
+                      <SkillsBox character={character} />
+                    </div>
+                    <div className="dg-desk-stack">
+                      <SensesBox character={character} />
+                      <ProficienciesBox character={character} store={store} />
+                    </div>
+                  </div>
 
-              <div className="dg-desk-right">
-                <div className="dg-desk-vitals">
-                  <StatCluster store={store} character={character} pins={pins} />
-                  <HpPanel store={store} character={character} />
+                  <div className="dg-desk-right">
+                    <div className="dg-desk-vitals">
+                      <StatCluster store={store} character={character} pins={pins} />
+                      <HpPanel store={store} character={character} />
+                    </div>
+                    <div className="dg-desk-tabs">
+                      <TabsPanel store={store} character={character} />
+                    </div>
+                  </div>
                 </div>
-                <div className="dg-desk-tabs">
-                  <TabsPanel store={store} character={character} />
-                </div>
-              </div>
-            </div>
+              }
+            >
+              <SheetDock empty="Right-click a roll, feature, spell or item to see it here." />
+            </SidePanel>
 
             <Diagnostics diagnostics={[...store.fileDiagnostics, ...character.diagnostics]} title="Notes" />
           </div>

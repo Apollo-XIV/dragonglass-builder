@@ -191,6 +191,13 @@ describe("the desktop sheet", () => {
     expect(html).toContain("dg-d-avatar is-image");
   });
 
+  it("opens things in a side panel, tucked away until there is something to show", () => {
+    expect(html).toContain("dg-pane-frame is-right is-collapsed dg-desk-body");
+    expect(html).toContain("dg-dock-empty");
+    // Docked, the host draws no dialogs of its own over the page.
+    expect(html).not.toContain("dg-sheet-layer");
+  });
+
   it("falls back to initials on a colour of its own when there is no avatar", () => {
     const bare = makeStore({ details: { ...details, frontmatter: { kind: "details", schemaVersion: 1 } } });
     const out = render(
