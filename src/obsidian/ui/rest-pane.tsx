@@ -146,7 +146,7 @@ export function RestPane({
     <div className="dg-rest">
       <HitDiceHeader pools={pools} />
 
-      <RestRow kind="short" icon="dg-rest-short" hint="1 hour" open={open === "short"} onToggle={() => toggle("short")}>
+      <RestRow kind="short" icon="dg-rest-short" hint="Spend hit dice" open={open === "short"} onToggle={() => toggle("short")}>
         {pools.length ? (
           <div className="dg-rest-pips">
             {pools.map((pool) => (
@@ -173,7 +173,7 @@ export function RestPane({
         <TakeRest onTake={() => take("short")} />
       </RestRow>
 
-      <RestRow kind="long" icon="dg-rest-long" hint="8 hours" open={open === "long"} onToggle={() => toggle("long")}>
+      <RestRow kind="long" icon="dg-rest-long" hint="Full HP" open={open === "long"} onToggle={() => toggle("long")}>
         {pools.length ? (
           <div className="dg-rest-pips">
             {pools.map((pool) => (
