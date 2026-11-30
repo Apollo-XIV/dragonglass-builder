@@ -28,6 +28,8 @@ import { CharacterApp } from "../src/obsidian/ui/CharacterApp";
 import { NarrowRoot, NARROW_FEATURES } from "../src/obsidian/ui/narrow/NarrowRoot";
 import { DetailsSection } from "../src/obsidian/ui/builder/sections/collections";
 import { upcomingStaged } from "../src/obsidian/ui/builder/model";
+import { PlannedCard, projectProgression } from "../src/obsidian/ui/builder/sections/planned";
+import { progressionRows } from "../src/obsidian/ui/builder/progression";
 import { PickerBody } from "../src/obsidian/ui/builder/picker";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { HpPanel } from "../src/obsidian/ui/hp-panel";
@@ -474,9 +476,28 @@ describe("the desktop builder", () => {
     const levels = desk(store, "levels");
     expect(levels).toContain("dg-level-card");
     expect(levels.indexOf("dg-planned-divider")).toBeGreaterThan(levels.lastIndexOf("Level 5"));
-    // Open on the desktop: the queue's own cards are there, and no toggle.
-    expect(levels).toContain("is-planned");
-    expect(levels).not.toContain("dg-planned-toggle");
+  });
+
+  it("starts with the queue folded behind its divider, as the narrow layout does", () => {
+    const levels = desk(store, "levels");
+    expect(levels).toContain("dg-planned-toggle");
+    expect(levels).not.toContain("is-planned");
+  });
+
+  it("puts the buttons that take a level between the levels and the divider", () => {
+    const levels = desk(store, "levels");
+    const button = levels.indexOf("Paladin level");
+    expect(button).toBeGreaterThan(levels.lastIndexOf("Level 5"));
+    expect(button).toBeLessThan(levels.indexOf("dg-planned-divider"));
+    expect(levels).toContain("dg-progression-add");
+  });
+
+  it("has no Planned before a first class is chosen", () => {
+    const empty = makeStore({ build: { ...build, levels: [], level: 0 } });
+    const levels = desk(empty, "levels");
+    expect(levels).toContain("First class");
+    expect(levels).not.toContain("dg-planned-divider");
+    expect(levels).not.toContain("dg-reorder-list");
   });
 
   it("turns on the per-level hit points the narrow builder does not have", () => {
@@ -894,6 +915,58 @@ describe("a feature that declares a choice", () => {
     const html = builderHtml({ "fc:choice:ancestry": [RED.id] });
     expect(html).toMatch(/is-inline"[^>]*>.*Red Dragon/);
     expect(html).toContain("Fire Resistance");
+  });
+});
+
+describe("a planned level", () => {
+  const PALADIN = "srd:class:paladin";
+  const twoLevels: BuildFile = {
+    ...build,
+    levels: build.levels.slice(0, 2),
+    level: 2,
+    planned: [{ class: PALADIN, classLevel: 3, choices: { "srd:paladin:sacred-oath": ["srd:subclass:oath-of-devotion"] } }],
+  };
+  const store = makeStore({ build: twoLevels });
+  const projection = projectProgression(content, twoLevels, progressionRows(twoLevels, 3), () => "average");
+  const card = (classLevel: number): string =>
+    render(
+      createElement(PlannedCard, {
+        store,
+        character: store.resolved as ResolvedCharacter,
+        classId: PALADIN,
+        classLevel,
+        projection,
+        levelIndex: projection?.indexOf.get(`${PALADIN}#${classLevel}`),
+      }),
+      store,
+    );
+
+  it("is read from the character as if the queue had been taken", () => {
+    // Two taken, the queued third, and three more of look-ahead.
+    expect(projection?.character.level).toBe(6);
+    expect(projection?.indexOf.get(`${PALADIN}#3`)).toBe(2);
+    expect(projection?.refAt(2)).toEqual({ class: PALADIN, classLevel: 3 });
+    // A level already taken is not the plan's to answer.
+    expect(projection?.refAt(1)).toBeUndefined();
+  });
+
+  it("shows its features, its choices and what a planned pick brings, as a taken level does", () => {
+    const html = card(3);
+    expect(html).toContain("Divine Health");
+    expect(html).toContain("Sacred Oath");
+    expect(html).toContain("Oath of Devotion");
+    // The oath's own features hang under the pick, as on a taken level's card.
+    expect(html).toMatch(/dg-grants">.*Channel Divinity/);
+    expect(html).not.toContain("look ahead");
+  });
+
+  it("carries a planned subclass into the levels after it", () => {
+    expect(card(5)).toContain("Lesser Restoration");
+  });
+
+  it("has nothing to project before a first class", () => {
+    const empty = { ...build, levels: [], level: 0 };
+    expect(projectProgression(content, empty, progressionRows(empty, 3), () => "average")).toBeUndefined();
   });
 });
 

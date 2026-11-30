@@ -53,7 +53,6 @@ export const DESKTOP_FEATURES: BuilderFeatures = {
   sources: true,
   foldOnDrag: true,
   liveCommit: true,
-  plannedOpen: true,
 };
 
 /** How wide the tabs panel wants to be beside the reading sidebar, in px: the tab bar on

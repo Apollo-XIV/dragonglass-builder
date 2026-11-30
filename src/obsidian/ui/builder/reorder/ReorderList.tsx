@@ -74,6 +74,12 @@ export interface ReorderListProps {
   entries: ReorderEntry[];
   /** The full item. Folded by the caller while `dragging`. */
   renderItem: (entry: ReorderEntry, ctx: ItemContext) => ReactNode;
+  /**
+   * Drawn on an item above its handle and body, and not part of what is dragged by it:
+   * the add-level buttons that sit on the divider. Whatever it holds should fold away
+   * while a drag is under way; the drag waits for that before it measures the list.
+   */
+  renderLeading?: (entry: ReorderEntry) => ReactNode;
   /** The compact item the floating group is made of. */
   renderGhost: (entry: ReorderEntry, ctx: ItemContext) => ReactNode;
   /** A drop that changed the order. */
@@ -95,6 +101,26 @@ const GROUP_CARD = 66;
 const SPACING = 12;
 
 const SCROLLABLE = /(auto|scroll)/;
+
+/** Transitions that change how much room something takes, which a drag has to wait out. */
+const LAYOUT_PROPERTIES = /^(grid-template-rows|height|max-height|min-height|margin|padding)/;
+
+/**
+ * The layout transitions running in the list: something folding away as a drag starts,
+ * or coming back after it ends. Asking forces the style update that starts them.
+ */
+function layoutTransitions(root: HTMLElement): Animation[] {
+  if (typeof root.getAnimations !== "function") return [];
+  return root.getAnimations({ subtree: true }).filter((animation) => {
+    const property = (animation as Animation & { transitionProperty?: string }).transitionProperty;
+    return animation.playState === "running" && property !== undefined && LAYOUT_PROPERTIES.test(property);
+  });
+}
+
+/** Resolves once every one of them has finished or been cancelled. */
+function finished(animations: Animation[]): Promise<unknown> {
+  return Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
+}
 
 function scrollParent(el: HTMLElement | null): HTMLElement | undefined {
   for (let node = el?.parentElement; node; node = node.parentElement) {
@@ -175,6 +201,24 @@ export function ReorderList(props: ReorderListProps): ReactNode {
     const el = element(key);
     if (el) anchoring.current = { key, top: el.getBoundingClientRect().top };
   }, []);
+
+  // One step of keeping a card where it was: scroll by how far it has moved and, mid-drag,
+  // make up with padding whatever a scroll already at its limit cannot follow.
+  const hold = useCallback(
+    (key: string, top: number, pad: boolean) => {
+      const list = listRef.current;
+      const el = element(key);
+      if (!list || !el) return;
+      const scroller = scrollParent(list);
+      if (scroller) scroller.scrollTop += el.getBoundingClientRect().top - top;
+      // Folding shortens what is above the card, and a scroll already at the top
+      // cannot follow it. The card stays under the thumb by making up the difference.
+      const short = top - el.getBoundingClientRect().top;
+      if (pad && short > 0.5) list.style.paddingTop = `${Math.round(padding() + short)}px`;
+    },
+    [padding],
+  );
+
   useLayoutEffect(() => {
     const held = anchoring.current;
     const list = listRef.current;
@@ -182,15 +226,31 @@ export function ReorderList(props: ReorderListProps): ReactNode {
     anchoring.current = undefined;
     // A drag that ended gives back the space it borrowed before measuring.
     if (!activeKey) list.style.paddingTop = "";
-    const el = element(held.key);
-    if (!el) return;
-    const scroller = scrollParent(list);
-    if (scroller) scroller.scrollTop += el.getBoundingClientRect().top - held.top;
-    // Folding shortens what is above the card, and a scroll already at the top
-    // cannot follow it. The card stays under the thumb by making up the difference.
-    const short = held.top - el.getBoundingClientRect().top;
-    if (activeKey && short > 0.5) list.style.paddingTop = `${Math.round(short)}px`;
-  }, [activeKey]);
+    const pad = Boolean(activeKey);
+    hold(held.key, held.top, pad);
+    // What folds or unfolds by a transition keeps moving the card after this; follow it
+    // a frame at a time until it settles.
+    const moving = layoutTransitions(list);
+    if (!moving.length) return;
+    const view = list.ownerDocument.defaultView ?? window;
+    let frame = 0;
+    let done = false;
+    const follow = (): void => {
+      hold(held.key, held.top, pad);
+      if (!done) frame = view.requestAnimationFrame(follow);
+    };
+    frame = view.requestAnimationFrame(follow);
+    void finished(moving).then(() => {
+      if (done) return;
+      done = true;
+      view.cancelAnimationFrame(frame);
+      hold(held.key, held.top, pad);
+    });
+    return () => {
+      done = true;
+      view.cancelAnimationFrame(frame);
+    };
+  }, [activeKey, hold]);
 
   useEffect(() => () => window.clearTimeout(settleTimer.current), []);
 
@@ -207,38 +267,53 @@ export function ReorderList(props: ReorderListProps): ReactNode {
     };
   }, [activeKey]);
 
-  // Once the folded list has rendered: measure it, and start the machine.
+  // Once the folded list has rendered, and anything folding away by a transition has
+  // finished: measure it, and start the machine. Until then the anchoring above holds
+  // the card still.
   useLayoutEffect(() => {
     if (!activeKey || live.current) return;
     const list = listRef.current;
     if (!list) return;
+    const key = activeKey;
 
-    const heights: Record<string, number> = {};
-    const classOf: Record<string, string | undefined> = {};
-    for (const entry of entries) {
-      heights[entry.key] = element(entry.key)?.offsetHeight ?? 0;
-      classOf[entry.key] = entry.class;
-    }
-    const view = list.ownerDocument.defaultView;
-    const layout: Layout = {
-      heights,
-      classOf,
-      groupCard: GROUP_CARD,
-      collapseAt: (view?.innerHeight ?? 800) * COLLAPSE_AT_VH,
-      fan: FAN_HEIGHT,
+    const begin = (): void => {
+      const heights: Record<string, number> = {};
+      const classOf: Record<string, string | undefined> = {};
+      for (const entry of entries) {
+        heights[entry.key] = element(entry.key)?.offsetHeight ?? 0;
+        classOf[entry.key] = entry.class;
+      }
+      const win = list.ownerDocument.defaultView;
+      const layout: Layout = {
+        heights,
+        classOf,
+        groupCard: GROUP_CARD,
+        collapseAt: (win?.innerHeight ?? 800) * COLLAPSE_AT_VH,
+        fan: FAN_HEIGHT,
+      };
+
+      const order = entries.map((entry) => entry.key);
+      const anchorEl = element(key);
+      const height = Math.min(heights[key] ?? 0, GROUP_CARD);
+      // Where the thumb is in the card, from where both are now: scroll anchoring
+      // keeps the card under the thumb, but not always to the pixel.
+      const origin = padding();
+      const slotTop = (anchorEl?.offsetTop ?? 0) - origin;
+      if (gesture.current.keyboard) gesture.current.startY = list.getBoundingClientRect().top + origin + slotTop + height / 2;
+      const grab = Math.min(Math.max(pointerLocal() - slotTop, 6), Math.max(6, height - SPACING - 6));
+      live.current = { state: startDrag(order, key, grab), layout };
+      setTick((n) => n + 1);
     };
 
-    const order = entries.map((entry) => entry.key);
-    const anchorEl = element(activeKey);
-    const height = Math.min(heights[activeKey] ?? 0, GROUP_CARD);
-    // Where the thumb is in the card, from where both are now: scroll anchoring
-    // keeps the card under the thumb, but not always to the pixel.
-    const origin = padding();
-    const slotTop = (anchorEl?.offsetTop ?? 0) - origin;
-    if (gesture.current.keyboard) gesture.current.startY = list.getBoundingClientRect().top + origin + slotTop + height / 2;
-    const grab = Math.min(Math.max(pointerLocal() - slotTop, 6), Math.max(6, height - SPACING - 6));
-    live.current = { state: startDrag(order, activeKey, grab), layout };
-    setTick((n) => n + 1);
+    const moving = layoutTransitions(list);
+    if (!moving.length) return begin();
+    let cancelled = false;
+    void finished(moving).then(() => {
+      if (!cancelled) begin();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [activeKey, entries, pointerLocal, padding]);
 
   useEffect(() => {
@@ -377,6 +452,7 @@ export function ReorderList(props: ReorderListProps): ReactNode {
             <Item
               key={key}
               entry={entry}
+              leading={props.renderLeading?.(entry)}
               locked={props.locked}
               settling={settling.has(key)}
               gap={isGap && state && layout ? groupHeight(state, layout) : undefined}
@@ -406,9 +482,12 @@ function Item({
   gap,
   locked,
   settling,
+  leading,
   children,
 }: {
   entry: ReorderEntry;
+  /** Above the handle and body, on a line of its own. */
+  leading?: ReactNode;
   /** Just dropped: it comes down from where it was held. */
   settling?: boolean;
   /** Set while this item is the dragged group's place in the list: the height it leaves. */
@@ -436,6 +515,7 @@ function Item({
         .join(" ")}
       style={style}
     >
+      {leading ? <div className="dg-reorder-leading">{leading}</div> : null}
       {/* Never unmounted mid-drag: a touch keeps sending its events to the element it
           began on, and an element that has left the page stops them reaching anyone. */}
       <div

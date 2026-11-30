@@ -1,6 +1,6 @@
 /** A choice as a row: what it is, what was chosen, and the picker that changes it. */
 
-import { type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { PendingChoice } from "../../../core/resolver/resolved";
 import type { CharacterStore } from "../../character-store";
 import { usePlugin } from "../context";
@@ -67,6 +67,19 @@ export function ChoiceRow({
   );
 }
 
+/**
+ * Where a choice row's answer goes, when not into the build as it stands. A planned
+ * level is read from the character as if it had been taken, so its choices look like
+ * any level's; this sends what is picked in them to the queue instead (`setPlannedChoice`).
+ */
+export interface ChoiceWriter {
+  write: (choice: PendingChoice, chosen: string[]) => void;
+  /** Said under the picker's title: "planned, applies when you reach it". */
+  note?: string;
+}
+
+export const ChoiceWriterContext = createContext<ChoiceWriter | undefined>(undefined);
+
 /** One pending choice as a row plus its sheet. */
 export function PendingChoiceRow({
   choice,
@@ -88,6 +101,7 @@ export function PendingChoiceRow({
   const picker = usePicker();
   const { plugin } = usePlugin();
   const change = useBuildChange(store);
+  const writer = useContext(ChoiceWriterContext);
   const chosen = choice.chosen.map(nameOf).join(", ");
   const optionsOf = (options: PendingChoice["options"]): PickerOption[] =>
     optionsFor(
@@ -100,6 +114,7 @@ export function PendingChoiceRow({
   const picked = optionsOf(choice.options.filter((o) => choice.chosen.includes(o.id)));
 
   const write = (ids: string[]): void => {
+    if (writer) return writer.write(choice, ids);
     change({
       type: "choice",
       choiceId: choice.id,
@@ -126,7 +141,9 @@ export function PendingChoiceRow({
       onOpen={() =>
         picker({
           title: choice.name,
-          subtitle: `${choice.sourceName}${choice.count > 1 ? ` · choose ${choice.count}` : ""}`,
+          subtitle: [choice.sourceName, choice.count > 1 ? `choose ${choice.count}` : undefined, writer?.note]
+            .filter(Boolean)
+            .join(" · "),
           options: optionsOf(choice.options),
           defaultFilter: store.index ? inheritedFilterOf(store.index, choice.source) : undefined,
           selected: choice.chosen,

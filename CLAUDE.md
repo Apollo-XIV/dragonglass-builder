@@ -205,7 +205,13 @@ parts worth knowing before you touch it:
   yet, so the group is drawn from headers (`Layout.groupCard`) whatever the cards measure.
 - **Scroll anchoring** (`keepInPlace`) scrolls by how far the held card moved when the cards above it
   folded. Where the scroll is already at its limit it adds `padding-top` to the list for the length of the
-  drag instead, so the card stays under the thumb.
+  drag instead, so the card stays under the thumb. Something that folds by a CSS transition (the add-level
+  buttons, which ride on the divider's item through `renderLeading`) is waited out: the card is held still a
+  frame at a time and the list is measured only once `layoutTransitions` reports nothing running.
+- **A planned card reads like a taken one** because it is drawn from a projection (`projectProgression` in
+  `sections/planned.tsx`): the build with the whole list taken, in order, up to level 20, resolved. Its
+  choices are the projected character's, and `ChoiceWriterContext` sends their answers to the queue
+  (`setPlannedChoice`) rather than to a level. Nothing is planned, and no divider drawn, before a first class.
 
 The narrow layout's own rules:
 

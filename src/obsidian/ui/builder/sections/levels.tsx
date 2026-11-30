@@ -81,27 +81,6 @@ export function LevelCard({
   const classElement = store.index?.get(level.class);
   const classLevel = classLevelAt(build, index);
   const outstanding = choices.filter((c) => !c.complete).length;
-  const chosenIds = new Set(choices.flatMap((c) => c.chosen));
-  // What this level of the class brought, as a tree: a choice's picks bring their
-  // own features under it, so a patron's arrive under the patron rather than beside.
-  const content = store.index;
-  const brought = content ? levelChildren(character, level.class, classLevel, index, (id) => content.get(id)) : [];
-  // Anything staged against character level rather than a class — a species
-  // trait that arrives at 5 — belongs to this card too, since this is the level
-  // that brought it. Shown apart from the class's own features because it did
-  // not come from the class, and a player reading the card should see which.
-  const staged = character.elements.filter(
-    (element) =>
-      element.class === undefined &&
-      element.level === index + 1 &&
-      !chosenIds.has(element.id),
-  );
-  // A staged feature carries the choices it declares on its own row, as the tree's
-  // features do; whatever neither placed is a row of its own.
-  const ownChoices = (id: string): PendingChoice[] => choices.filter((choice) => choice.source === id);
-  const placed = new Set(choicesIn(brought).map(choiceKey));
-  const stagedIds = new Set(staged.map((element) => element.id));
-  const loose = choices.filter((choice) => !placed.has(choiceKey(choice)) && !stagedIds.has(choice.source));
   const inactive = store.index
     ? inactivePicks(store.index, build).filter((p) => p.levelIndex === index)
     : [];
@@ -176,13 +155,87 @@ export function LevelCard({
         <LevelHp store={store} index={index} classId={level.class} />
       ) : null}
 
-      {shown && brought.length ? (
+      {shown ? (
+        <LevelBody
+          store={store}
+          character={character}
+          levelIndex={index}
+          classId={level.class}
+          classLevel={classLevel}
+          choices={allChoices}
+          nameOf={nameOf}
+        />
+      ) : null}
+
+      {(shown ? inactive : []).map((pick) => (
+        <InactivePickRow
+          key={pick.choiceId}
+          pick={pick}
+          store={store}
+          nameOf={nameOf}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * What a level brought: the class's features as a tree, anything staged against
+ * character level, and the choices neither placed. A taken level's card shows it, and
+ * so does a planned one, read from the character as if the queue had been taken.
+ */
+export function LevelBody({
+  store,
+  character,
+  levelIndex,
+  classId,
+  classLevel,
+  choices: allChoices,
+  nameOf,
+  staged: withStaged = true,
+}: {
+  store: CharacterStore;
+  character: ResolvedCharacter;
+  levelIndex: number;
+  classId: string;
+  classLevel: number;
+  choices: PendingChoice[];
+  nameOf: (id: string) => string;
+  /** Off for a planned level, which carries no character level of its own to stage against. */
+  staged?: boolean;
+}): ReactNode {
+  const content = store.index;
+  const choices = allChoices.filter((c) => !isEquipmentChoice(c, (id) => content?.get(id)));
+  const chosenIds = new Set(choices.flatMap((c) => c.chosen));
+  // What this level of the class brought, as a tree: a choice's picks bring their
+  // own features under it, so a patron's arrive under the patron rather than beside.
+  const brought = content ? levelChildren(character, classId, classLevel, levelIndex, (id) => content.get(id)) : [];
+  // Anything staged against character level rather than a class — a species
+  // trait that arrives at 5 — belongs to this card too, since this is the level
+  // that brought it. Shown apart from the class's own features because it did
+  // not come from the class, and a player reading the card should see which.
+  const staged = character.elements.filter(
+    (element) =>
+      element.class === undefined &&
+      element.level === levelIndex + 1 &&
+      !chosenIds.has(element.id),
+  );
+  // A staged feature carries the choices it declares on its own row, as the tree's
+  // features do; whatever neither placed is a row of its own.
+  const ownChoices = (id: string): PendingChoice[] => choices.filter((choice) => choice.source === id);
+  const placed = new Set(choicesIn(brought).map(choiceKey));
+  const stagedIds = new Set(staged.map((element) => element.id));
+  const loose = choices.filter((choice) => !placed.has(choiceKey(choice)) && !stagedIds.has(choice.source));
+
+  return (
+    <>
+      {brought.length ? (
         <div className="dg-level-features">
           <GrantRows nodes={brought} store={store} nameOf={nameOf} rowClass="dg-level-feature" />
         </div>
       ) : null}
 
-      {shown && staged.length ? (
+      {withStaged && staged.length ? (
         <div className="dg-level-features is-staged">
           {staged.map((feature) => (
             <FeatureChip
@@ -196,24 +249,15 @@ export function LevelCard({
         </div>
       ) : null}
 
-      {(shown ? loose : []).map((choice) => (
+      {loose.map((choice) => (
         <PendingChoiceRow
-          key={`${choice.id}-${index}`}
+          key={`${choice.id}-${levelIndex}`}
           choice={choice}
           store={store}
           nameOf={nameOf}
         />
       ))}
-
-      {(shown ? inactive : []).map((pick) => (
-        <InactivePickRow
-          key={pick.choiceId}
-          pick={pick}
-          store={store}
-          nameOf={nameOf}
-        />
-      ))}
-    </div>
+    </>
   );
 }
 

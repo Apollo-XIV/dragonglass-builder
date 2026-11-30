@@ -45,8 +45,6 @@ export interface BuilderFeatures {
    * pickers that replace a choice's answer (`PickerSpec.live`) are affected.
    */
   liveCommit: boolean;
-  /** The planned half of the Progression list starts open, rather than behind its divider. */
-  plannedOpen: boolean;
 }
 
 export const NO_FEATURES: BuilderFeatures = {
@@ -62,7 +60,6 @@ export const NO_FEATURES: BuilderFeatures = {
   sources: false,
   foldOnDrag: false,
   liveCommit: false,
-  plannedOpen: false,
 };
 
 export const FeaturesContext = createContext<BuilderFeatures>(NO_FEATURES);

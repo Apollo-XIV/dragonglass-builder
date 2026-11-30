@@ -6,6 +6,11 @@
  * the arrangement: the divider, the drag that reorders the list (`reorder/`), and
  * what a drop means — a single `reorder` change through the same preview and
  * confirmation every other builder edit uses.
+ *
+ * The buttons that take the next level sit just above the divider, where a new
+ * level lands, and fold away while a drag is under way so the divider is the
+ * only thing between the two halves. Before a first class there is nothing to
+ * plan for, so the divider and its queue wait for one.
  */
 
 import { useMemo, useState, type ReactNode } from "react";
@@ -16,13 +21,12 @@ import type { HpChoice } from "../../../../core/types";
 import type { CharacterStore } from "../../../character-store";
 import { usePlugin } from "../../context";
 import { useBuildChange } from "../changes";
-import { useBuilderFeatures } from "../features";
 import { defaultHpFor, PLANNED_PAGE } from "../model";
 import { DIVIDER_KEY, activeCount, orderFromKeys, progressionRows } from "../progression";
 import { DragFoldContext } from "../reorder/fold";
 import { ReorderList, type ReorderEntry } from "../reorder/ReorderList";
 import { choicesByLevel, LevelButtons, LevelCard } from "./levels";
-import { PlannedCard, PlannedStaged } from "./planned";
+import { PlannedCard, PlannedStaged, projectProgression } from "./planned";
 
 export function ProgressionSection({
   store,
@@ -31,11 +35,10 @@ export function ProgressionSection({
   store: CharacterStore;
   character: ResolvedCharacter;
 }): ReactNode {
-  const features = useBuilderFeatures();
   const { plugin } = usePlugin();
   const change = useBuildChange(store);
   const [dragging, setDragging] = useState(false);
-  const [open, setOpen] = useState(features.plannedOpen);
+  const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(PLANNED_PAGE);
   // The order a drop proposed, held while its confirmation is up so the list
   // stays where it was dropped; cancelling clears it and everything snaps back.
@@ -45,6 +48,19 @@ export function ProgressionSection({
   const build = store.data.build;
 
   const rows = useMemo(() => (build ? progressionRows(build, shown) : []), [build, shown]);
+  // Anything below the divider is hidden while the queue is closed — unless a drag
+  // is under way, which opens it so there is somewhere to drop.
+  const planned = open || dragging || Boolean(pending);
+  const defaultHp = plugin.settings.defaultHp;
+  // The character with the whole list taken, in its order, so a planned card can show
+  // what a taken one does. Resolved only while the planned cards are out.
+  const projection = useMemo(
+    () =>
+      planned && build && index
+        ? projectProgression(index, build, rows, (id) => defaultHpFor(index, id, defaultHp), store.data.inventory, store.data.spells)
+        : undefined,
+    [planned, build, index, rows, defaultHp, store.data.inventory, store.data.spells],
+  );
   if (!build || !index) return null;
 
   const byKey = new Map(rows.map((row) => [row.key, row]));
@@ -52,12 +68,11 @@ export function ProgressionSection({
   const className = (id: string | undefined): string => (id ? (index.get(id)?.name ?? id) : "");
   const choices = choicesByLevel(character);
 
-  // The list as it is, or as the drop proposed. Anything below the divider is
-  // hidden while the queue is closed — unless a drag is under way, which opens it
-  // so there is somewhere to drop.
+  // The list as it is, or as the drop proposed.
   const committed = rows.map((row) => row.key);
   const keys = pending ?? committed;
-  const planned = open || dragging || Boolean(pending);
+  // Folded away while anything is being moved, and while a drop waits on its confirmation.
+  const moving = dragging || Boolean(pending);
   const dividerAt = keys.indexOf(DIVIDER_KEY);
   const visible = planned ? keys : keys.slice(0, dividerAt + 1);
   const entries: ReorderEntry[] = visible.flatMap((key) => {
@@ -103,12 +118,7 @@ export function ProgressionSection({
     if (!row) return null;
     if (row.kind === "divider") {
       return (
-        <DividerRow
-          open={planned}
-          summary={summary}
-          toggle={features.plannedOpen ? undefined : () => setOpen((v) => !v)}
-          queued={queuedCount}
-        />
+        <DividerRow open={planned} summary={summary} toggle={() => setOpen((v) => !v)} />
       );
     }
     // Where the card sits in the order right now: above the divider it is a level
@@ -139,10 +149,32 @@ export function ProgressionSection({
           classId={row.class}
           classLevel={row.classLevel}
           displayNumber={above ? number : undefined}
+          projection={projection}
+          levelIndex={projection?.indexOf.get(entry.key)}
         />
       );
     return null;
   };
+
+  // The buttons ride on the divider's item, above its handle, so they are where the
+  // next level will appear and move with the divider when the list changes.
+  const leading = (entry: ReorderEntry): ReactNode =>
+    entry.key === DIVIDER_KEY ? (
+      <div className={moving ? "dg-progression-add is-folded" : "dg-progression-add"} aria-hidden={moving || undefined}>
+        <div className="dg-progression-add-inner">
+          <LevelButtons store={store} character={character} />
+        </div>
+      </div>
+    ) : null;
+
+  // Nothing to plan for until there is a class to plan levels of.
+  if (build.levels.length === 0)
+    return (
+      <>
+        <p className="dg-muted">No levels yet. Choose a first class to begin.</p>
+        <LevelButtons store={store} character={character} />
+      </>
+    );
 
   const renderGhost = (entry: ReorderEntry, ctx: { order: string[] }): ReactNode => {
     if (entry.key === DIVIDER_KEY) {
@@ -175,11 +207,11 @@ export function ProgressionSection({
 
   return (
     <DragFoldContext.Provider value={dragging}>
-      {build.levels.length === 0 ? <p className="dg-muted">No levels yet. Add one to begin.</p> : null}
       <ReorderList
         entries={entries}
         locked={Boolean(pending)}
         renderItem={renderItem}
+        renderLeading={leading}
         renderGhost={renderGhost}
         onReorder={drop}
         onActiveChange={setDragging}
@@ -193,40 +225,20 @@ export function ProgressionSection({
           </button>
         </>
       ) : null}
-      <LevelButtons store={store} character={character} />
     </DragFoldContext.Provider>
   );
 }
 
 /** The divider card. Its handle is the list's; the toggle is where the queue folds away. */
-function DividerRow({
-  open,
-  summary,
-  toggle,
-  queued,
-}: {
-  open: boolean;
-  summary: string;
-  toggle?: () => void;
-  queued: number;
-}): ReactNode {
-  const body = (
-    <>
-      <span className="dg-divider-label">Planned</span>
-      <span className="dg-muted dg-divider-summary">{open && !toggle ? (queued ? `${queued} queued` : "") : summary}</span>
-      {toggle ? (
-        <span className="dg-choice-chevron" aria-hidden="true">
-          {open ? "⌃" : "⌄"}
-        </span>
-      ) : null}
-    </>
-  );
-  return toggle ? (
+function DividerRow({ open, summary, toggle }: { open: boolean; summary: string; toggle: () => void }): ReactNode {
+  return (
     <button className="dg-planned-divider dg-planned-toggle" onClick={toggle} aria-expanded={open}>
-      {body}
+      <span className="dg-divider-label">Planned</span>
+      <span className="dg-muted dg-divider-summary">{summary}</span>
+      <span className="dg-choice-chevron" aria-hidden="true">
+        {open ? "⌃" : "⌄"}
+      </span>
     </button>
-  ) : (
-    <div className="dg-planned-divider">{body}</div>
   );
 }
 

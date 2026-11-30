@@ -5233,6 +5233,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 .dg-reorder-item {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   /* The spacing lives in the wrapper, not the card's margin, so the height the
      drag measures for a card is the whole of what it takes up. */
@@ -5242,6 +5243,60 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 
 .dg-reorder-item .dg-level-card {
   margin-bottom: 0;
+}
+
+/* Something an item carries above its handle and body, on a line of its own: the
+   add-level buttons on the divider. Out of the way while the item is the gap. */
+.dg-reorder-leading {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  /* In line with the cards, past the handles' column. */
+  padding-left: 32px;
+}
+
+.dg-reorder-item.is-gap > .dg-reorder-leading {
+  position: absolute;
+  visibility: hidden;
+}
+
+/* The buttons that take the next level, just above the divider. A drag folds them
+   away so the divider is all that parts the two halves, and the list waits for the
+   fold before it measures (ReorderList's layoutTransitions). */
+.dg-progression-add {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 160ms ease-out,
+    opacity 120ms ease-out;
+}
+
+.dg-progression-add.is-folded {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dg-progression-add-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dg-progression-add .dg-level-buttons {
+  padding-top: 0;
+  padding-bottom: var(--size-4-3);
+  transition: transform 160ms ease-out;
+}
+
+.dg-progression-add.is-folded .dg-level-buttons {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-progression-add,
+  .dg-progression-add .dg-level-buttons {
+    transition: none;
+  }
 }
 
 .dg-reorder-body {
