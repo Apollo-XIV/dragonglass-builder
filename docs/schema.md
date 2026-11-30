@@ -383,6 +383,35 @@ rewritten: the excess picks land in the choice's `invalid` list, the character c
 `choice-invalid` diagnostic, and the choice reads as incomplete. The builder will not
 produce one — a tap with no room left clears that option instead.
 
+### An origin's ability increases, and reassigning them
+
+A species, subspecies or background raises ability scores in one of two ways: a plain
+`add` modifier on `abilities.<ability>.score` (a 2014 Dwarf's Constitution +2), or a choice
+whose options are all `ability-point` elements (a 2024 background's three points). Content
+needs nothing more than that. The collector reads both as **a budget of points with a cap
+per score** — a Hill Dwarf is 3 points, cap 2 — and reports it as the character's
+`originAsi` (`resolver/origin-asi.ts`). Increases from a feat the origin grants stay the
+feat's.
+
+The optional rule that moves them (Tasha's customising your origin, and its common reading
+for 2024 backgrounds) is a build setting, not content:
+
+```jsonc
+"reassignedAbilities": ["srd:species:dwarf"],
+"choices": { "srd:species:dwarf:reassigned-abilities": ["srd:ability-point:str", "srd:ability-point:str", "srd:ability-point:dex"] }
+```
+
+For an origin listed in `reassignedAbilities`, its increase modifiers do not apply and its
+ability-point choices are set aside; in their place it declares
+`<origin>:reassigned-abilities`, the same budget and cap among all six abilities (the
+origin's own source's ability points where it has them). An ability point names its
+`ability`; one that doesn't is read from its single score modifier.
+
+**Both readings are always declared; the one not in use is parked.** A parked choice asks
+nothing and applies nothing, but counts as live, so switching the rule either way costs no
+picks and switching back finds them. A species or background replaced by another takes
+the rule and its reassigned picks with it.
+
 ## Filters
 
 ```jsonc

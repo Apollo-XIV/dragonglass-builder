@@ -16,6 +16,7 @@ import type {
   StatPathElement,
   WeaponMasteryElement,
 } from "../types";
+import { ABILITIES } from "../types";
 import { masteryTag } from "./mastery";
 import { validateElement } from "./validate";
 
@@ -405,7 +406,7 @@ export class ContentIndex {
     if (filter.anyOf) {
       const out = new Map<string, Element>();
       for (const alternative of filter.anyOf) for (const el of this.query(alternative)) out.set(el.id, el);
-      return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+      return [...out.values()].sort(byOptionOrder);
     }
     const kinds =
       filter.kind === undefined ? undefined : Array.isArray(filter.kind) ? filter.kind : [filter.kind];
@@ -442,7 +443,7 @@ export class ContentIndex {
       out.set(el.id, el);
     }
 
-    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return [...out.values()].sort(byOptionOrder);
   }
 
   /** Ids in a filter that do not resolve, for validation. */
@@ -472,4 +473,20 @@ function wildcardToRegExp(pattern: string): RegExp {
 function lastSegment(id: string): string {
   const parts = id.split(":");
   return parts[parts.length - 1];
+}
+
+/**
+ * How a choice lists its options: by name, except ability points, which read in the
+ * order every sheet prints the abilities — Strength first, Charisma last.
+ */
+function byOptionOrder(a: Element, b: Element): number {
+  const rank = (el: Element): number => {
+    if (el.kind !== "ability-point") return -1;
+    const ability = typeof el.ability === "string" ? el.ability : /^abilities\.([a-z]{3})\.score$/.exec(el.modifiers?.[0]?.target ?? "")?.[1];
+    return ABILITIES.indexOf(ability as Ability);
+  };
+  const ra = rank(a);
+  const rb = rank(b);
+  if (ra >= 0 && rb >= 0 && ra !== rb) return ra - rb;
+  return a.name.localeCompare(b.name);
 }

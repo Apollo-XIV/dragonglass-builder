@@ -14,6 +14,7 @@
 
 import { grantId } from "./collect";
 import { isEquipmentChoice } from "../starting-equipment";
+import type { OriginAsi } from "./origin-asi";
 import type { Origin, PendingChoice, ResolvedCharacter, ResolvedElement } from "./resolved";
 import type { Element, LevelEntry } from "../types";
 
@@ -28,7 +29,13 @@ export type GrantNode =
   /** A spell cast innately, from the element or a level of it already reached. */
   | { type: "spell"; spell: Element; level?: number; children: GrantNode[] }
   /** Something a character level not yet reached will bring: a grant, a spell or a choice. */
-  | { type: "upcoming"; level: number; name: string; kind: string; element?: Element; text?: string; children: GrantNode[] };
+  | { type: "upcoming"; level: number; name: string; kind: string; element?: Element; text?: string; children: GrantNode[] }
+  /**
+   * An origin's ability score increases, as one row whatever states them: the species',
+   * its subspecies', a choice of points. `choices` are the live ones that place points:
+   * the content's, or the reassigning one.
+   */
+  | { type: "asi"; asi: OriginAsi; choices: PendingChoice[]; children: GrantNode[] };
 
 type Lookup = (id: string) => Element | undefined;
 
@@ -127,6 +134,7 @@ export function levelChildren(
       case "spell":
         return parentHere;
       case "upcoming":
+      case "asi":
         return false;
     }
   };
@@ -177,7 +185,28 @@ function upcoming(level: number, entry: LevelEntry, get: Lookup): GrantNode[] {
   ];
 }
 
+/**
+ * An origin's tree: `grantChildren`, headed by its ability score increases. The choices
+ * that place points are the increases' row's, so they are taken out of the tree below.
+ */
+export function originChildren(character: ResolvedCharacter, id: string, get: Lookup): GrantNode[] {
+  const nodes = grantChildren(character, id, get);
+  const asi = character.originAsi.find((a) => a.owner === id);
+  if (!asi) return nodes;
+  const ids = new Set([...asi.choices, asi.choice]);
+  const placing = (choice: PendingChoice): boolean => ids.has(choice.id);
+  const strip = (list: GrantNode[]): GrantNode[] =>
+    list.flatMap((node) =>
+      node.type === "choice" && placing(node.choice) ? [] : [{ ...node, children: strip(node.children) } as GrantNode],
+    );
+  const choices = character.pendingChoices.filter(placing);
+  return [{ type: "asi", asi, choices, children: [] }, ...strip(nodes)];
+}
+
 /** Every choice somewhere in a tree, so a section can tell which it has already placed. */
 export function choicesIn(nodes: GrantNode[]): PendingChoice[] {
-  return nodes.flatMap((node) => [...(node.type === "choice" ? [node.choice] : []), ...choicesIn(node.children)]);
+  return nodes.flatMap((node) => [
+    ...(node.type === "choice" ? [node.choice] : node.type === "asi" ? node.choices : []),
+    ...choicesIn(node.children),
+  ]);
 }

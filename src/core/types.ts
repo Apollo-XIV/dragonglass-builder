@@ -778,6 +778,13 @@ export interface BuildFile extends CharacterFile {
   /** Choices not tied to a class level: species, background, feats. */
   choices?: Record<string, string[]>;
   /**
+   * The origins (a species or background id) whose ability score increases the player
+   * has reassigned under the optional rule. Their points are then the answer to a
+   * choice of their own, `<origin>:reassigned-abilities`, in `choices`. See
+   * `core/resolver/origin-asi.ts`.
+   */
+  reassignedAbilities?: string[];
+  /**
    * Picks for class levels not yet taken, applied on level-up (spec 7.6). Keyed
    * by class and class level, never by character level, so taking a level of one
    * class leaves the other classes' plans where they were. An ordered plan across

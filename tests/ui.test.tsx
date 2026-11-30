@@ -458,6 +458,25 @@ describe("the desktop builder", () => {
     expect(html).toContain("dg-b-detail");
   });
 
+  it("heads the species' tree with its ability score increase", () => {
+    expect(html).toContain("dg-asi-row");
+    expect(html).toContain(`<span class="dg-asi-pill-ability">CON</span> +2`);
+  });
+
+  it("shows a reassigned increase as the choice that places it", () => {
+    const reassigned = makeStore({
+      build: {
+        ...build,
+        reassignedAbilities: ["srd:species:dwarf"],
+        choices: { ...build.choices, "srd:species:dwarf:reassigned-abilities": ["srd:ability-point:str", "srd:ability-point:str"] },
+      },
+    });
+    const out = desk(reassigned);
+    expect(out).toContain("Reassigned");
+    expect(out).toContain("STR +2");
+    expect(out).not.toContain("dg-asi-pill");
+  });
+
   it("lists tabs for the shared sections, with Levels and Planned on one tab", () => {
     for (const tab of [">Origin<", ">Levels<", ">Equipment<", ">Details<", ">Review<", ">Browse<", ">Sources<"])
       expect(html, tab).toContain(tab);

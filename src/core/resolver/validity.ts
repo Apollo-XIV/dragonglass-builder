@@ -18,6 +18,7 @@
 import type { ContentIndex } from "../content";
 import type { BuildFile, ChoiceDef, Element, HpChoice, LevelEntry } from "../types";
 import { collect } from "./collect";
+import { REASSIGN_CHOICE_NAME, reassignChoiceId } from "./origin-asi";
 import { addLevel, removeLevel, reorderProgression, type ProgressionRef } from "./levels";
 
 /** A stored answer, wherever it lives in the build file. */
@@ -59,7 +60,12 @@ export type BuildChange =
   /** A drag in the Progression list: the whole order, and how many of it are taken. */
   | { type: "reorder"; order: ProgressionRef[]; active: number; hp: Record<string, HpChoice> }
   | { type: "species"; id?: string }
-  | { type: "background"; id?: string };
+  | { type: "background"; id?: string }
+  /**
+   * The optional rule that moves an origin's ability increases. `seed` starts the
+   * reassigning choice from the points as they stand, where it has no answer yet.
+   */
+  | { type: "reassign-abilities"; owner: string; on: boolean; seed?: string[] };
 
 // ---------------------------------------------------------------------------
 // Reading what is stored and what is live
@@ -84,7 +90,9 @@ export function storedPicks(build: BuildFile): PickRef[] {
  * flagging it as invalid because it sat in the wrong place would be a lie.
  */
 export function liveChoiceIds(index: ContentIndex, build: BuildFile): Set<string> {
-  return new Set(collect(index, build).choices.map((choice) => choice.definition.id));
+  const { choices, parked } = collect(index, build);
+  // A parked choice is set aside, not gone: its picks wait for it rather than dying.
+  return new Set([...choices, ...parked].map((choice) => choice.definition.id));
 }
 
 /** Every choice any loaded element declares, by id, for naming a dead pick. */
@@ -97,6 +105,9 @@ function declarations(index: ContentIndex): Map<string, { def: ChoiceDef; owner:
     for (const def of (element as { choices?: ChoiceDef[] }).choices ?? []) add(def, element);
     const levels = (element as { levels?: Record<string, LevelEntry> }).levels ?? {};
     for (const entry of Object.values(levels)) for (const def of entry.choices ?? []) add(def, element);
+    // The reassigning choice no content declares; an origin offers it.
+    if (element.kind === "species" || element.kind === "background")
+      add({ id: reassignChoiceId(element.id), name: REASSIGN_CHOICE_NAME, count: 0, from: {} }, element);
   }
   return found;
 }
@@ -142,9 +153,19 @@ function pruned(choices: Record<string, string[]>): Record<string, string[]> {
 export function applyChange(build: BuildFile, change: BuildChange): BuildFile {
   switch (change.type) {
     case "species":
-      return { ...build, species: change.id };
+      return { ...withoutReassigned(build, build.species, change.id), species: change.id };
     case "background":
-      return { ...build, background: change.id };
+      return { ...withoutReassigned(build, build.background, change.id), background: change.id };
+    case "reassign-abilities": {
+      const others = (build.reassignedAbilities ?? []).filter((id) => id !== change.owner);
+      const reassignedAbilities = change.on ? [...others, change.owner] : others;
+      const next: BuildFile = { ...build, reassignedAbilities };
+      if (!reassignedAbilities.length) delete next.reassignedAbilities;
+      const id = reassignChoiceId(change.owner);
+      if (change.on && change.seed?.length && !build.choices?.[id]?.length)
+        next.choices = { ...(build.choices ?? {}), [id]: change.seed };
+      return next;
+    }
     case "add-level":
       return addLevel(build, change.class, change.hp);
     case "remove-level":
@@ -170,6 +191,17 @@ export function applyChange(build: BuildFile, change: BuildChange): BuildFile {
 }
 
 /**
+ * A species or background put in place of another takes the rule with it: the new
+ * one starts from its own increases. Clearing one keeps it, as it keeps the picks.
+ */
+function withoutReassigned(build: BuildFile, before: string | undefined, after: string | undefined): BuildFile {
+  if (!before || !after || before === after || !build.reassignedAbilities?.includes(before)) return build;
+  const next: BuildFile = { ...build, reassignedAbilities: build.reassignedAbilities.filter((id) => id !== before) };
+  if (!next.reassignedAbilities?.length) delete next.reassignedAbilities;
+  return next;
+}
+
+/**
  * Does this change put something new in place of what was there?
  *
  * That is the whole of the invalidate-or-remove distinction. Clearing a choice,
@@ -190,6 +222,9 @@ function isReplacement(build: BuildFile, change: BuildChange): boolean {
     }
     case "add-level":
       // Adding a level only ever grants; it cannot cost anything.
+      return false;
+    case "reassign-abilities":
+      // Both readings of the increases stay declared, so nothing is lost either way.
       return false;
     case "remove-level":
       return false;

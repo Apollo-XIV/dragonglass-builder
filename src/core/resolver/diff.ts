@@ -10,6 +10,7 @@
 import type { BuildFile, InventoryEntry, InventoryFile, SpellEntry, SpellsFile } from "../types";
 import { ABILITIES } from "../types";
 import { classLevels } from "./levels";
+import { REASSIGN_CHOICE_NAME, reassignOwnerOf } from "./origin-asi";
 
 export interface BuildDiff {
   lines: string[];
@@ -48,9 +49,18 @@ export function diffBuilds(base: BuildFile, next: BuildFile, nameOf: (id: string
     if (from !== to) lines.push(`${nameOf(classId)}: level ${from} → ${to}`);
   }
 
+  const reassigned = (build: BuildFile): Set<string> => new Set(build.reassignedAbilities ?? []);
+  for (const origin of new Set([...reassigned(base), ...reassigned(next)])) {
+    const was = reassigned(base).has(origin);
+    if (was !== reassigned(next).has(origin))
+      lines.push(`${nameOf(origin)} ability increases: ${was ? "reassigned" : "standard"} → ${was ? "standard" : "reassigned"}`);
+  }
+
   for (const [choiceId, from, to] of choicePairs(base, next)) {
     if (sameAnswer(from, to)) continue;
-    lines.push(`${nameOf(choiceId)}: ${names(from)} → ${names(to)}`);
+    const owner = reassignOwnerOf(choiceId);
+    const label = owner ? `${REASSIGN_CHOICE_NAME} (${nameOf(owner)}, reassigned)` : nameOf(choiceId);
+    lines.push(`${label}: ${names(from)} → ${names(to)}`);
   }
 
   const plannedBefore = (base.planned ?? []).length;

@@ -2453,6 +2453,136 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   gap: var(--size-4-2);
 }
 
+/* An origin's ability score increases. The fixed ones are pills at the row's end, where
+ * a choice's control would be; a choice of points sits under them as the control. */
+/* The title never gives way: where it and the increases don't fit side by side, the
+ * increases drop to a line of their own, still at the end. */
+.dg-read-row.dg-asi-row {
+  flex-wrap: wrap;
+  row-gap: var(--size-4-1);
+}
+
+.dg-asi-row > .dg-read-main {
+  flex: 1 0 auto;
+}
+
+.dg-asi-row .dg-feature-choices {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  margin-left: auto;
+  max-width: 100%;
+}
+
+.dg-asi-row .dg-choice-value {
+  white-space: nowrap;
+}
+
+.dg-asi-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-4-1);
+}
+
+/* A fill and no border: the pill says what is given, it is not something to press. */
+.dg-asi-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3em;
+  padding: var(--size-2-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--dg-accent) 14%, transparent);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dg-asi-pill-ability {
+  color: var(--text-muted);
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+}
+
+/* The optional rule, inside the reading: a quiet panel under the text, its own block
+ * rather than one more paragraph, so it reads as something the table opts into. */
+.dg-sheet-actions:has(> .dg-asi-rule),
+.dg-dock-actions:has(> .dg-asi-rule) {
+  border-top: none;
+}
+
+.dg-asi-rule {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--text-normal) 5%, transparent);
+}
+
+.dg-asi-rule.is-on {
+  background: color-mix(in srgb, var(--dg-accent) 10%, transparent);
+}
+
+.dg-asi-rule-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.dg-asi-rule-eyebrow {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dg-asi-rule-badge {
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--dg-accent);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.dg-asi-rule .dg-asi-rule-title {
+  margin: 0;
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+}
+
+.dg-asi-rule .dg-asi-rule-text {
+  margin: 0 0 var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+}
+
+.dg-asi-rule-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.dg-asi-rule-buttons .dg-sheet-button {
+  flex: 1 1 8rem;
+  min-height: 36px;
+  margin: 0;
+}
+
+.dg-asi-rule-buttons .dg-sheet-button.is-primary {
+  background: var(--dg-accent);
+  color: var(--text-on-accent);
+}
+
 /* What a character level not yet reached will bring: faded, but read as usual. */
 .dg-grants .dg-read-row.dg-grant-feature.is-upcoming {
   opacity: 0.5;

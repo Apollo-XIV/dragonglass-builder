@@ -80,6 +80,61 @@ export interface ChoiceWriter {
 
 export const ChoiceWriterContext = createContext<ChoiceWriter | undefined>(undefined);
 
+/**
+ * Opens a pending choice's picker, writing the answer where the choice says (or where a
+ * `ChoiceWriter` sends it). For a row's control, and for anything else that needs to ask.
+ */
+export function useChoicePicker(store: CharacterStore, nameOf: (id: string) => string): (choice: PendingChoice) => void {
+  const picker = usePicker();
+  const { plugin } = usePlugin();
+  const change = useBuildChange(store);
+  const writer = useContext(ChoiceWriterContext);
+  return (choice) => {
+    const write = (ids: string[]): void => {
+      if (writer) return writer.write(choice, ids);
+      change({
+        type: "choice",
+        choiceId: choice.id,
+        scope: choice.scope,
+        levelIndex: choice.levelIndex,
+        chosen: ids,
+      });
+    };
+    picker({
+      title: choice.name,
+      subtitle: [choice.sourceName, choice.count > 1 ? `choose ${choice.count}` : undefined, writer?.note]
+        .filter(Boolean)
+        .join(" · "),
+      options: optionsOf(choice, store, nameOf, choice.options),
+      defaultFilter: store.index ? inheritedFilterOf(store.index, choice.source) : undefined,
+      selected: choice.chosen,
+      count: choice.count,
+      repeatable: choice.definition.repeatable,
+      maxPer: choice.definition.maxPer,
+      enforce: plugin.settings.enforceRequirements,
+      onCommit: write,
+      live: true,
+      extra: choice.chosen.length
+        ? { label: "Clear", onClick: () => write([]) }
+        : undefined,
+    });
+  };
+}
+
+function optionsOf(
+  choice: PendingChoice,
+  store: CharacterStore,
+  nameOf: (id: string) => string,
+  options: PendingChoice["options"],
+): PickerOption[] {
+  return optionsFor(
+    { ...choice, options },
+    (id) => (nameOf(id) === id ? undefined : nameOf(id)),
+    (id) => (store.index ? sourceRefOf(store.index, id) : undefined),
+    (id) => store.index?.get(id),
+  );
+}
+
 /** One pending choice as a row plus its sheet. */
 export function PendingChoiceRow({
   choice,
@@ -88,6 +143,9 @@ export function PendingChoiceRow({
   inline,
   unlabelled,
   slot,
+  format,
+  label,
+  reading,
 }: {
   choice: PendingChoice;
   store: CharacterStore;
@@ -97,67 +155,33 @@ export function PendingChoiceRow({
   /** For an inline control whose feature already names it. */
   unlabelled?: boolean;
   slot?: PickerSlot;
+  /** How the picks read on the row, where their names joined would not: "WIS +2, INT +1". */
+  format?: (chosen: string[]) => string;
+  /** In place of the choice's own name. */
+  label?: string;
+  /** In place of reading what was picked: the feature's own reading, where that says more. */
+  reading?: DetailSpec;
 }): ReactNode {
-  const picker = usePicker();
-  const { plugin } = usePlugin();
-  const change = useBuildChange(store);
-  const writer = useContext(ChoiceWriterContext);
-  const chosen = choice.chosen.map(nameOf).join(", ");
-  const optionsOf = (options: PendingChoice["options"]): PickerOption[] =>
-    optionsFor(
-      { ...choice, options },
-      (id) => (nameOf(id) === id ? undefined : nameOf(id)),
-      (id) => (store.index ? sourceRefOf(store.index, id) : undefined),
-      (id) => store.index?.get(id),
-    );
+  const open = useChoicePicker(store, nameOf);
+  const chosen = choice.chosen.length ? (format ? format(choice.chosen) : choice.chosen.map(nameOf).join(", ")) : "";
   // Only what was chosen is read on the row; the rest wait for the picker to open.
-  const picked = optionsOf(choice.options.filter((o) => choice.chosen.includes(o.id)));
-
-  const write = (ids: string[]): void => {
-    if (writer) return writer.write(choice, ids);
-    change({
-      type: "choice",
-      choiceId: choice.id,
-      scope: choice.scope,
-      levelIndex: choice.levelIndex,
-      chosen: ids,
-    });
-  };
+  const picked = optionsOf(choice, store, nameOf, choice.options.filter((o) => choice.chosen.includes(o.id)));
 
   return (
     <ChoiceRow
-      label={unlabelled ? undefined : choice.name}
+      label={unlabelled ? undefined : (label ?? choice.name)}
       inline={inline}
       slot={slot}
       slotKey={choice.id}
       value={chosen || undefined}
       empty={!choice.complete}
-      reading={chosenSpec(choice.name, picked)}
+      reading={reading ?? chosenSpec(choice.name, picked)}
       invalid={
         choice.invalid.length
           ? choice.invalid.map(nameOf).join(", ")
           : undefined
       }
-      onOpen={() =>
-        picker({
-          title: choice.name,
-          subtitle: [choice.sourceName, choice.count > 1 ? `choose ${choice.count}` : undefined, writer?.note]
-            .filter(Boolean)
-            .join(" · "),
-          options: optionsOf(choice.options),
-          defaultFilter: store.index ? inheritedFilterOf(store.index, choice.source) : undefined,
-          selected: choice.chosen,
-          count: choice.count,
-          repeatable: choice.definition.repeatable,
-          maxPer: choice.definition.maxPer,
-          enforce: plugin.settings.enforceRequirements,
-          onCommit: write,
-          live: true,
-          extra: choice.chosen.length
-            ? { label: "Clear", onClick: () => write([]) }
-            : undefined,
-        })
-      }
+      onOpen={() => open(choice)}
     />
   );
 }

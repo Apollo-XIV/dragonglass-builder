@@ -3,7 +3,7 @@
 import { type ReactNode } from "react";
 import { unverifiedNotes } from "../../../../core/content/provenance";
 import { grantsPreview } from "../../../../core/content/preview";
-import { choiceKey, choicesIn, grantChildren } from "../../../../core/resolver/grant-tree";
+import { choiceKey, choicesIn, originChildren } from "../../../../core/resolver/grant-tree";
 import { inactivePicks } from "../../../../core/resolver/validity";
 import { isEquipmentChoice } from "../../../../core/starting-equipment";
 import type { Element } from "../../../../core/types";
@@ -72,8 +72,8 @@ export function OriginSection({
 
   // Everything the species and background brought sits under its own row. A choice
   // neither of them declared — a starting class's, say — still waits below the scores.
-  const speciesGrants = build.species ? grantChildren(character, build.species, (id) => index.get(id)) : [];
-  const backgroundGrants = build.background ? grantChildren(character, build.background, (id) => index.get(id)) : [];
+  const speciesGrants = build.species ? originChildren(character, build.species, (id) => index.get(id)) : [];
+  const backgroundGrants = build.background ? originChildren(character, build.background, (id) => index.get(id)) : [];
   const placed = new Set(choicesIn([...speciesGrants, ...backgroundGrants]).map(choiceKey));
 
   return (

@@ -25,6 +25,7 @@ import type {
 import type { ResolvedRecharge } from "../state/recharge";
 import type { HpLevel } from "./hit-points";
 import type { AttackPart } from "./attacks";
+import type { OriginAsi } from "./origin-asi";
 
 export type { HpLevel } from "./hit-points";
 
@@ -465,6 +466,8 @@ export interface ResolvedCharacter {
   /** Flat list in collection order. */
   elements: ResolvedElement[];
   pendingChoices: PendingChoice[];
+  /** The species' and background's ability score increases, and whether each is reassigned. */
+  originAsi: OriginAsi[];
   status: LiveStatus;
   diagnostics: Diagnostic[];
 }

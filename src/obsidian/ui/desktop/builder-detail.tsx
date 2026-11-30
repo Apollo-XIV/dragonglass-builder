@@ -24,9 +24,9 @@ type Sink = (spec: DetailSpec | undefined) => void;
 const SinkContext = createContext<Sink>(() => {});
 const CurrentContext = createContext<DetailSpec | undefined>(undefined);
 
-function DeskRow({ title, subtitle, text, fluff, facts, preview, tag, page, tags, overriddenBy, unverified, className, children }: InfoRowProps): ReactNode {
+function DeskRow({ title, subtitle, text, fluff, facts, preview, tag, page, tags, overriddenBy, unverified, actions, className, children }: InfoRowProps): ReactNode {
   const sink = useContext(SinkContext);
-  const spec: DetailSpec = { title, subtitle, text, fluff, facts, preview, tag, page, tags, overriddenBy, unverified };
+  const spec: DetailSpec = { title, subtitle, text, fluff, facts, preview, tag, page, tags, overriddenBy, unverified, actions };
   return (
     <div
       className={["dg-read-row", "is-readable", className].filter(Boolean).join(" ")}

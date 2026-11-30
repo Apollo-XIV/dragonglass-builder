@@ -174,7 +174,11 @@ row already names. Innate spells are listed too, and an element staged by charac
 its later levels bring as `upcoming` nodes (drawn faded, still readable) — read from the content,
 since the resolver never collected them. Skills and languages fold into one row per parent, in
 `grants.tsx`, which is presentation. Origin hangs one tree under the species and one under the
-background; anything that owns grants can do the same.
+background; anything that owns grants can do the same. Each origin's tree (`originChildren`) is
+headed by its ability score increases (`builder/origin-asi.tsx`), which take the ability-point
+choices out of the rows below; its reading offers the reassign-points optional rule. Both readings
+of the increases are always declared and the unused one is *parked* (`CollectResult.parked`,
+counted as live), so the rule switches without costing picks — see `docs/schema.md`.
 
 **The Progression list** (`sections/progression.tsx`) is one ordered list: the levels taken, a draggable
 PLANNED divider, then the queue. Reordering it is the progression spec's conflict rule, and these are the

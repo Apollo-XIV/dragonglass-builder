@@ -29,6 +29,18 @@ import type {
   SpellListAddition,
 } from "../types";
 import type { ContentIndex } from "../content";
+import {
+  ABILITY_POINT_KIND,
+  ORIGIN_ASI_KINDS,
+  abilityOf,
+  isAbilityPointChoice,
+  maxPerOf,
+  reassignChoice,
+  reassignChoiceId,
+  reassignOptions,
+  scoreIncrease,
+  type OriginAsi,
+} from "./origin-asi";
 
 /** Where a part came from, for attribution in breakdowns. */
 export interface PartSource {
@@ -87,6 +99,14 @@ export interface CollectResult {
   /** Options added to a class's spell list. Grants nothing. */
   listAdditions: Part<SpellListAddition>[];
   choices: DeclaredChoice[];
+  /**
+   * Choices that are declared but set aside, their picks kept and followed nowhere: the
+   * reading of an origin's ability increases that is not in use (`origin-asi.ts`). They
+   * count as live, so switching between the two readings costs neither its picks.
+   */
+  parked: DeclaredChoice[];
+  /** Each origin's ability score increases, for the builder to show and reassign. */
+  originAsi: OriginAsi[];
   /** Class element id -> level taken, in build order. */
   classLevels: { element: Element; id: string; level: number; subclasses: Element[] }[];
   /** Equipped and attuned items whose parts applied. */
@@ -143,6 +163,8 @@ export function collect(index: ContentIndex, build: BuildFile, inventory?: Inven
     innate: [],
     listAdditions: [],
     choices: [],
+    parked: [],
+    originAsi: [],
     classLevels: [],
     items: [],
     diagnostics: [],
@@ -184,6 +206,8 @@ export function collect(index: ContentIndex, build: BuildFile, inventory?: Inven
     occurrence?: string;
     /** The grant that is being followed, when it said how to hold a spell. */
     spellGrant?: CollectedElement["spellGrant"];
+    /** The increases of the origin being walked, tallied as its elements are met. */
+    asi?: OriginAsi;
   }
 
   /** The mode a grant or a spell choice asks for, for the element that is reached next. */
@@ -207,7 +231,19 @@ export function collect(index: ContentIndex, build: BuildFile, inventory?: Inven
   }
 
   function addParts(el: Element, from: PartSource, ctx: Ctx): void {
-    for (const m of el.modifiers ?? []) result.modifiers.push({ def: m, from });
+    const asi = ctx.asi && ORIGIN_ASI_KINDS.has(el.kind) ? ctx.asi : undefined;
+    for (const m of el.modifiers ?? []) {
+      const increase = asi && scoreIncrease(m);
+      if (asi && increase) {
+        asi.fixed.push({ ...increase, from: el.id });
+        asi.points += increase.amount;
+        asi.maxPer = Math.max(asi.maxPer, increase.amount);
+        for (let i = 0; i < increase.amount; i++) asi.seed.push(increase.ability);
+        // Reassigned, the points are the reassigning choice's to place.
+        if (asi.reassigned) continue;
+      }
+      result.modifiers.push({ def: m, from });
+    }
     for (const r of el.resources ?? []) result.resources.push({ def: r, from });
     for (const a of el.actions ?? []) result.actions.push({ def: a, from });
     for (const e of el.effects ?? []) result.effects.push({ def: e, from });
@@ -279,9 +315,10 @@ export function collect(index: ContentIndex, build: BuildFile, inventory?: Inven
   }
 
   function declareChoices(el: Element, ctx: Ctx): void {
+    const asi = ctx.asi && ORIGIN_ASI_KINDS.has(el.kind) ? ctx.asi : undefined;
     for (const def of el.choices ?? []) {
       const chosen = answerFor(build, def.id, ctx.scope, ctx.levelIndex);
-      result.choices.push({
+      const declared: DeclaredChoice = {
         definition: def,
         owner: el,
         origin: ctx.origin,
@@ -290,7 +327,21 @@ export function collect(index: ContentIndex, build: BuildFile, inventory?: Inven
         level: ctx.level,
         class: ctx.class,
         chosen,
-      });
+      };
+      if (asi && isAbilityPointChoice(def, (id) => index.get(id))) {
+        asi.choices.push(def.id);
+        asi.points += def.count;
+        asi.maxPer = Math.max(asi.maxPer, maxPerOf(def));
+        for (const id of chosen.slice(0, def.count)) {
+          const ability = abilityOf(index.get(id));
+          if (ability) asi.seed.push(ability);
+        }
+        if (asi.reassigned) {
+          result.parked.push(declared);
+          continue;
+        }
+      }
+      result.choices.push(declared);
       chosen.forEach((id, pick) =>
         visit(id, {
           ...ctx,
@@ -407,8 +458,46 @@ export function collect(index: ContentIndex, build: BuildFile, inventory?: Inven
 
   // --- species and background ----------------------------------------------
 
-  if (build.species) visit(build.species, { origin: [], scope: "build" });
-  if (build.background) visit(build.background, { origin: [], scope: "build" });
+  /**
+   * An origin, walked with a tally of its ability increases, then the reading of them
+   * not in the content: the same points among any abilities. Whichever of the two is
+   * not in use is parked.
+   */
+  function visitOrigin(id: string): void {
+    const asi: OriginAsi = {
+      owner: id,
+      reassigned: (build.reassignedAbilities ?? []).includes(id),
+      fixed: [],
+      choices: [],
+      points: 0,
+      maxPer: 0,
+      choice: reassignChoiceId(id),
+      seed: [],
+    };
+    const ctx: Ctx = { origin: [], scope: "build", asi };
+    visit(id, ctx);
+    const owner = index.get(id);
+    if (!owner || asi.points === 0) return;
+
+    const options = reassignOptions(index.byKind(ABILITY_POINT_KIND), owner);
+    const def = reassignChoice(owner, asi.points, asi.maxPer, options);
+    const chosen = answerFor(build, def.id, "build");
+    const declared: DeclaredChoice = { definition: def, owner, origin: [], scope: "build", chosen };
+    const pointFor = new Map(options.map((option) => [abilityOf(index.get(option)), option]));
+    asi.seed = asi.reassigned ? [] : asi.seed.flatMap((ability) => pointFor.get(ability as Ability) ?? []);
+    result.originAsi.push(asi);
+    if (!asi.reassigned) {
+      result.parked.push(declared);
+      return;
+    }
+    result.choices.push(declared);
+    chosen.forEach((pick, i) =>
+      visit(pick, { ...ctx, asi: undefined, origin: [id], occurrence: occurrencePrefix(def.id, "build") + i }),
+    );
+  }
+
+  if (build.species) visitOrigin(build.species);
+  if (build.background) visitOrigin(build.background);
 
   // --- class levels, in build order ----------------------------------------
 

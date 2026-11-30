@@ -363,6 +363,7 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
     features,
     elements,
     pendingChoices,
+    originAsi: collected.originAsi,
     status,
     diagnostics,
   };

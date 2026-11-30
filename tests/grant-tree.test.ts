@@ -70,7 +70,9 @@ function shape(nodes: GrantNode[]): unknown[] {
             ? `spell ${node.spell.id}${node.level ? ` @${node.level}` : ""}`
             : node.type === "equipment"
               ? `equipment ${node.choices.map((c) => c.id).join(",")}`
-              : `later ${node.name} @${node.level}`;
+              : node.type === "asi"
+                ? `asi ${node.asi.owner}${node.asi.reassigned ? " reassigned" : ""} ${node.choices.map((c) => c.id).join(",")}`
+                : `later ${node.name} @${node.level}`;
     return node.children.length ? [label, shape(node.children)] : label;
   });
 }

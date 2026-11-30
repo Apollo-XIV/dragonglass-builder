@@ -18,6 +18,7 @@ import type { Element } from "../../../core/types";
 import type { CharacterStore } from "../../character-store";
 import { PendingChoiceRow } from "./choice-row";
 import { InfoRow } from "./detail";
+import { OriginAsiRow } from "./origin-asi";
 import { usePickerSlot } from "./picker";
 
 /** Kinds that say little on their own, so a parent's are listed together on one row. */
@@ -60,6 +61,8 @@ function keyOf(row: Row): string {
       return `upcoming:${row.level}:${row.kind}:${row.name}`;
     case "list":
       return `list:${row.kind}`;
+    case "asi":
+      return `asi:${row.asi.owner}`;
   }
 }
 
@@ -119,6 +122,8 @@ export function GrantRows({
         />
       ) : row.type === "choice" ? (
         <PendingChoiceRow choice={row.choice} store={store} nameOf={nameOf} />
+      ) : row.type === "asi" ? (
+        <OriginAsiRow asi={row.asi} choices={row.choices} store={store} nameOf={nameOf} className={rowClass} />
       ) : row.type === "equipment" ? (
         <EquipmentFeature element={row.element} choices={row.choices} store={store} className={rowClass} />
       ) : row.type === "list" ? (

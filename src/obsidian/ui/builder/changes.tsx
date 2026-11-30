@@ -207,6 +207,8 @@ function describeChange(change: BuildChange): string {
       return "Reordering levels";
     case "choice":
       return change.chosen.length ? "Changing this choice" : "Clearing this choice";
+    case "reassign-abilities":
+      return change.on ? "Reassigning ability increases" : "Using the standard ability increases";
   }
 }
 
