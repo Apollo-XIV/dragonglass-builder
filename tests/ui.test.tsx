@@ -239,14 +239,17 @@ describe("the desktop sheet", () => {
     expect(html).toContain("on saves against poison");
   });
 
-  it("shows the stat cluster, hit dice and a pinned resource", () => {
+  it("shows the stat cluster and the pinned features, the hit dice left to the rest pane", () => {
     expect(html).toContain(">Armour Class<");
     expect(html).toContain(">Initiative<");
     expect(html).toContain(">Proficiency bonus<");
-    expect(html).toContain("/5d10");
+    expect(html).not.toContain("/5d10");
     // Channel Divinity comes back on a short rest and has one use: the clearest
     // thing a level 5 paladin can have pinned.
     expect(html).toContain("Channel Divinity");
+    const count = Number(html.match(/dg-d-tile is-wide is-pins" data-count="(\d)"/)?.[1]);
+    expect(count).toBeGreaterThan(2);
+    expect(count).toBeLessThanOrEqual(4);
   });
 
   it("shows skills, senses and proficiencies as standing boxes", () => {

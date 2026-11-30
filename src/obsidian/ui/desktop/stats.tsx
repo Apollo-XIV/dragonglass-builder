@@ -1,13 +1,13 @@
 /**
  * The stat cluster: the small numbers that sit between the identity column and
- * the HP panel, plus the two wide tiles under them — hit dice, and the pinned
- * resources.
+ * the HP panel, and beside them the pinned resources, the features a player
+ * reaches for first. Hit dice live in the rest pane.
  *
  * Which resources are pinned is a reading of the character, not a layout choice,
  * so `choosePins` in core decides and this only draws the answer.
  */
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { choosePins, type PinnedSlot } from "../../../core/resolver/pins";
 import { readingText, type ResolvedCharacter } from "../../../core/resolver/resolved";
 import { event } from "../../../core/state/fold";
@@ -15,7 +15,7 @@ import { describeRecharge, describeUses } from "../../../core/state/recharge";
 import type { CharacterStore } from "../../character-store";
 import { useSheet } from "../narrow/sheet";
 import { Pips, TextBody } from "../narrow/targets";
-import { ArmourTile, InitiativeTile, ProficiencyTile, SpeedTile, Tile } from "../stat-tiles";
+import { ArmourTile, InitiativeTile, ProficiencyTile, SpeedTile } from "../stat-tiles";
 import { ReadTarget, RollTarget, useHoverCard } from "./targets";
 
 export function StatCluster({
@@ -32,101 +32,10 @@ export function StatCluster({
     <div className="dg-d-cluster">
       <SpeedTile character={character} Read={ReadTarget} />
       <ArmourTile character={character} Read={ReadTarget} />
-
-      <HitDiceTile store={store} character={character} />
-
+      <PinnedTile store={store} character={character} pins={pins} />
       <InitiativeTile character={character} Roll={RollTarget} />
       <ProficiencyTile character={character} Read={ReadTarget} />
-
-      <PinnedTile store={store} character={character} pins={pins} />
     </div>
-  );
-}
-
-/**
- * Hit dice: remaining over total, and the remaining count is typed rather than
- * stepped, because a short rest spends three of them at once. One line per die
- * size, so a multiclass character sees both pools in the same tile.
- */
-function HitDiceTile({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
-  return (
-    <Tile label="Hit dice" icon="dices" wide>
-      <div className="dg-d-hitdice">
-        {character.hp.hitDice.map((pool) => (
-          <div className="dg-d-hitdice-row" key={pool.die}>
-            <EditableCount
-              value={pool.remaining}
-              max={pool.max}
-              label={`${pool.die} hit dice remaining`}
-              onSet={(to) => {
-                const delta = to - pool.remaining;
-                if (!delta) return;
-                store.appendEvents(
-                  delta > 0
-                    ? event("regain", { target: `hitDice.${pool.die}`, amount: delta })
-                    : event("spend", { target: `hitDice.${pool.die}`, amount: -delta }),
-                );
-              }}
-            />
-            <span className="dg-d-hitdice-total">
-              /{pool.max}
-              {pool.die}
-            </span>
-          </div>
-        ))}
-        {character.hp.hitDice.length === 0 ? <span className="dg-d-empty">None</span> : null}
-      </div>
-    </Tile>
-  );
-}
-
-/** A number you can type over. Click shows the field; blur or Enter commits. */
-function EditableCount({
-  value,
-  max,
-  label,
-  onSet,
-}: {
-  value: number;
-  max: number;
-  label: string;
-  onSet: (to: number) => void;
-}): ReactNode {
-  const [text, setText] = useState<string | undefined>();
-
-  if (text === undefined)
-    return (
-      <button
-        type="button"
-        className="dg-d-count"
-        aria-label={label}
-        title="Click to set"
-        onClick={() => setText(String(value))}
-      >
-        {value}
-      </button>
-    );
-
-  const commit = (): void => {
-    const next = Number(text);
-    if (Number.isFinite(next)) onSet(Math.max(0, Math.min(max, Math.floor(next))));
-    setText(undefined);
-  };
-
-  return (
-    <input
-      className="dg-d-count-input"
-      aria-label={label}
-      value={text}
-      autoFocus
-      inputMode="numeric"
-      onChange={(e) => setText(e.currentTarget.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") setText(undefined);
-      }}
-    />
   );
 }
 
@@ -134,10 +43,13 @@ function EditableCount({
 // Pinned resources
 // ---------------------------------------------------------------------------
 
+/** How many features the pinned tile has room for: a two by two grid, or four rows. */
+const PINNED_SLOTS = 4;
+
 /**
- * Two slots under the hit dice. Clicking a use spends it; right-clicking opens
- * the same resource menu the narrow layout uses, which is where putting one back
- * lives.
+ * The cluster's tall tile: the pinned features, as many as the character has up to
+ * four. Clicking a use spends it; right-clicking opens the same resource menu the
+ * narrow layout uses, which is where putting one back lives.
  */
 function PinnedTile({
   store,
@@ -148,16 +60,13 @@ function PinnedTile({
   character: ResolvedCharacter;
   pins: { character?: string[]; plugin?: string[] };
 }): ReactNode {
-  const slots = choosePins(character, pins);
+  const slots = choosePins(character, pins, PINNED_SLOTS);
   return (
-    <div className="dg-d-tile is-wide is-pins">
-      {[0, 1].map((i) =>
-        slots[i] ? (
-          <PinnedResource key={slots[i].target} slot={slots[i]} store={store} />
-        ) : (
-          <div className="dg-d-pin is-empty" key={`empty-${i}`} />
-        ),
-      )}
+    <div className="dg-d-tile is-wide is-pins" data-count={slots.length}>
+      {slots.map((slot) => (
+        <PinnedResource key={slot.target} slot={slot} store={store} />
+      ))}
+      {slots.length === 0 ? <span className="dg-d-empty">No features with uses</span> : null}
     </div>
   );
 }

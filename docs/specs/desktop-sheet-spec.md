@@ -69,8 +69,7 @@ The stat cluster is a compact grid between the identity column and the HP panel.
 - **AC:** hover shows how it's built (armour, Dex, shield, features).
 - **Initiative:** rollable.
 - **Proficiency bonus:** display only.
-- **Hit dice:** a wide tile showing remaining over total ("4 / 5d10"). The remaining count is directly editable. Multiclass characters get one line per die size ("4 / 5d10", "1 / 2d8") inside the same tile.
-- **Pinned resources:** a wide tile under hit dice, split into two side-by-side slots.
+- **Pinned resources:** a wide tile beside the four small ones, the height of both rows, holding up to four slots. One or two are rows across the tile; three or four are a two-by-two grid where the cluster is wide enough, and rows where it isn't. Hit dice are not in the cluster: the rest pane is where they are read and spent.
 
 Each pinned slot shows the resource's name, its uses remaining (as pips, or a count when uses are high), and its die where it has one. Bardic Inspiration, for example, shows both its d6 and its uses. Clicking a use spends it.
 

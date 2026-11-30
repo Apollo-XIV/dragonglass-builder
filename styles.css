@@ -3771,87 +3771,36 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   font-size: var(--d-label);
 }
 
-/* Row direction so two pools sit side by side when the tile has room, and
- * wrap under one another (rather than clip) when it doesn't. */
-.dg-d-hitdice {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.1rem 0.6rem;
-}
-
-/* The total wraps under the remaining count rather than being clipped by the
- * tile when the pane is narrow: "6" alone would not say which pool it is. */
-.dg-d-hitdice-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.1rem;
-}
-
-.dg-layout .dg-d-count {
-  padding: 0 0.3rem;
-  border: 1px solid transparent;
-  border-radius: var(--d-radius);
-  background: var(--d-surface-sunken);
-  box-shadow: none;
-  color: var(--text-normal);
-  font-size: var(--d-value);
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.dg-layout .dg-d-count:hover {
-  border-color: var(--d-accent);
-}
-
-.dg-d-count-input {
-  width: 2.5rem;
-  padding: 0 0.2rem;
-  font-size: var(--d-value-small);
-  text-align: center;
-}
-
-.dg-d-hitdice-total {
-  color: var(--text-muted);
-  font-size: var(--d-value-small);
-}
-
 /* -- Pinned resources ----------------------------------------------------- */
 
-/* One tile split in two, not two tiles in a tile: the slots are divided by a
- * rule rather than each carrying a surface of its own, which is what stops the
- * pins reading as a nested box. */
+/* One tile divided by rules, not tiles in a tile: the pins carry no surface of their
+ * own, which is what stops them reading as a nested box. It takes the cluster's third
+ * column down both rows, where the hit dice used to sit above it. */
 .dg-d-tile.is-pins {
-  flex-direction: row;
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
   align-items: stretch;
+  justify-items: stretch;
   gap: 0;
-  padding: var(--size-4-2) 0;
+  padding: 0;
 }
 
+/* A pin is a row: its name, then its uses at the far end. The tile centres its own
+ * value; a slot's name is a list heading, so it is ragged-right. */
 .dg-d-pin {
-  flex: 1 1 0;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 0.35rem;
-  padding: 0 var(--size-4-2);
-  /* The tile centres its own value; a slot's name is a list heading and ranges
-   * over one line or two, so it is ragged-right whichever it is. */
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  padding: 0 var(--size-4-3);
   text-align: left;
 }
 
 .dg-d-pin + .dg-d-pin {
-  border-left: 1px solid var(--d-border);
-}
-
-.dg-d-pin.is-empty {
-  background: transparent;
+  border-top: 1px solid var(--d-border);
 }
 
 .dg-d-pin-name {
@@ -3863,15 +3812,22 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   letter-spacing: 0.02em;
   line-height: 1.2;
   text-transform: uppercase;
-  /* Two lines rather than an ellipsis: "Channel Divinity" has to be readable,
-   * and the slot is only ever a few words wide. The two lines are reserved
-   * whether or not they are used, so a one-line name beside a two-line one
-   * still lines its pips up with it. */
-  min-height: 2.4em;
+  /* The name takes what its uses leave, and two lines rather than an ellipsis when it
+   * needs them: "Channel Divinity" has to be readable, and a row is a quarter of two
+   * tiles' height, which holds two lines of label. */
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  /* "Pact / magic 1" rather than leaving the level alone on the second line. */
+  text-wrap: balance;
+}
+
+.dg-d-pin-pips,
+.dg-d-pin-count {
+  flex: none;
 }
 
 .dg-d-pin-die {
@@ -3885,7 +3841,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 
 .dg-d-pin-pips {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.2rem;
 }
 
@@ -3917,31 +3872,44 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   font-weight: 400;
 }
 
-/* The cluster is what the pins measure themselves against, not the pane: a
- * side-by-side pair needs about 17rem between them, and below that the two
- * names collide with the rule dividing them. The desktop layout only promises
- * 900px, and at 900px the cluster is narrower than that. */
-@container cluster (max-width: 17rem) {
-  .dg-d-tile.is-pins {
-    flex-direction: column;
-    padding: 0 var(--size-4-2);
+/* Three or four are a two-by-two grid where the cluster has room for two names side by
+ * side (about 17rem: the pins tile is the cluster less its two small columns). A third
+ * with no fourth takes the bottom row whole rather than leaving a hole beside it. */
+@container cluster (min-width: 17rem) {
+  .dg-d-tile.is-pins:is([data-count="3"], [data-count="4"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dg-d-pin {
-    justify-content: center;
-    padding: 0;
+  .dg-d-tile.is-pins:is([data-count="3"], [data-count="4"]) .dg-d-pin + .dg-d-pin {
+    border-top: none;
   }
 
-  /* Stacked, the rule between them runs the other way, and a name that had two
-   * lines reserved for alignment no longer needs them. */
-  .dg-d-pin + .dg-d-pin {
-    border-left: none;
+  .dg-d-tile.is-pins:is([data-count="3"], [data-count="4"]) .dg-d-pin:nth-child(even) {
+    border-left: 1px solid var(--d-border);
+  }
+
+  .dg-d-tile.is-pins:is([data-count="3"], [data-count="4"]) .dg-d-pin:nth-child(n + 3) {
     border-top: 1px solid var(--d-border);
   }
 
-  .dg-d-pin-name {
-    min-height: 0;
-    -webkit-line-clamp: 1;
+  .dg-d-tile.is-pins[data-count="3"] .dg-d-pin:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  /* A cell is too narrow for a name and its uses side by side, so the uses go under it.
+   * Two lines are reserved for the name whether or not it uses them, so a one-line name
+   * beside a two-line one still lines its pips up with it. */
+  .dg-d-tile.is-pins:is([data-count="3"], [data-count="4"]) .dg-d-pin {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: var(--size-4-2) var(--size-4-3);
+  }
+
+  .dg-d-tile.is-pins:is([data-count="3"], [data-count="4"]) .dg-d-pin-name {
+    flex: none;
+    min-height: 2.4em;
   }
 }
 
