@@ -704,6 +704,15 @@ export function validateElement(raw: unknown): ValidationResult {
               out.push(err("invalid-element", "spellLevels must be a list of integers", subject, `${at}.spellLevels`));
           });
       }
+      if (sc.swap !== undefined) {
+        const swap = sc.swap as Record<string, unknown>;
+        if (!swap || typeof swap !== "object" || !["level-up", "long-rest"].includes(String(swap.on)))
+          out.push(err("invalid-element", 'spellcasting.swap needs on: "level-up" or "long-rest"', subject, "spellcasting.swap"));
+        else
+          for (const f of ["spells", "cantrips"] as const)
+            if (swap[f] !== undefined && !(Number.isInteger(swap[f]) && (swap[f] as number) >= 0))
+              out.push(err("invalid-element", `spellcasting.swap.${f} must be a whole number`, subject, `spellcasting.swap.${f}`));
+      }
     }
   }
 

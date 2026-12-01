@@ -545,6 +545,19 @@ export interface ExtraSpellPick {
   anyClass?: boolean;
 }
 
+/**
+ * What a class may replace, and when. A known caster swaps a spell on a level-up; a
+ * prepared caster changes its whole list on a long rest, which is no limit on what it
+ * can come to hold.
+ */
+export interface SpellSwap {
+  on: "level-up" | "long-rest";
+  /** Leveled spells that may be replaced at each class level after the first. Absent is 0. */
+  spells?: number;
+  /** The same for cantrips. Guidance only: cantrips have no level to reach. */
+  cantrips?: number;
+}
+
 export interface Spellcasting {
   ability: Ability;
   progression: ProgressionKind;
@@ -565,6 +578,8 @@ export interface Spellcasting {
   maxSpellLevel?: Expr;
   /** Picks that sit outside the progression above: Mystic Arcanum, Magical Secrets. */
   extra?: ExtraSpellPick[];
+  /** What may be replaced, and when. Absent means nothing is. */
+  swap?: SpellSwap;
   /** Ritual casting, focus, etc. — carried through for display. */
   notes?: string;
 }
@@ -1032,6 +1047,7 @@ export type DiagnosticCode =
   | "spell-mismatch"
   | "spells-over-limit"
   | "spell-level-too-high"
+  | "spell-reach-exceeded"
   | "choice-invalid"
   | "ability-pool-invalid"
   | "duplicate-id";

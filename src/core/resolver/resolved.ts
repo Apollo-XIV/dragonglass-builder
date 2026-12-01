@@ -1,6 +1,7 @@
 /** The resolver's output. Every view and exporter reads this and nothing else. */
 
 import type { ClassSpellLimits } from "./spell-limits";
+import type { LearnStep } from "./spell-reach";
 import type {
   Ability,
   ActionDef,
@@ -20,6 +21,7 @@ import type {
   ProficiencyLevel,
   ProgressionKind,
   SpellEntry,
+  SpellSwap,
   When,
 } from "../types";
 import type { ResolvedRecharge } from "../state/recharge";
@@ -302,8 +304,12 @@ export interface ResolvedSpellcastingClass {
   /** Spells the book holds, when the class states a count. */
   spellbook?: number;
   cantrips?: number;
-  /** Highest spell level that may be learned. */
+  /** Highest spell level that may be learned: the class's own table, not the multiclass one. */
   maxSpellLevel: number;
+  /** The class's repertoire size and ceiling at each class level so far (index 0 is level 1). */
+  steps: LearnStep[];
+  /** What the class may replace, and when. */
+  swap?: SpellSwap;
   /** Every pick the class can ever unlock outside its counts; filter by `level`. */
   extraPicks: ExtraSpellPick[];
   /** What has been added to the class's list beyond the spells tagged with `list`. */

@@ -70,6 +70,7 @@ import {
 } from "./spellslots";
 import { abilityPoolDiagnostics } from "./ability-pools";
 import { limitDiagnostics, spellLimits } from "./spell-limits";
+import type { LearnStep } from "./spell-reach";
 import { StatEngine, proficiencyMultiplier, type StatInput } from "./stats";
 import type {
   AbilityBlock,
@@ -131,10 +132,12 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
     return collected.classLevels.find((c) => c.id === id)?.level ?? 0;
   };
 
-  const tableLookup = (ref: string, column: string): number | undefined => {
+  // A class table column at a class level: the character's own, or (for working out what a
+  // class could learn at an earlier level) one it passed through.
+  const tableAt = (ref: string, column: string, at?: number): number | undefined => {
     const cls = content.classByRef(ref);
     if (!cls) return undefined;
-    const level = classLevelOf(cls.id);
+    const level = at ?? classLevelOf(cls.id);
     if (!level) return undefined;
     // A subclass may extend or override its class's tables.
     const sources: Element[] = [
@@ -154,6 +157,7 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
     }
     return undefined;
   };
+  const tableLookup = (ref: string, column: string): number | undefined => tableAt(ref, column);
 
   const baseModifiers: StatInput[] = collected.modifiers.map(({ def, from }) => ({ mod: def, from }));
 
@@ -274,7 +278,7 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
   const pendingChoices = resolveChoices(collected, content, requirementContext, options, diagnostics, inertPicks);
 
   // --- actions, effects, spells, inventory ----------------------------------
-  const spellcasting = resolveSpellcasting(plan, collected, engine, content, spells, live, diagnostics);
+  const spellcasting = resolveSpellcasting(plan, collected, engine, content, spells, live, diagnostics, tableAt);
   const hitDicePools = resolveHitDice(collected, live?.spent.hitDice ?? {});
   if (spellcasting) resolveInnateCosts(spellcasting, collected, engine, resources, hitDicePools, live, diagnostics);
   const actions = resolveActions(collected, engine, resources, spellcasting, hitDicePools, live, content, diagnostics);
@@ -1259,6 +1263,44 @@ export function spellPlan(collected: CollectResult): SpellPlan {
   };
 }
 
+/**
+ * The class's own figures at each class level it has passed through: the repertoire's size and
+ * the highest spell level learnable, which is what `spell-reach.ts` works the reach out from.
+ * The class's expressions are read as if the character were that level in the class, so a
+ * `@table(bard, spells-known)` gives the table's earlier rows.
+ *
+ * The ceiling is the class's own slot table, never the multiclass one: a Wizard 3 / Cleric 5
+ * casts from 4th-level slots but learns Wizard spells to 2nd level. A pact caster's is its pact
+ * slot level. `maxSpellLevel` in the content overrides both.
+ */
+function learnSteps(
+  cls: Element,
+  sc: Spellcasting,
+  level: number,
+  ctx: ExprContext,
+  content: ContentIndex,
+  tableAt: (ref: string, column: string, level: number) => number | undefined,
+): LearnStep[] {
+  const total = sc.type === "known" ? sc.known : sc.type === "spellbook" ? sc.spellbook : undefined;
+  const mine = (ref: string): boolean => (content.classByRef(ref)?.id ?? ref) === cls.id;
+  return Array.from({ length: level }, (_, i) => {
+    const l = i + 1;
+    const at: ExprContext = {
+      lookup: (path) => ctx.lookup(path),
+      classLevel: (ref) => (mine(ref) ? l : ctx.classLevel(ref)),
+      table: (ref, column) => (mine(ref) ? tableAt(ref, column, l) : ctx.table(ref, column)),
+    };
+    const read = (expr: Spellcasting["known"]): number | undefined =>
+      expr === undefined ? undefined : tryEvaluate(expr, at, 0).value;
+    const slotTop = (): number => {
+      if (l < (sc.startsAt ?? 1)) return 0;
+      if (sc.progression === "pact") return pactSlots(l)?.level ?? 0;
+      return slotsForCasterLevel(casterLevel(sc.progression, l, false)).length;
+    };
+    return { total: read(total) ?? 0, ceiling: read(sc.maxSpellLevel) ?? slotTop() };
+  });
+}
+
 function resolveSpellcasting(
   plan: SpellPlan,
   collected: CollectResult,
@@ -1267,6 +1309,7 @@ function resolveSpellcasting(
   spellsFile: SpellsFile | undefined,
   live: LiveState | undefined,
   diagnostics: Diagnostic[],
+  tableAt: (ref: string, column: string, level: number) => number | undefined,
 ): ResolvedSpellcasting | undefined {
   const grantedSpells = collected.elements.filter((c) => c.element.kind === "spell");
   if (!plan.casting.length && !grantedSpells.length && !collected.innate.length && !spellsFile?.spells?.length)
@@ -1277,6 +1320,7 @@ function resolveSpellcasting(
   const listAdditions = readListAdditions(collected, plan.casting.map((c) => c.cls.id), content, diagnostics);
   const classes: ResolvedSpellcastingClass[] = plan.casting.map(({ cls, sc, level, slotLevel }) => {
     const key = shortKey(cls);
+    const steps = learnSteps(cls, sc, level, engine.ctx, content, tableAt);
     return {
       class: cls.id,
       name: cls.name,
@@ -1292,13 +1336,9 @@ function resolveSpellcasting(
       known: count(sc.known),
       spellbook: count(sc.spellbook),
       cantrips: count(sc.cantrips),
-      maxSpellLevel:
-        count(sc.maxSpellLevel) ??
-        // A pact caster's spells are as high as its slots; everyone else's as high as the
-        // highest slot they hold, which for a multiclass character is the shared table.
-        (sc.progression === "pact"
-          ? plan.pact?.level ?? 0
-          : plan.slotMaxes.reduce((top, max, i) => (max > 0 ? i + 1 : top), 0)),
+      maxSpellLevel: steps[level - 1]?.ceiling ?? 0,
+      steps,
+      ...(sc.swap ? { swap: sc.swap } : {}),
       extraPicks: sc.extra ?? [],
       listAdditions: listAdditions.get(cls.id) ?? { spells: [], lists: [] },
     };

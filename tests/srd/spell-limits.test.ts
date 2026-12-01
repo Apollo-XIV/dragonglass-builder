@@ -1,8 +1,8 @@
 /**
- * Spell limits over the converted SRD (the `srd-2` source in sources.5e), longhand.
+ * Spell limits over the converted SRD 5.1, longhand.
  *
- * Reads the converter's output rather than `content/srd`, which is the old
- * hand-converted slice. Skipped where the converter checkout is absent. The numbers
+ * Reads the published source repo beside this checkout rather than `content/srd`, which is
+ * the old hand-converted slice. Skipped where that checkout is absent. The numbers
  * are the PHB class tables, written out, so a wrong table or a wrong expression is
  * visible as a wrong number. Nothing here names a class in the engine: Wizard's book
  * and Warlock's pact level fall out of the same fields every class uses.
@@ -16,7 +16,7 @@ import { indexFromDisk } from "../../src/node/load-source";
 import type { SpellEntry } from "../../src/core/types";
 import { build, CONTENT_ROOT, scores } from "../helpers";
 
-const SRD = join(CONTENT_ROOT, "..", "..", "5etools-to-dragonglass", "out", "srd");
+const SRD = join(CONTENT_ROOT, "..", "..", "dragonglass-source-5e-srd-5.1");
 const available = existsSync(SRD);
 
 describe.skipIf(!available)("spell limits over the converted SRD", () => {

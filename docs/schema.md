@@ -501,6 +501,19 @@ subspecies to its species except that tag, which is what lets a later source add
   | `spellbook` | spells the book holds (`spellbook`); advisory, because scrolls add more |
   | `maxSpellLevel` | highest spell level learnable; defaults to the highest slot level held (the pact slot level for `pact`) |
   | `extra` | picks outside the above: `{ level, choose, spellLevels?, anyClass? }`, one per class level that grants them (Mystic Arcanum, Magical Secrets) |
+  | `swap` | what may be replaced, and when: `{ on, spells?, cantrips? }` (below) |
+
+  `maxSpellLevel` is the class's **own** table at its own class level, not the multiclass
+  slot table: a Wizard 3 / Cleric 5 casts from 4th-level slots but learns Wizard spells up to
+  2nd level only.
+
+  `swap.on` is `"level-up"` (a known caster: Bard, Sorcerer, Warlock, Ranger 2014) or
+  `"long-rest"` (a caster who changes the whole prepared list). `spells` is how many leveled
+  spells may be replaced at each class level after the first, `cantrips` the same for cantrips;
+  absent is 0. A level-up swap bounds what a known caster can come to hold: at Bard 5, at most
+  two spells of 3rd level (the one gained at 5 and one swapped at 5), however the levels were
+  taken. The engine works this out from the class's tables and the levels in `build`; the spells
+  file stays a flat list. Absent `swap` means nothing is ever replaced.
 
   A spell learned outside the class's progression (a scroll, a feat, an item) is stored in
   the spells file with `extra: true`. It never counts toward any figure above, and the

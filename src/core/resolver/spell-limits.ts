@@ -13,6 +13,7 @@
 
 import type { Diagnostic, ExtraSpellPick } from "../types";
 import type { ResolvedSpell, ResolvedSpellcastingClass } from "./resolved";
+import { learnPlan, type SpellReach } from "./spell-reach";
 
 export interface Count {
   /** Absent when the class states no limit. */
@@ -41,6 +42,11 @@ export interface ClassSpellLimits {
   extraPicks: ExtraSpellPick[];
   /** Extra spells held against this class. */
   extras: number;
+  /**
+   * How many of each spell level the class could have come to hold, for a class that learns
+   * spells (a known caster, a book). Absent for a class that prepares from its whole list.
+   */
+  plan?: SpellReach;
 }
 
 /**
@@ -49,6 +55,16 @@ export interface ClassSpellLimits {
  */
 function owner(spell: ResolvedSpell, classes: ResolvedSpellcastingClass[]): string | undefined {
   return spell.class ?? (classes.length === 1 ? classes[0]!.class : undefined);
+}
+
+/** Whether the class chooses a repertoire, with a count to choose against. */
+function learns(cls: ResolvedSpellcastingClass): boolean {
+  return (cls.type === "known" && cls.known !== undefined) || (cls.type === "spellbook" && cls.spellbook !== undefined);
+}
+
+/** Spells replaceable per level-up. A long-rest swap bounds nothing, so it counts as none here. */
+export function levelUpSwaps(cls: Pick<ResolvedSpellcastingClass, "swap">): number {
+  return cls.swap?.on === "level-up" ? cls.swap.spells ?? 0 : 0;
 }
 
 export function spellLimits(
@@ -81,6 +97,9 @@ export function spellLimits(
       maxSpellLevel: cls.maxSpellLevel,
       extraPicks: cls.extraPicks.filter((p) => p.level <= cls.level),
       extras: chosen.filter((s) => s.extra).length,
+      ...(learns(cls)
+        ? { plan: learnPlan(cls.steps, levelUpSwaps(cls), leveled.map((s) => s.spellLevel)) }
+        : {}),
     };
   });
 }
@@ -108,6 +127,14 @@ export function limitDiagnostics(
     if (cls.type === "known") over("spells known", l.known);
     if (cls.type !== "known") over("spells prepared", l.prepared);
     if (cls.type === "spellbook") over("spells in the spellbook", l.spellbook);
+    const x = l.plan?.exceeded;
+    if (x)
+      out.push({
+        severity: "warning",
+        code: "spell-reach-exceeded",
+        message: `${l.name} ${cls.level} holds ${x.held} spells of level ${x.level} or higher; at most ${x.reach} ${x.reach === 1 ? "is" : "are"} possible`,
+        subject: l.class,
+      });
   }
   for (const spell of spells) {
     if (spell.extra || spell.alwaysPrepared || spell.innateOnly || spell.free || spell.spellLevel === 0) continue;
