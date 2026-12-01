@@ -15,10 +15,9 @@ import type { ExtraSpellPick, SpellEntry, SpellsFile } from "../../../core/types
 import type { CharacterStore } from "../../character-store";
 import { usePlugin, useStoreVersion } from "../context";
 import { useSheet } from "../narrow/sheet";
-import { Leads } from "../narrow/targets";
-import { spellGlance } from "../spell-leads";
 import { SpellLevel } from "../spell-level";
 import { Meter } from "../spell-meters";
+import { SpellGlance } from "../spell-rows";
 import { DetailBody } from "./detail";
 import { FacetPicker } from "./facet-picker";
 import { inheritedFilterOf } from "./model";
@@ -150,7 +149,7 @@ export function SpellPickerSheet({
       initialFilter={inheritedFilterOf(index, cls.class)}
       sourceOf={(r) => r.source?.label ?? r.tag}
       iconOf={(r) => spellIcon(r.element)}
-      renderMeta={(r) => <SpellMeta row={r} />}
+      renderMeta={(r) => <SpellGlance spell={r.element} />}
       header={
         <LearnHeader
           cls={cls}
@@ -177,19 +176,6 @@ export function SpellPickerSheet({
       onRead={(r) => sheet.open({ title: r.name, subtitle: r.tag, body: () => <DetailBody spec={spellReading(index, r.element, r.tag)} /> })}
       close={close}
     />
-  );
-}
-
-/** A spell row's glance: its level, then the leads every spell row shows. */
-function SpellMeta({ row }: { row: SpellRow }): ReactNode {
-  const { lead, rest } = spellGlance(row.element);
-  return (
-    <span className="dg-sp-glance">
-      <SpellLevel level={row.level} className="dg-sp-glance-level" />
-      {lead.length || rest.length ? <span aria-hidden="true"> · </span> : null}
-      <Leads lead={lead} />
-      {rest.length ? `${lead.length ? " · " : ""}${rest.join(" · ")}` : null}
-    </span>
   );
 }
 

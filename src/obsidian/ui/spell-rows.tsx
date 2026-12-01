@@ -9,7 +9,7 @@ import { factsOf } from "../../core/content/facts";
 import type { ResolvedSpell } from "../../core/resolver/resolved";
 import type { SpellEntry, SpellsFile } from "../../core/types";
 import type { CharacterStore } from "../character-store";
-import { ReadRow } from "./narrow/targets";
+import { Leads, ReadRow } from "./narrow/targets";
 import { spellGlance } from "./spell-leads";
 import { SpellLevel, spellLevelName } from "./spell-level";
 
@@ -56,6 +56,19 @@ export function SpellRow({
     >
       {children}
     </ReadRow>
+  );
+}
+
+/** A spell's glance in a picker row: its level, then the leads every spell row shows. */
+export function SpellGlance({ spell }: { spell: { spellLevel?: number; castingTime?: string; range?: string; components?: string; concentration?: boolean; ritual?: boolean } }): ReactNode {
+  const { lead, rest } = spellGlance(spell);
+  return (
+    <span className="dg-sp-glance">
+      <SpellLevel level={spell.spellLevel ?? 0} className="dg-sp-glance-level" />
+      {lead.length || rest.length ? <span aria-hidden="true"> · </span> : null}
+      <Leads lead={lead} />
+      {rest.length ? `${lead.length ? " · " : ""}${rest.join(" · ")}` : null}
+    </span>
   );
 }
 

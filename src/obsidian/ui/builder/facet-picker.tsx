@@ -74,6 +74,8 @@ export interface FacetPickerProps<Row> {
     note?: (row: Row) => { text: string; disabled?: boolean; tone?: "warn" | "muted" } | undefined;
     /** What the button says: "Learn" and "Learned", "Prepare" and "Prepared". */
     labels: { off: string; on: string };
+    /** Its icons, when not the plus and the check. */
+    icons?: { off: string; on: string };
   };
   close: () => void;
 }
@@ -206,6 +208,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
                     flip: () => props.toggle!.onToggle(row),
                     note: props.toggle.note?.(row),
                     labels: props.toggle.labels,
+                    icons: props.toggle.icons,
                   }
                 : undefined
             }
@@ -289,6 +292,7 @@ function FacetRow({
     flip: () => void;
     note?: { text: string; disabled?: boolean; tone?: "warn" | "muted" };
     labels: { off: string; on: string };
+    icons?: { off: string; on: string };
   };
   staged?: {
     quantity: number;
@@ -359,7 +363,7 @@ function FacetRow({
           disabled={blocked || (toggle.on && !!toggle.note?.disabled)}
           onClick={toggle.flip}
         >
-          <Icon name={toggle.on ? "dg-learned" : "dg-learn"} />
+          <Icon name={toggle.on ? toggle.icons?.on ?? "dg-learned" : toggle.icons?.off ?? "dg-learn"} />
           <span className="dg-fp-toggle-label">{toggle.on ? toggle.labels.on : toggle.labels.off}</span>
           <span className="dg-sr-only"> {name}</span>
         </button>

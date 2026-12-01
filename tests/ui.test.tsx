@@ -33,6 +33,7 @@ import { progressionRows } from "../src/obsidian/ui/builder/progression";
 import { PickerBody } from "../src/obsidian/ui/builder/picker";
 import { SpellPickerSheet } from "../src/obsidian/ui/builder/spell-picker";
 import { SpellsSection } from "../src/obsidian/ui/builder/sections/spells";
+import { SpellsSection as SheetSpells } from "../src/obsidian/ui/narrow/NarrowSheet";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { HpPanel } from "../src/obsidian/ui/hp-panel";
 import { RestPane } from "../src/obsidian/ui/rest-pane";
@@ -1335,5 +1336,26 @@ describe("the builder's Spells section", () => {
   it("groups the spells by level", () => {
     expect(html).toContain("dg-spell-group-head");
     expect(html).toContain("Bless");
+  });
+});
+
+describe("the sheet's Spells tab", () => {
+  const store = makeStore();
+  const html = render(createElement(SheetSpells, { store, character: store.resolved! }), store);
+
+  it("folds what is not prepared away, offering no cast for it", () => {
+    // Shield of Faith is in the file but not prepared: it is behind the fold, so not on the page.
+    expect(html).toContain("Not prepared");
+    expect(html).not.toContain("Shield of Faith");
+    expect(html).toContain("Bless");
+  });
+
+  it("counts what is prepared, as a way into preparing", () => {
+    expect(html).toContain("dg-sp-prepare");
+    expect(html).toMatch(/2 of \d+/);
+  });
+
+  it("heads each level with its own slots", () => {
+    expect(html).toMatch(/dg-spell-group-head[^]*?dg-spell-group-slots/);
   });
 });

@@ -262,7 +262,10 @@ export function CastBox({
   detail,
   cast,
   atWill,
+  ritual,
 }: {
+  /** Cast as a ritual: no slot, and the button says so. */
+  ritual?: boolean;
   /** "DEX 14"; absent for a spell with no save. */
   label?: string;
   /** Heard by a screen reader: "Fireball, DC 14 DEX save". */
@@ -287,7 +290,11 @@ export function CastBox({
     onHold: () =>
       sheet.open({
         title: detail,
-        subtitle: atWill ? "Cast at will, without a slot" : "Casting spends a spell slot",
+        subtitle: ritual
+          ? "Cast as a ritual: ten minutes longer, and no slot spent"
+          : atWill
+            ? "Cast at will, without a slot"
+            : "Casting spends a spell slot",
         body: () => (label ? <TextBody formula={label} /> : null),
         actions: () => (
           <button className="dg-sheet-button is-primary" onClick={tap}>
@@ -305,9 +312,9 @@ export function CastBox({
         </span>
       ) : null}
       <span className="dg-save-cast" aria-hidden="true">
-        {atWill ? "AT WILL" : "CAST"}
+        {ritual ? "RITUAL" : atWill ? "AT WILL" : "CAST"}
       </span>
-      <span className="dg-sr-only">{atWill ? `Cast ${detail} at will` : `Cast ${detail}`}</span>
+      <span className="dg-sr-only">{ritual ? `Cast ${detail} as a ritual` : atWill ? `Cast ${detail} at will` : `Cast ${detail}`}</span>
     </button>
   );
 }

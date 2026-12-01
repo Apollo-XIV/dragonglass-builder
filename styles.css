@@ -9352,3 +9352,129 @@ body.dg-pane-resizing * {
 .dg-level-spells .dg-text-button {
   margin-left: auto;
 }
+
+/* ---------------------------------------------------------------------------
+ * The sheet's Spells tab: what is prepared, today's spells by level under their slots,
+ * and the book's unprepared spells folded away at the end.
+ * ------------------------------------------------------------------------- */
+
+.dg-sp-prepare-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+/* A tile: a fill, no outline. It is a door to the prepare sheet, so it leads somewhere. */
+.dg-layout .dg-sp-prepare.dg-sp-prepare {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  height: auto;
+  padding: 6px 10px 6px 12px;
+  border: 0;
+  border-radius: var(--radius-m, 8px);
+  background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.dg-layout .dg-sp-prepare.dg-sp-prepare:hover {
+  background: color-mix(in srgb, var(--text-normal) 10%, transparent);
+}
+.dg-layout .dg-sp-prepare.dg-sp-prepare.is-over .dg-sp-prepare-count {
+  color: var(--text-warning);
+}
+.dg-sp-prepare .svg-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--text-accent);
+}
+.dg-sp-prepare-label {
+  font-weight: 600;
+}
+.dg-sp-prepare-count {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dg-sp-prepare .dg-sp-prepare-go {
+  color: var(--text-faint);
+}
+
+.dg-layout .dg-sp-rest-banner.dg-sp-rest-banner {
+  border: 0;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-m, 8px);
+  background: color-mix(in srgb, var(--dg-accent) 12%, transparent);
+  font-size: var(--font-ui-small);
+}
+.dg-sp-rest-banner .svg-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  vertical-align: -0.15em;
+  color: var(--text-accent);
+}
+.dg-sp-rest-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A level's slots ride its heading, at the end, so the pips sit by the spells that spend them. */
+.dg-spell-group-head .dg-spell-group-slots {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+}
+.dg-spell-group-slots .dg-n-slot-label {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.dg-spell-group-head:has(.dg-n-slot) {
+  align-items: center;
+}
+
+/* The book's unprepared spells: a fold at the end, quiet, offering only a ritual cast. */
+.dg-layout .dg-spell-book-toggle.dg-spell-book-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  height: auto;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dg-spell-book-toggle .svg-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.dg-spell-book-toggle .dg-spell-book-fold {
+  margin-left: auto;
+  transition: transform 120ms ease;
+}
+.dg-spell-book:not(.is-open) .dg-spell-book-fold {
+  transform: rotate(-90deg);
+}
+.dg-read-row.dg-spell-row.is-unprepared .dg-read-main,
+.dg-read-row.dg-spell-row.is-unprepared .dg-read-icon {
+  opacity: 0.6;
+}

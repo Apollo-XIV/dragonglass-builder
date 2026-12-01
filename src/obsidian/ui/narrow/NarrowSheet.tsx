@@ -8,11 +8,10 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { factsOf } from "../../../core/content/facts";
 import { describeRecharge, rechargesOnRest } from "../../../core/state/recharge";
 import { weaponAttacks } from "../../../core/resolver/attacks";
 import { explainParts, explainSet, explainStat } from "../../../core/resolver/explain";
-import { readingText, type ResolvedAction, type ResolvedCharacter, type ResolvedInnate, type ResolvedResource, type ResolvedSpell } from "../../../core/resolver/resolved";
+import { readingText, type ResolvedAction, type ResolvedCharacter, type ResolvedInnate, type ResolvedResource, type ResolvedSpell, type ResolvedSpellcastingClass } from "../../../core/resolver/resolved";
 import { event } from "../../../core/state/fold";
 import { unspentText } from "../../../core/state/use-action";
 import { mentionsSpent } from "../../../core/expr/evaluate";
@@ -30,8 +29,6 @@ import { useToast } from "./toast";
 import { ArmourTile, InitiativeTile, ProficiencyTile, SpeedTile } from "../stat-tiles";
 import { ChipRow } from "../builder/chips";
 import { rangeLead, type Lead } from "../range-lead";
-import { castingLead, componentsLead, spellFlagLeads } from "../spell-leads";
-import { SpellLevel } from "../spell-level";
 import { CastBox, HoldReadTarget, HoldRollTarget, ReadRow, ResourcePill, RollBox, usePoolControls } from "./targets";
 import { slotFor } from "../../../core/state/cast";
 import { UseAction } from "../use-action";
@@ -39,6 +36,9 @@ import { AddButtons, CarryMeter, CurrencyFields, InventoryRows, useInventoryEdit
 import { StatusChips } from "../desktop/header";
 import { ALL_SOURCES, spellsView } from "../../../core/resolver/spell-sources";
 import { SourceChips, SpellHeader } from "../spell-header";
+import { byLevel, LevelHeading, SpellRow } from "../spell-rows";
+import { prepares, usePrepareSheet } from "../spell-prepare";
+import { Pips } from "../spell-meters";
 
 /** Section ids are stable; the order comes from the settings (spec 4.4). */
 const SHEET_ICONS: Record<string, string> = {
@@ -259,8 +259,6 @@ const ACTIVATION_LEADS: Record<string, Lead> = {
   reaction: { icon: "dg-reaction", label: "Reaction" },
 };
 
-const schoolName = (school: string): string => `${school.charAt(0).toUpperCase()}${school.slice(1)}`;
-
 const leads = (...all: (Lead | undefined)[]): Lead[] => all.filter((l): l is Lead => !!l);
 
 /** Damage that depends on the amount spent can only be rolled once an amount is chosen. */
@@ -463,7 +461,9 @@ export function SpellsSection({ store, character }: { store: CharacterStore; cha
   const [filter, setFilter] = useState("all");
   // View state, keyed by source id: a merged set can split or re-merge under it.
   const [source, setSource] = useState(ALL_SOURCES);
+  const [bookOpen, setBookOpen] = useState(false);
   const toast = useToast();
+  const openPrepare = usePrepareSheet(store);
   const view = casting ? spellsView(casting, source) : undefined;
   // A source that is gone, or one source left, goes back to All rather than waiting to return.
   const selected = view?.selected;
@@ -471,6 +471,18 @@ export function SpellsSection({ store, character }: { store: CharacterStore; cha
     if (selected !== undefined && selected !== source) setSource(selected);
   }, [selected, source]);
   if (!casting || !view) return null;
+
+  const single = casting.classes.length === 1;
+  const classOf = (spell: ResolvedSpell) =>
+    casting.classes.find((c) => c.class === (spell.class ?? (single ? casting.classes[0]!.class : undefined)));
+  // A spell of a class that prepares, not prepared today, is in the book but not to hand: it is
+  // drawn apart, and offers no CAST, since casting it would spend a slot it cannot.
+  const inBook = (spell: ResolvedSpell): boolean => {
+    const cls = classOf(spell);
+    return !!cls && prepares(cls) && spell.spellLevel > 0 && !spell.prepared && !spell.alwaysPrepared && !spell.innateOnly && !spell.innate.length;
+  };
+  const shownIds = new Set(view.sources.filter((s) => view.selected === ALL_SOURCES || s.id === view.selected).map((s) => s.id));
+  const preparers = casting.classes.filter((c) => prepares(c) && shownIds.has(c.class));
 
   const levels = [...new Set(view.spells.map((s) => s.spellLevel))].sort((a, b) => a - b);
   const chips = [
@@ -483,11 +495,74 @@ export function SpellsSection({ store, character }: { store: CharacterStore; cha
   // A level chip the source has no spells at would filter to nothing.
   const activeFilter = chips.some((c) => c.id === filter) ? filter : "all";
   const spells = view.spells.filter((spell) => matchesSpellFilter(spell, activeFilter));
+  const ready = spells.filter((s) => !inBook(s));
+  const book = spells.filter(inBook);
+  // Each level heads its spells with its own slots, so a level with slots and nothing prepared at
+  // it still shows them: an upcast spends them.
+  const slotLevels = view.noSlots
+    ? []
+    : [...view.slots.filter((s) => s.max > 0).map((s) => s.level), ...(view.pact ? [view.pact.level] : [])];
+  const levelShown = (level: number): boolean =>
+    activeFilter === "all" || activeFilter === `level-${level}`;
+  const groups = [...new Set([...ready.map((s) => s.spellLevel), ...slotLevels.filter(levelShown)])].sort((a, b) => a - b);
+
+  const row = (spell: ResolvedSpell, unprepared = false): ReactNode => (
+    <SpellRow
+      key={spell.id}
+      spell={spell}
+      showLevel={false}
+      note={[spell.alwaysPrepared ? "Always prepared" : undefined, spell.innate.length ? innateLabel(spell) : undefined].filter(Boolean).join(" · ") || undefined}
+      className={unprepared ? "is-unprepared" : undefined}
+    >
+      {unprepared ? (
+        spell.ritual ? <CastBox detail={spell.name} cast={() => "Cast as a ritual, no slot spent"} ritual /> : null
+      ) : (
+        <>
+          <SpellCasts spell={spell} store={store} toast={toast} />
+          {spell.innate
+            .filter((cast) => cast.resolvedCost?.length)
+            .map((cast) => (
+              <UseAction
+                key={cast.source}
+                action={{ name: spell.name, resolvedCost: cast.resolvedCost, available: cast.available ?? true }}
+                store={store}
+                label={`Cast for ${costLabel(cast)}`}
+              />
+            ))}
+        </>
+      )}
+    </SpellRow>
+  );
 
   return (
     <>
       <SourceChips sources={view.sources} active={view.selected} onPick={setSource} />
       <SpellHeader sets={view.sets} proficiency={character.proficiencyBonus.value} />
+
+      {preparers.length ? (
+        <div className="dg-sp-prepare-row">
+          {preparers.map((cls) => {
+            const limits = casting.limits.find((l) => l.class === cls.class);
+            const used = limits?.prepared.used ?? 0;
+            const cap = limits?.prepared.cap;
+            return (
+              <button
+                key={cls.class}
+                className={cap !== undefined && used > cap ? "dg-sp-prepare is-over" : "dg-sp-prepare"}
+                onClick={() => openPrepare(cls)}
+              >
+                <Icon name="dg-prepared" />
+                <span className="dg-sp-prepare-label">Prepared{preparers.length > 1 || casting.classes.length > 1 ? ` · ${cls.name}` : ""}</span>
+                {cap !== undefined ? <Pips used={used} cap={cap} /> : null}
+                <span className="dg-sp-prepare-count">{cap !== undefined ? `${used} of ${cap}` : used}</span>
+                <Icon name="chevron-right" className="dg-sp-prepare-go" />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <RestBanner store={store} preparers={preparers} open={openPrepare} />
 
       {character.status.concentration ? (
         <div className="dg-n-banner">
@@ -503,67 +578,109 @@ export function SpellsSection({ store, character }: { store: CharacterStore; cha
         </div>
       ) : null}
 
-      {view.noSlots ? null : (
-        <div className="dg-n-slots">
-          {view.slots.map((slot) => (
-            <SlotPill key={slot.level} store={store} level={slot.level} remaining={slot.remaining} max={slot.max} />
-          ))}
-          {view.pact ? (
-            <SlotPill store={store} level={view.pact.level} remaining={view.pact.remaining} max={view.pact.max} pact />
-          ) : null}
-        </div>
-      )}
-
       <ChipRow chips={chips} active={activeFilter} onPick={setFilter} />
 
-      {spells.map((spell) => (
-        <ReadRow
-          key={spell.id}
-          title={spell.name}
-          titleSuffix={
-            <>
-              {spell.school ? (
-                <>
-                  <Icon name={`dg-school-${spell.school}`} className="dg-read-school" tooltip={schoolName(spell.school)} />
-                  <span className="dg-sr-only">{`${schoolName(spell.school)}, `}</span>
-                </>
-              ) : null}
-              <SpellLevel level={spell.spellLevel} tooltip />
-            </>
-          }
-          lead={leads(
-            castingLead(spell.castingTime),
-            rangeLead(spell.range),
-            componentsLead(spell.components),
-            ...spellFlagLeads(spell),
-          )}
-          subtitle={[
-            castingLead(spell.castingTime) ? undefined : spell.castingTime,
-            rangeLead(spell.range) ? undefined : spell.range,
-            spell.innate.length ? innateLabel(spell) : undefined,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          text={spell.text}
-          facts={factsOf(spell.element)}
-          className={spell.prepared || spell.alwaysPrepared ? "is-prepared" : undefined}
-        >
-          <SpellCasts spell={spell} store={store} toast={toast} />
-          {spell.innate
-            .filter((cast) => cast.resolvedCost?.length)
-            .map((cast) => (
-              <UseAction
-                key={cast.source}
-                action={{ name: spell.name, resolvedCost: cast.resolvedCost, available: cast.available ?? true }}
-                store={store}
-                label={`Cast for ${costLabel(cast)}`}
-              />
-            ))}
-        </ReadRow>
-      ))}
+      {groups.map((level) => {
+        const here = ready.filter((s) => s.spellLevel === level);
+        const slot = view.noSlots ? undefined : view.slots.find((s) => s.level === level && s.max > 0);
+        const pact = view.pact && view.pact.level === level ? view.pact : undefined;
+        return (
+          <div key={level} className="dg-spell-group">
+            <LevelHeading level={level} count={here.length || undefined}>
+              <span className="dg-spell-group-slots">
+                {slot ? <SlotPill store={store} level={level} remaining={slot.remaining} max={slot.max} /> : null}
+                {pact ? <SlotPill store={store} level={pact.level} remaining={pact.remaining} max={pact.max} pact /> : null}
+              </span>
+            </LevelHeading>
+            {here.map((spell) => row(spell))}
+          </div>
+        );
+      })}
       {spells.length === 0 ? <p className="dg-muted">No spells match this filter.</p> : null}
+
+      {book.length ? (
+        <div className={bookOpen ? "dg-spell-group dg-spell-book is-open" : "dg-spell-group dg-spell-book"}>
+          <button className="dg-spell-book-toggle" aria-expanded={bookOpen} onClick={() => setBookOpen(!bookOpen)}>
+            <Icon name="dg-spellbook" />
+            <span className="dg-spell-group-name">Not prepared</span>
+            <span className="dg-spell-group-count">{book.length}</span>
+            <Icon name="chevron-down" className="dg-spell-book-fold" />
+          </button>
+          {bookOpen ? byLevel(book).flatMap(([, list]) => list.map((spell) => row(spell, true))) : null}
+        </div>
+      ) : null}
     </>
   );
+}
+
+/**
+ * After a long rest, a prompt to choose today's spells, for a caster who prepares. It goes when
+ * it is used or dismissed, or at the next rest; nothing stops preparing at any other time.
+ */
+function RestBanner({
+  store,
+  preparers,
+  open,
+}: {
+  store: CharacterStore;
+  preparers: ResolvedSpellcastingClass[];
+  open: (cls: ResolvedSpellcastingClass) => void;
+}): ReactNode {
+  const events = store.data.state?.events ?? [];
+  const last = [...events].reverse().find((e) => e.type === "rest.long" || e.type === "rest.short");
+  const key = last?.type === "rest.long" ? `dg-prepared-after:${store.folder}:${last.t}` : undefined;
+  const [gone, setGone] = useState(() => (key ? readFlag(key) : true));
+  const [seenKey, setSeenKey] = useState(key);
+  if (key !== seenKey) {
+    setSeenKey(key);
+    setGone(key ? readFlag(key) : true);
+  }
+  if (!key || gone || !preparers.length) return null;
+  const dismiss = (): void => {
+    writeFlag(key);
+    setGone(true);
+  };
+  return (
+    <div className="dg-n-banner dg-sp-rest-banner">
+      <span>
+        <Icon name="dg-rest-long" /> After a long rest you can change your prepared spells.
+      </span>
+      <span className="dg-sp-rest-actions">
+        {preparers.map((cls) => (
+          <button
+            key={cls.class}
+            className="dg-n-chip is-action"
+            onClick={() => {
+              dismiss();
+              open(cls);
+            }}
+          >
+            Prepare{preparers.length > 1 ? ` ${cls.name}` : ""}
+          </button>
+        ))}
+        <button className="dg-n-chip dg-sp-rest-dismiss" onClick={dismiss}>
+          Not now
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** Per device: which rest's prompt was dealt with. Without storage the prompt simply comes back. */
+function readFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key: string): void {
+  try {
+    window.localStorage.setItem(key, "1");
+  } catch {
+    // The banner is a convenience; nothing depends on it being remembered.
+  }
 }
 
 /**
@@ -668,7 +785,8 @@ function SlotPill({
 
   return (
     <div className="dg-n-slot">
-      <span className="dg-n-slot-label">{pact ? `Pact ${level}` : level}</span>
+      {/* Under its level's heading a slot needs no number; a pact slot says it is one. */}
+      {pact ? <span className="dg-n-slot-label">Pact</span> : null}
       <ResourcePill
         name={pact ? `Pact magic (level ${level})` : `Level ${level} slots`}
         remaining={remaining}

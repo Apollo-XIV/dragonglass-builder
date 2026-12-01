@@ -167,6 +167,7 @@ const ALIASES: Record<string, string> = {
   "dg-learn": "plus",
   "dg-learned": "check",
   "dg-prepared": "bookmark-check",
+  "dg-unprepared": "bookmark",
   "dg-always-prepared": "pin",
   "dg-spellbook": "book-open",
   "dg-swap": "arrow-left-right",
