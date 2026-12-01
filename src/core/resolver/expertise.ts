@@ -62,7 +62,7 @@ export function settleExpertise(content: ContentIndex, collected: CollectResult,
   const context = {
     totalLevel,
     classLevel: (ref: string) => {
-      const id = content.classByRef(ref)?.id ?? ref;
+      const id = content.classByRef(ref, (id) => collected.classLevels.some((c) => c.id === id))?.id ?? ref;
       return collected.classLevels.find((c) => c.id === id)?.level ?? 0;
     },
     abilityScore: () => 10,

@@ -126,8 +126,11 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
 
   const totalLevel = Math.max(build.levels?.length ?? 0, 0) || build.level || 0;
   const inertPicks = settleExpertise(content, collected, totalLevel);
+  // A short ref ("cleric") is the character's own class where two sources share the name.
+  const held = (id: string): boolean => collected.classLevels.some((c) => c.id === id);
+  const classOf = (ref: string): Element | undefined => content.classByRef(ref, held);
   const classLevelOf = (ref: string): number => {
-    const cls = content.classByRef(ref);
+    const cls = classOf(ref);
     const id = cls?.id ?? ref;
     return collected.classLevels.find((c) => c.id === id)?.level ?? 0;
   };
@@ -135,7 +138,7 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
   // A class table column at a class level: the character's own, or (for working out what a
   // class could learn at an earlier level) one it passed through.
   const tableAt = (ref: string, column: string, at?: number): number | undefined => {
-    const cls = content.classByRef(ref);
+    const cls = classOf(ref);
     if (!cls) return undefined;
     const level = at ?? classLevelOf(cls.id);
     if (!level) return undefined;
@@ -434,7 +437,7 @@ function baseFor(
   const spellcasting = path.match(/^spellcasting\.(.+)\.(dc|attack)$/);
   if (spellcasting) {
     const [, classRef, which] = spellcasting;
-    const cls = content.classByRef(classRef);
+    const cls = content.classByRef(classRef, (id) => collected.classLevels.some((c) => c.id === id));
     const sc = (cls as ClassElement | undefined)?.spellcasting;
     if (!cls || !sc) return undefined;
     const mod = engine.abilityMod(sc.ability);
@@ -1282,7 +1285,8 @@ function learnSteps(
   tableAt: (ref: string, column: string, level: number) => number | undefined,
 ): LearnStep[] {
   const total = sc.type === "known" ? sc.known : sc.type === "spellbook" ? sc.spellbook : undefined;
-  const mine = (ref: string): boolean => (content.classByRef(ref)?.id ?? ref) === cls.id;
+  // The class whose steps these are is a class the character has, so it is the preferred one.
+  const mine = (ref: string): boolean => (content.classByRef(ref, (id) => id === cls.id)?.id ?? ref) === cls.id;
   return Array.from({ length: level }, (_, i) => {
     const l = i + 1;
     const at: ExprContext = {

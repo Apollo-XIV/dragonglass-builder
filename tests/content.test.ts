@@ -284,6 +284,18 @@ describe("ContentIndex", () => {
     expect(index.classByRef("srd:class:monk")?.id).toBe("srd:class:monk");
     expect(index.classByRef("bard")).toBeUndefined();
   });
+
+  it("resolves a short key two sources share to the class preferred, else the first loaded", () => {
+    const index = ContentIndex.build([
+      source("core", [...kindDefs, { id: "core:kind:class", kind: "kind", name: "Class", source: "core", key: "class", label: "Class" }]),
+      source("srd", [book, { id: "srd:class:cleric", kind: "class", name: "Cleric", source: "srd", hitDie: "d8" }]),
+      source("hb", [homebook, { id: "hb:class:cleric", kind: "class", name: "Cleric", source: "hb", hitDie: "d8" }]),
+    ]);
+    expect(index.classByRef("cleric")?.id).toBe("srd:class:cleric");
+    expect(index.classByRef("cleric", (id) => id === "hb:class:cleric")?.id).toBe("hb:class:cleric");
+    expect(index.classByRef("cleric", () => false)?.id).toBe("srd:class:cleric");
+    expect(index.classByRef("hb:class:cleric", (id) => id === "srd:class:cleric")?.id).toBe("hb:class:cleric");
+  });
 });
 
 describe("requirements", () => {

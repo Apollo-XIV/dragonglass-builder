@@ -59,8 +59,11 @@ export class ContentIndex {
   private readonly statPaths = new Map<string, StatPathElement>();
   private readonly statPathPatterns: { re: RegExp; def: StatPathElement }[] = [];
   private readonly sourcebooks = new Map<string, SourcebookElement>();
-  /** Short class keys mapped to class element ids, for @level(monk) and @table. */
-  private readonly classKeys = new Map<string, string>();
+  /**
+   * Short class keys mapped to class element ids, for @level(monk) and @table. A key is shared
+   * when two sources each have a Cleric, so it keeps every id, in load order.
+   */
+  private readonly classKeys = new Map<string, string[]>();
   /**
    * Which ability each declared skill uses. `skills.*` is an open family like
    * `senses.*`: core declares the stat path, content declares its members, so the
@@ -181,8 +184,9 @@ export class ContentIndex {
           break;
         case "class": {
           const key = typeof element.key === "string" ? element.key : lastSegment(element.id);
-          if (!this.classKeys.has(key)) this.classKeys.set(key, element.id);
-          this.classKeys.set(element.id, element.id);
+          const ids = this.classKeys.get(key) ?? [];
+          if (!ids.includes(element.id)) this.classKeys.set(key, [...ids, element.id]);
+          this.classKeys.set(element.id, [element.id]);
           break;
         }
         case "skill": {
@@ -385,10 +389,14 @@ export class ContentIndex {
     return this.skillElements.get(key);
   }
 
-  /** Resolves "monk" or "srd:class:monk" to a class element. */
-  classByRef(ref: string): Element | undefined {
-    const id = this.classKeys.get(ref) ?? this.classKeys.get(ref.toLowerCase());
-    if (id) return this.elements.get(id);
+  /**
+   * Resolves "monk" or "srd:class:monk" to a class element. Where a short key names more than one
+   * class, the first that `prefer` accepts wins (a resolver prefers the one the character has
+   * levels in, so a 2024 Cleric's `@table(cleric, ...)` reads its own table), else the first loaded.
+   */
+  classByRef(ref: string, prefer?: (id: string) => boolean): Element | undefined {
+    const ids = this.classKeys.get(ref) ?? this.classKeys.get(ref.toLowerCase());
+    if (ids?.length) return this.elements.get((prefer && ids.find(prefer)) || ids[0]!);
     const direct = this.elements.get(ref);
     if (direct?.kind === "class") return direct;
     return undefined;

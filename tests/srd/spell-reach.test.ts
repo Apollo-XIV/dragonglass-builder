@@ -18,8 +18,8 @@ const SRD_52 = join(CONTENT_ROOT, "..", "..", "dragonglass-source-5e-srd-5.2");
 const has51 = existsSync(SRD_51);
 const has52 = existsSync(SRD_52);
 
-function caster(source: string, prefix: string) {
-  const content = indexFromDisk(source, join(CONTENT_ROOT, "core"));
+function caster(source: string | string[], prefix: string) {
+  const content = indexFromDisk(...[source].flat(), join(CONTENT_ROOT, "core"));
   return (levels: [string, number][], spells: SpellEntry[] = []) => {
     const taken = levels.flatMap(([cls, n]) =>
       Array.from({ length: n }, () => ({ class: `${prefix}:class:${cls}`, hp: "average" as const, choices: {} })),
@@ -111,3 +111,14 @@ describe.skipIf(!has52)("SRD 5.2 casters who swap on a level-up", () => {
   });
 });
 
+
+describe.skipIf(!has51 || !has52)("both SRDs loaded together", () => {
+  // Each source has a Cleric whose tables are read as `@table(cleric, ...)`, a short key the two share.
+  const cast = has51 && has52 ? caster([SRD_51, SRD_52], "srd24") : undefined!;
+
+  it("reads a 2024 Cleric's own table, not the 2014 one loaded first", () => {
+    const l = cast([["cleric", 1]]).limit("cleric");
+    expect(l.cantrips.cap).toBe(3);
+    expect(l.prepared.cap).toBe(4);
+  });
+});
