@@ -1,9 +1,7 @@
-/** Spells, equipment and details: the lists a character carries and the facts about it. */
+/** Equipment and details: what a character carries and the facts about it. Spells are `spells.tsx`. */
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { ResolvedCharacter } from "../../../../core/resolver/resolved";
-import { factsOf } from "../../../../core/content/facts";
-import type { ClassSpellLimits, Count } from "../../../../core/resolver/spell-limits";
 import type { InventoryFile } from "../../../../core/types";
 import type { CharacterStore } from "../../../character-store";
 import { chooseAvatar, importAvatar } from "../../../avatar-actions";
@@ -13,98 +11,16 @@ import { GlanceLine } from "../../item-glance";
 import { usePlugin, useStoreVersion } from "../../context";
 import { addInventoryItem, isStackable } from "../../../../core/index";
 import { useSheet } from "../../narrow/sheet";
-import { DetailBody, InfoRow, useDetail } from "../detail";
+import { DetailBody, useDetail } from "../detail";
 import { FacetPicker } from "../facet-picker";
 import { StartingEquipment } from "../starting-equipment";
 import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "../item-adapter";
 import { useBuilderFeatures } from "../features";
 import { characterFilterOf } from "../model";
-import { describePick, useSpellPicker } from "../spell-picker";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
 import { CurrencyFields, InventoryRows, ItemDetail } from "../../inventory-editor";
 import { InventoryTable } from "../../sheet-panels";
-
-function SpellCounts({ limits }: { limits: ClassSpellLimits }): ReactNode {
-  const part = (label: string, c: Count): string | null =>
-    c.cap === undefined ? null : `${c.used}/${c.cap} ${label}`;
-  const over = [limits.cantrips, limits.leveled].some((c) => c.cap !== undefined && c.used > c.cap);
-  const parts = [
-    part("cantrips", limits.cantrips),
-    part(limits.leveled.label, limits.leveled),
-    `up to level ${limits.maxSpellLevel}`,
-    limits.extras ? `${limits.extras} extra` : null,
-  ].filter(Boolean);
-  return (
-    <p className={over ? "dg-muted dg-warn" : "dg-muted"}>
-      {limits.name}: {parts.join(" · ")}
-    </p>
-  );
-}
-
-export function SpellsSection({
-  store,
-  character,
-}: {
-  store: CharacterStore;
-  character: ResolvedCharacter;
-}): ReactNode {
-  const features = useBuilderFeatures();
-  const openPicker = useSpellPicker(store);
-  const index = store.index;
-  const casting = character.spellcasting;
-  if (!casting || !index) return null;
-
-  return (
-    <>
-      {casting.limits.map((limits) => (
-        <SpellCounts key={limits.class} limits={limits} />
-      ))}
-      {casting.spells.map((spell) => (
-        <InfoRow
-          key={spell.id}
-          title={spell.name}
-          subtitle={`${spell.spellLevel === 0 ? "Cantrip" : `Level ${spell.spellLevel}`}${spell.extra ? " · Extra" : ""}${spell.innateOnly ? " · Innate" : ""}${spell.learned ? " · Learned" : ""}`}
-          text={spell.text}
-          facts={factsOf(spell.element)}
-        >
-          {features.rowEditing &&
-          !spell.learned &&
-          store.data.spells?.spells.some((entry) => entry.id === spell.id) ? (
-            <button
-              className="dg-row-remove"
-              aria-label={`Remove ${spell.name}`}
-              onClick={() =>
-                store.update("spells", {
-                  ...store.data.spells!,
-                  spells: store.data.spells!.spells.filter(
-                    (entry) => entry.id !== spell.id,
-                  ),
-                })
-              }
-            >
-              ×
-            </button>
-          ) : null}
-        </InfoRow>
-      ))}
-      {casting.classes.map((cls) => {
-        const limits = casting.limits.find((l) => l.class === cls.class)!;
-        return (
-          <div key={cls.class}>
-            <button className="dg-add-button" onClick={() => openPicker(cls)}>
-              <Icon name="plus" />
-              Add {cls.name} spells
-            </button>
-            {limits.extraPicks.map((pick, i) => (
-              <p key={i} className="dg-muted">{describePick(pick)}</p>
-            ))}
-          </div>
-        );
-      })}
-    </>
-  );
-}
 
 /** The facet picker over every item. Each row stages a quantity and an Add button writes it. */
 export function ItemPickerSheet({ store, close }: { store: CharacterStore; close: () => void }): ReactNode {

@@ -2,6 +2,7 @@
 
 import { type ReactNode } from "react";
 import { Icon } from "../../components";
+import { LevelSpellsLine } from "./spells";
 import { unverifiedNotes } from "../../../../core/content/provenance";
 import {
   changesStartingClass,
@@ -166,6 +167,8 @@ export function LevelCard({
           nameOf={nameOf}
         />
       ) : null}
+
+      {shown ? <LevelSpellsLine store={store} character={character} classId={level.class} classLevel={classLevel} /> : null}
 
       {(shown ? inactive : []).map((pick) => (
         <InactivePickRow

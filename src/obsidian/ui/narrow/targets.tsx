@@ -441,8 +441,11 @@ export function ReadRow({
   unverified,
   detail,
   actions,
+  warning,
 }: {
   title: string;
+  /** A line under the subtitle in the warning colour: what is wrong with the thing, said where it is. */
+  warning?: string;
   /** What a hold opens instead of the row's text: a view that edits. */
   detail?: (close: () => void) => ReactNode;
   /** Drawn after the text in the sheet a hold opens: what can be done with the thing read. */
@@ -511,6 +514,7 @@ export function ReadRow({
             {subtitle}
           </span>
         ) : null}
+        {warning ? <span className="dg-read-warning">{warning}</span> : null}
       </span>
       {children}
       {settings.infoButtons ? <InfoButton onClick={open} /> : null}

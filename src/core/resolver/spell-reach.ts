@@ -36,7 +36,10 @@ export interface SpellReach {
   /** Spells gained and spells that may be swapped at the current class level. */
   gain: number;
   swap: number;
-  /** The highest spell level whose reach is exceeded, when one is (level 1 is the total, reported elsewhere). */
+  /**
+   * The highest learnable spell level whose reach is exceeded, when one is. Level 1 is the total
+   * and a level above the ceiling is the spell's own fault; both are reported elsewhere.
+   */
   exceeded?: { level: number; held: number; reach: number };
 }
 
@@ -72,7 +75,10 @@ export function learnPlan(steps: LearnStep[], swapSpells: number, heldLevels: nu
     room.push(Math.max(0, least));
   }
   let exceeded: SpellReach["exceeded"];
-  for (let i = 8; i >= 1; i--)
+  // Above the ceiling the reach is nothing, and a spell there is a level too high, which is
+  // said of the spell itself (`spell-level-too-high`); this is only for levels it can learn.
+  const top = Math.min(9, last?.ceiling ?? 0);
+  for (let i = top - 1; i >= 1; i--)
     if (held[i]! > reach[i]!) {
       exceeded = { level: i + 1, held: held[i]!, reach: reach[i]! };
       break;

@@ -74,3 +74,10 @@ describe("swapsLeft", () => {
     expect(swapsLeft(1, 4, 4, ["a", "c"], now)).toEqual({ earned: 0, used: 1, left: -1 });
   });
 });
+
+describe("what the reach leaves to other checks", () => {
+  it("says nothing of a spell above the ceiling, which is the spell's own problem", () => {
+    // Warlock 2: pact level 1. A level 2 spell is too high, not past the reach.
+    expect(learnPlan(steps([2, 3], [1, 1]), 1, [2]).exceeded).toBeUndefined();
+  });
+});

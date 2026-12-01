@@ -9116,3 +9116,239 @@ body.dg-pane-resizing * {
   inset: 0 auto 0 0;
   background: var(--dg-accent);
 }
+
+/* ---------------------------------------------------------------------------
+ * The builder's Spells section: a card a class, its spells grouped by level under it.
+ * ------------------------------------------------------------------------- */
+
+.dg-spells-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dg-spc {
+  display: flex;
+  flex-direction: column;
+}
+/* The class's header is a tile: a fill, no outline. Folding it is the whole header. */
+.dg-layout .dg-spc-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  white-space: nowrap;
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius-m, 8px);
+  background: color-mix(in srgb, var(--text-normal) 5%, transparent);
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+}
+.dg-layout .dg-spc-head.dg-spc-toggle {
+  cursor: pointer;
+}
+.dg-layout .dg-spc-head.dg-spc-toggle:hover {
+  background: color-mix(in srgb, var(--text-normal) 8%, transparent);
+}
+.dg-spc.is-open > .dg-spc-head {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.dg-spc-name {
+  font-weight: 600;
+  font-size: var(--font-ui-medium, 15px);
+}
+.dg-spc-level {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.dg-spc-ability {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.dg-spc-stats {
+  display: inline-flex;
+  gap: 12px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.dg-spc-stat-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 400;
+}
+.dg-spc-fold {
+  color: var(--text-faint);
+  transition: transform 120ms ease;
+}
+.dg-spc:not(.is-open) .dg-spc-fold {
+  transform: rotate(-90deg);
+}
+.dg-spc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 4px;
+  border-radius: 0 0 var(--radius-m, 8px) var(--radius-m, 8px);
+  background: color-mix(in srgb, var(--text-normal) 2.5%, transparent);
+}
+.dg-spc-meters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+}
+.dg-spc-ceiling {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.dg-spc-ceiling .dg-spell-level {
+  color: var(--text-normal);
+}
+.dg-spc-line {
+  margin: 0;
+  font-size: var(--font-ui-smaller);
+}
+.dg-spc-levelup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-accent);
+  font-weight: 600;
+}
+.dg-spc-levelup .svg-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.dg-spc-actions .dg-add-button {
+  margin: 4px 0 6px;
+}
+.dg-spc-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.dg-spc-empty {
+  padding: 8px 14px;
+}
+
+/* A level's spells under a quiet heading: the glyph, the name, how many. */
+.dg-spell-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+.dg-spell-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px 4px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.dg-spell-group-glyph {
+  min-width: 1.4em;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dg-spell-group-count {
+  color: var(--text-faint);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dg-spell-group.is-extra .dg-spell-group-count {
+  font-style: italic;
+}
+
+/* What is wrong with a row, said on it. */
+.dg-read-warning {
+  display: block;
+  color: var(--text-warning);
+  font-size: 12px;
+}
+
+/* Prepare: the inventory's Equip, with the prepared mark. Remove: a real button, not a cross. */
+.dg-layout .dg-spell-prep.dg-spell-prep {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dg-layout .dg-spell-prep.dg-spell-prep.is-on {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+.dg-layout .dg-spell-prep.dg-spell-prep:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dg-layout .dg-spell-prep .svg-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.dg-layout .dg-spell-remove.dg-spell-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s, 6px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.dg-layout .dg-spell-remove.dg-spell-remove:hover {
+  background: color-mix(in srgb, var(--text-error) 12%, transparent);
+  color: var(--text-error);
+}
+.dg-layout .dg-spell-remove .svg-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* On a Levels card: what the level brought to learn, and the way to the picker. */
+.dg-level-spells {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.dg-level-spells .svg-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.dg-level-spells .dg-text-button {
+  margin-left: auto;
+}

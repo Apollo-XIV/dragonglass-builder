@@ -32,6 +32,7 @@ import { PlannedCard, projectProgression } from "../src/obsidian/ui/builder/sect
 import { progressionRows } from "../src/obsidian/ui/builder/progression";
 import { PickerBody } from "../src/obsidian/ui/builder/picker";
 import { SpellPickerSheet } from "../src/obsidian/ui/builder/spell-picker";
+import { SpellsSection } from "../src/obsidian/ui/builder/sections/spells";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { HpPanel } from "../src/obsidian/ui/hp-panel";
 import { RestPane } from "../src/obsidian/ui/rest-pane";
@@ -1318,5 +1319,21 @@ describe("the spell picker", () => {
   it("gives each row its level and an icon", () => {
     expect(html).toContain("dg-fp-icon");
     expect(html).toContain("dg-sp-glance-level");
+  });
+});
+
+describe("the builder's Spells section", () => {
+  const store = makeStore();
+  const html = render(createElement(SpellsSection, { store, character: store.resolved! }), store);
+
+  it("heads the class's spells with its card: DC, attack and counts", () => {
+    expect(html).toContain("dg-spc-head");
+    expect(html).toContain("Save DC");
+    expect(html).toContain("Prepare spells");
+  });
+
+  it("groups the spells by level", () => {
+    expect(html).toContain("dg-spell-group-head");
+    expect(html).toContain("Bless");
   });
 });

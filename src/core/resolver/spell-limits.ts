@@ -132,7 +132,7 @@ export function limitDiagnostics(
       out.push({
         severity: "warning",
         code: "spell-reach-exceeded",
-        message: `${l.name} ${cls.level} holds ${x.held} spells of level ${x.level} or higher; at most ${x.reach} ${x.reach === 1 ? "is" : "are"} possible`,
+        message: `${l.name} ${cls.level} holds ${x.held} spell${x.held === 1 ? "" : "s"} of level ${x.level} or higher; at most ${x.reach} ${x.reach === 1 ? "is" : "are"} possible`,
         subject: l.class,
       });
   }
