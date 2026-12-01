@@ -6,7 +6,7 @@
  * rather than a wrong one.
  */
 
-import type { Lead } from "./range-lead";
+import { rangeLead, type Lead } from "./range-lead";
 
 const COMPONENT_ICONS: [letter: RegExp, icon: string][] = [
   [/^V\b/, "dg-verbal"],
@@ -41,4 +41,44 @@ export function spellFlagLeads(spell: { concentration?: boolean; ritual?: boolea
     spell.ritual ? { icon: "dg-ritual", label: "Ritual" } : undefined,
   ];
   return leads.filter((l): l is Lead => !!l);
+}
+
+const ACTIVATION_ICONS: Record<string, string> = {
+  action: "dg-action",
+  "bonus action": "dg-bonus-action",
+  reaction: "dg-reaction",
+};
+
+/**
+ * A spell's casting time is prose. "1 action", "1 bonus action" and "1 reaction, which you
+ * take when..." lead with an icon; anything else ("1 minute", "1 action or 8 hours") stays
+ * written out. The sheet and screen readers get the whole text, trigger included.
+ */
+export function castingLead(castingTime: string | undefined): Lead | undefined {
+  const match = castingTime?.match(/^1 (action|bonus action|reaction)(,|$)/);
+  if (!castingTime || !match) return undefined;
+  return { icon: ACTIVATION_ICONS[match[1]!]!, label: castingTime, hint: `Casting time: ${castingTime}` };
+}
+
+/**
+ * Everything a spell row says before its own notes, the same wherever a spell is listed:
+ * the leads as icons, and what had no icon (a casting time of one minute, an odd range)
+ * as text.
+ */
+export function spellGlance(spell: {
+  castingTime?: string;
+  range?: string;
+  components?: string;
+  concentration?: boolean;
+  ritual?: boolean;
+}): { lead: Lead[]; rest: string[] } {
+  const casting = castingLead(spell.castingTime);
+  const range = rangeLead(spell.range);
+  const lead = [casting, range, componentsLead(spell.components), ...spellFlagLeads(spell)].filter(
+    (l): l is Lead => !!l,
+  );
+  const rest = [casting ? undefined : spell.castingTime, range ? undefined : spell.range].filter(
+    (t): t is string => !!t,
+  );
+  return { lead, rest };
 }

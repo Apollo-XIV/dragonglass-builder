@@ -1,15 +1,10 @@
 /** Spells, equipment and details: the lists a character carries and the facts about it. */
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { unverifiedNotes } from "../../../../core/content/provenance";
-import type {
-  ResolvedCharacter,
-  ResolvedSpellcastingClass,
-} from "../../../../core/resolver/resolved";
+import type { ResolvedCharacter } from "../../../../core/resolver/resolved";
 import { factsOf } from "../../../../core/content/facts";
-import { classSpellList } from "../../../../core/resolver/spell-list";
 import type { ClassSpellLimits, Count } from "../../../../core/resolver/spell-limits";
-import type { Element, ExtraSpellPick, InventoryFile, SpellEntry } from "../../../../core/types";
+import type { InventoryFile } from "../../../../core/types";
 import type { CharacterStore } from "../../../character-store";
 import { chooseAvatar, importAvatar } from "../../../avatar-actions";
 import { Avatar } from "../../avatar";
@@ -23,20 +18,12 @@ import { FacetPicker } from "../facet-picker";
 import { StartingEquipment } from "../starting-equipment";
 import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "../item-adapter";
 import { useBuilderFeatures } from "../features";
-import { characterFilterOf, inheritedFilterOf, sourceRefOf } from "../model";
-import { usePicker, usePickerSlot, type PickerOption } from "../picker";
+import { characterFilterOf } from "../model";
+import { describePick, useSpellPicker } from "../spell-picker";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
 import { CurrencyFields, InventoryRows, ItemDetail } from "../../inventory-editor";
 import { InventoryTable } from "../../sheet-panels";
-
-/** "Level 11: choose 1 spell of level 6" — what a class level unlocked outside its counts. */
-function describePick(pick: ExtraSpellPick): string {
-  const levels = pick.spellLevels?.length
-    ? ` of level ${pick.spellLevels.length > 1 ? `${Math.min(...pick.spellLevels)}–${Math.max(...pick.spellLevels)}` : pick.spellLevels[0]}`
-    : "";
-  return `Level ${pick.level}: choose ${pick.choose} spell${pick.choose === 1 ? "" : "s"}${levels}${pick.anyClass ? ", from any class" : ""}`;
-}
 
 function SpellCounts({ limits }: { limits: ClassSpellLimits }): ReactNode {
   const part = (label: string, c: Count): string | null =>
@@ -62,113 +49,11 @@ export function SpellsSection({
   store: CharacterStore;
   character: ResolvedCharacter;
 }): ReactNode {
-  const picker = usePicker();
-  const slot = usePickerSlot();
   const features = useBuilderFeatures();
-  const { plugin } = usePlugin();
+  const openPicker = useSpellPicker(store);
   const index = store.index;
   const casting = character.spellcasting;
   if (!casting || !index) return null;
-
-  // Read when a picker opens, not when this renders: the toggle can change between.
-  const enforcing = (): boolean => plugin.settings.enforceRequirements;
-  const known = new Set(casting.spells.map((s) => s.id));
-  const levelOf = (id: string): number => {
-    const level = (index.get(id) as { spellLevel?: number } | undefined)?.spellLevel;
-    return typeof level === "number" ? level : 0;
-  };
-
-  const write = (entries: SpellEntry[]): void => {
-    const file = store.data.spells ?? {
-      kind: "spells" as const,
-      schemaVersion: 1,
-      spells: [],
-    };
-    store.update("spells", { ...file, spells: [...file.spells, ...entries] });
-  };
-
-  const optionOf = (
-    spell: Element,
-    limits: ClassSpellLimits,
-    ceiling: number,
-  ): PickerOption => {
-    const level = typeof spell.spellLevel === "number" ? spell.spellLevel : 0;
-    const tooHigh = level > ceiling;
-    return {
-      id: spell.id,
-      name: spell.name,
-      text: typeof spell.text === "string" ? spell.text : undefined,
-      facts: factsOf(spell),
-      tag: index.abbreviation(spell.source),
-      source: sourceRefOf(index, spell.source),
-      group: level > 0 ? `Level ${level}` : "Cantrip",
-      bucket: level > 0 ? "leveled" : "cantrips",
-      allowed: !tooHigh,
-      unverified: unverifiedNotes(spell),
-      warnings: tooHigh
-        ? [`Level ${level}; ${limits.name} can learn up to level ${ceiling}`]
-        : undefined,
-    };
-  };
-
-  const add = (cls: ResolvedSpellcastingClass, limits: ClassSpellLimits): void =>
-    picker({
-      title: "Add spells",
-      subtitle: cls.name,
-      options: classSpellList(index, cls)
-        .filter((spell) => !known.has(spell.id))
-        .map((spell) => optionOf(spell, limits, limits.maxSpellLevel)),
-      buckets: {
-        cantrips: { label: "cantrips", ...limits.cantrips },
-        leveled: limits.leveled,
-      },
-      defaultFilter: inheritedFilterOf(index, cls.class),
-      selected: [],
-      count: Infinity,
-      search: features.pickerSearch,
-      enforce: enforcing(),
-      onCommit: (ids) =>
-        // A prepared caster chooses what to prepare, so a pick is a preparation.
-        write(
-          ids.map((id) => ({
-            id,
-            class: cls.class,
-            ...(cls.type === "prepared" && levelOf(id) > 0 ? { prepared: true } : {}),
-          })),
-        ),
-    });
-
-  /**
-   * Spells learned outside the class's progression: a scroll, a feat. They are kept
-   * apart so they never count against the class, and so levelling does not touch them.
-   * The class's own list is the default; some sources reach further.
-   */
-  const addExtra = (
-    cls: ResolvedSpellcastingClass,
-    limits: ClassSpellLimits,
-    anyClass: boolean,
-  ): void => {
-    // Mystic Arcanum-style picks are higher than anything the class has slots for.
-    const ceiling = Math.max(limits.maxSpellLevel, ...limits.extraPicks.flatMap((p) => p.spellLevels ?? []));
-    picker({
-      title: "Add extra spells",
-      subtitle: `${cls.name} · ${anyClass ? "any class" : "class list"}`,
-      options: (anyClass ? index.query({ kind: "spell" }) : classSpellList(index, cls))
-        .filter((spell) => !known.has(spell.id))
-        .map((spell) => ({ ...optionOf(spell, limits, ceiling), bucket: undefined })),
-      defaultFilter: inheritedFilterOf(index, cls.class),
-      selected: [],
-      count: Infinity,
-      search: features.pickerSearch,
-      enforce: enforcing(),
-      extra: {
-        label: anyClass ? "This class's list" : "Any class's list",
-        // The picker closes after this runs, so reopening has to wait for it.
-        onClick: () => setTimeout(() => slot.open(() => addExtra(cls, limits, !anyClass)), 0),
-      },
-      onCommit: (ids) => write(ids.map((id) => ({ id, class: cls.class, extra: true }))),
-    });
-  };
 
   return (
     <>
@@ -207,13 +92,9 @@ export function SpellsSection({
         const limits = casting.limits.find((l) => l.class === cls.class)!;
         return (
           <div key={cls.class}>
-            <button className="dg-add-button" onClick={() => slot.open(() => add(cls, limits))}>
+            <button className="dg-add-button" onClick={() => openPicker(cls)}>
               <Icon name="plus" />
               Add {cls.name} spells
-            </button>
-            <button className="dg-text-button" onClick={() => slot.open(() => addExtra(cls, limits, false))}>
-              <Icon name="plus" />
-              Add extra {cls.name} spells
             </button>
             {limits.extraPicks.map((pick, i) => (
               <p key={i} className="dg-muted">{describePick(pick)}</p>
@@ -221,7 +102,6 @@ export function SpellsSection({
           </div>
         );
       })}
-      {slot.node}
     </>
   );
 }

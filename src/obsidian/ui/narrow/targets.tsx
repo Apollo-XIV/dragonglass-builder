@@ -506,22 +506,7 @@ export function ReadRow({
           <span className="dg-read-subtitle">{meta}</span>
         ) : subtitle || lead?.length ? (
           <span className="dg-read-subtitle">
-            {(lead ?? []).map((l, i) => (
-              <Fragment key={l.label}>
-                {i > 0 ? <span aria-hidden="true"> · </span> : null}
-                <span className="dg-read-lead">
-                  {(typeof l.icon === "string" ? [l.icon] : l.icon).map((name) => (
-                    <Icon key={name} name={name} tooltip={iconHint(name, l)} />
-                  ))}
-                  {l.text ? (
-                    <span aria-hidden="true" aria-label={iconHint("", l)}>
-                      {l.text}
-                    </span>
-                  ) : null}
-                  <span className="dg-sr-only">{l.label}</span>
-                </span>
-              </Fragment>
-            ))}
+            <Leads lead={lead ?? []} />
             {lead?.length && subtitle ? <span aria-hidden="true"> · </span> : null}
             {subtitle}
           </span>
@@ -736,4 +721,24 @@ export function Pips({ total, filled }: { total: number; filled: number }): Reac
       ))}
     </span>
   );
+}
+
+/** A row's leads: icons, each with the short text it carries, dotted apart. */
+export function Leads({ lead }: { lead: readonly Lead[] }): ReactNode {
+  return lead.map((l, i) => (
+    <Fragment key={l.label}>
+      {i > 0 ? <span aria-hidden="true"> · </span> : null}
+      <span className="dg-read-lead">
+        {(typeof l.icon === "string" ? [l.icon] : l.icon).map((name) => (
+          <Icon key={name} name={name} tooltip={iconHint(name, l)} />
+        ))}
+        {l.text ? (
+          <span aria-hidden="true" aria-label={iconHint("", l)}>
+            {l.text}
+          </span>
+        ) : null}
+        <span className="dg-sr-only">{l.label}</span>
+      </span>
+    </Fragment>
+  ));
 }

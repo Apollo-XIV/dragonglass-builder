@@ -8848,3 +8848,271 @@ body.dg-pane-resizing * {
 .dg-log-rest-events .dg-log {
   margin-top: 4px;
 }
+
+/* ---------------------------------------------------------------------------
+ * Learning spells: the facet picker in toggle mode, under a header that stays put.
+ * ------------------------------------------------------------------------- */
+
+/* A row is a card, as a staged item's is: an outline, never a fill as well. */
+.dg-layout .dg-fp-line.is-toggle {
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px var(--size-4-2, 8px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.dg-layout .dg-fp-line.is-toggle + .dg-fp-line.is-toggle {
+  margin-top: 6px;
+}
+.dg-layout .dg-fp-line.is-toggle.is-on {
+  border-color: var(--dg-accent);
+}
+.dg-layout .dg-fp-line.is-toggle > .dg-fp-row.dg-fp-row {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  justify-content: flex-start;
+  text-align: left;
+}
+.dg-layout .dg-fp-line.is-toggle .dg-option-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: flex-start;
+}
+.dg-layout .dg-fp-line.is-toggle .dg-option-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What it cannot be yet is still worth reading, so it dims rather than goes. */
+.dg-layout .dg-fp-line.is-blocked > .dg-fp-row {
+  opacity: 0.6;
+}
+.dg-layout .dg-fp-note {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.3;
+}
+.dg-layout .dg-fp-note.is-warn {
+  color: var(--text-warning);
+}
+
+/* Learn: a tinted pill. Learned: the accent, with a check. One fill, no outline, either way. */
+.dg-layout .dg-fp-toggle.dg-fp-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 6.5rem;
+  justify-content: center;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--text-normal) 7%, transparent);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-weight: 600;
+  cursor: pointer;
+}
+.dg-layout .dg-fp-toggle.dg-fp-toggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-normal) 12%, transparent);
+}
+.dg-layout .dg-fp-toggle.dg-fp-toggle.is-on {
+  background: var(--dg-accent);
+  color: var(--text-on-accent);
+}
+.dg-layout .dg-fp-toggle.dg-fp-toggle.is-on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dg-accent) 85%, var(--text-normal));
+}
+.dg-layout .dg-fp-toggle.dg-fp-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dg-layout .dg-fp-toggle .svg-icon {
+  width: 1rem;
+  height: 1rem;
+}
+@container (max-width: 459px) {
+  .dg-layout .dg-fp-toggle.dg-fp-toggle {
+    min-width: 44px;
+    padding: 0;
+  }
+  .dg-layout .dg-fp-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 900px) {
+  .dg-layout .dg-fp-toggle.dg-fp-toggle {
+    min-height: 32px;
+  }
+}
+
+/* The button says it is held, so the row's own check would say it twice. */
+.dg-layout .dg-fp-line.is-toggle .dg-option.is-selected .dg-option-name::before {
+  content: none;
+}
+
+/* The glance: level glyph, then the leads every spell row shows, on one line cut short. */
+.dg-layout .dg-sp-glance {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-layout .dg-sp-glance .dg-read-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+.dg-layout .dg-sp-glance .svg-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.dg-layout .dg-sp-glance-level {
+  color: var(--text-normal);
+}
+.dg-layout .dg-fp-line.is-toggle .dg-fp-icon {
+  margin-right: 10px;
+}
+
+/* The header: what this class may still take, kept in view above the search. */
+.dg-layout .dg-fp-header {
+  flex: 0 0 auto;
+}
+.dg-layout .dg-learn-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--text-normal) 5%, transparent);
+}
+.dg-layout .dg-learn-head.is-over {
+  background: color-mix(in srgb, var(--text-warning) 12%, transparent);
+}
+.dg-layout .dg-learn-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dg-layout .dg-learn-ceiling {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.dg-layout .dg-learn-ceiling .dg-spell-level {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-learn-meters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.dg-layout .dg-learn-line {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.dg-layout .dg-learn-picks {
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.dg-layout .dg-learn-room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: var(--font-ui-smaller);
+}
+.dg-layout .dg-learn-room-label {
+  color: var(--text-muted);
+}
+.dg-layout .dg-learn-room-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.dg-layout .dg-learn-room-cell .dg-spell-level {
+  color: var(--text-muted);
+}
+.dg-layout .dg-learn-room-cell.is-full {
+  color: var(--text-faint);
+}
+.dg-layout .dg-learn-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dg-layout .dg-n-chip.dg-learn-switch {
+  min-height: 28px;
+  font-size: var(--font-ui-smaller);
+}
+.dg-layout .dg-n-chip.dg-learn-switch[aria-pressed="true"] {
+  background: var(--dg-accent);
+  border-color: transparent;
+  color: var(--text-on-accent);
+}
+
+/* Counts: a pip a spell, then the number. */
+.dg-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-ui-smaller);
+}
+.dg-meter-label {
+  color: var(--text-muted);
+}
+.dg-meter-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dg-meter.is-over .dg-meter-count {
+  color: var(--text-warning);
+}
+.dg-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.dg-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-normal) 20%, transparent);
+}
+.dg-pip.is-on {
+  background: var(--dg-accent);
+}
+.dg-pip.is-over {
+  background: var(--text-warning);
+}
+.dg-pips.is-bar {
+  position: relative;
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-normal) 14%, transparent);
+}
+.dg-pips-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--dg-accent);
+}

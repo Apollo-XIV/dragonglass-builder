@@ -31,6 +31,7 @@ import { upcomingStaged } from "../src/obsidian/ui/builder/model";
 import { PlannedCard, projectProgression } from "../src/obsidian/ui/builder/sections/planned";
 import { progressionRows } from "../src/obsidian/ui/builder/progression";
 import { PickerBody } from "../src/obsidian/ui/builder/picker";
+import { SpellPickerSheet } from "../src/obsidian/ui/builder/spell-picker";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { HpPanel } from "../src/obsidian/ui/hp-panel";
 import { RestPane } from "../src/obsidian/ui/rest-pane";
@@ -1294,5 +1295,28 @@ describe("the rolled field", () => {
     expect(html(12)).not.toContain("outside");
     expect(html(40)).toContain("5d4 rolls 5–20; 40 is outside that.");
     expect(html(12)).toContain('value="12"');
+  });
+});
+
+describe("the spell picker", () => {
+  const store = makeStore();
+  const html = render(createElement(SpellPickerSheet, { store, classId: "srd:class:paladin", close: () => {} }), store);
+
+  it("heads the list with what the class may still take", () => {
+    expect(html).toContain("Preparing for");
+    expect(html).toContain("Paladin 5");
+    expect(html).toContain("Castable now");
+    expect(html).toContain("Extra spells");
+  });
+
+  it("toggles a held spell both ways, like equipping", () => {
+    // Bless is prepared: its button is pressed and says so.
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Prepared<\/span><span class="dg-sr-only"> Bless/);
+    expect(html).toContain(">Prepare</span>");
+  });
+
+  it("gives each row its level and an icon", () => {
+    expect(html).toContain("dg-fp-icon");
+    expect(html).toContain("dg-sp-glance-level");
   });
 });

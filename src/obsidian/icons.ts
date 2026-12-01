@@ -161,6 +161,15 @@ const ALIASES: Record<string, string> = {
   "dg-school-evocation": "wand-sparkles",
   "dg-school-illusion": "venetian-mask",
   "dg-school-transmutation": "refresh-cw",
+
+  // Learning and preparing.
+  "dg-spell": "sparkles",
+  "dg-learn": "plus",
+  "dg-learned": "check",
+  "dg-prepared": "bookmark-check",
+  "dg-always-prepared": "pin",
+  "dg-spellbook": "book-open",
+  "dg-swap": "arrow-left-right",
 };
 
 /** Aliases drawn turned, so no view has to remember to turn them. */

@@ -1,8 +1,9 @@
 /**
- * A picker for long lists that are added to rather than chosen from: items now, spells
- * next. Rows are sized to their content, a tap adds one and puts a quantity stepper on
- * the row, and every add is reported at once, so there is no count and no Done. What is
- * specific to a list (its rows, what they read as, its facets) comes in as props.
+ * A picker for long lists that are added to rather than chosen from: items and spells.
+ * Rows are sized to their content, a tap adds one and puts a quantity stepper on the row,
+ * and every add is reported at once, so there is no count and no Done. What is specific to
+ * a list (its rows, what they read as, its facets) comes in as props. A spell is held once,
+ * so spells use the toggle mode: the row's button takes it and lets it go, like equipping.
  *
  * The component owns only the browsing: search, facet filters and how much of the list
  * is drawn. What has been added is the caller's, so the same picker can write to a store
@@ -60,6 +61,20 @@ export interface FacetPickerProps<Row> {
   sourceOf?: (row: Row) => string | undefined;
   /** Drawn at the end of the search row: a list's own extra action. */
   trailing?: ReactNode;
+  /** Drawn above the search and kept in view: what the list is being chosen against. */
+  header?: ReactNode;
+  /**
+   * Toggle mode: each row is held or not, and its button flips it. A tap on the row reads
+   * it, as in staged mode. `note` is a line under the row's meta: why it cannot be taken
+   * (`disabled` when that is a hard limit), or what it already is ("Known as Wizard").
+   */
+  toggle?: {
+    isOn: (row: Row) => boolean;
+    onToggle: (row: Row) => void;
+    note?: (row: Row) => { text: string; disabled?: boolean; tone?: "warn" | "muted" } | undefined;
+    /** What the button says: "Learn" and "Learned", "Prepare" and "Prepared". */
+    labels: { off: string; on: string };
+  };
   close: () => void;
 }
 
@@ -106,7 +121,8 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   };
 
   return (
-    <div className="dg-fp">
+    <div className={props.toggle ? "dg-fp is-toggle" : "dg-fp"}>
+      {props.header ? <div className="dg-fp-header">{props.header}</div> : null}
       <div className="dg-picker-search">
         <div className="dg-fp-searchrow">
           <input
@@ -183,6 +199,16 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
             onAdd={() => props.onAdd(row)}
             onStep={(d) => props.onStep(row, d)}
             onRead={props.onRead ? () => props.onRead!(row) : undefined}
+            toggle={
+              props.toggle
+                ? {
+                    on: props.toggle.isOn(row),
+                    flip: () => props.toggle!.onToggle(row),
+                    note: props.toggle.note?.(row),
+                    labels: props.toggle.labels,
+                  }
+                : undefined
+            }
             staged={
               props.onAddMany
                 ? {
@@ -208,7 +234,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
         ) : null}
       </div>
 
-      {!single && !props.onAddMany && addedRows.length > 0 ? (
+      {!single && !props.onAddMany && !props.toggle && addedRows.length > 0 ? (
         <div className="dg-fp-strip" aria-label="Added">
           {addedRows.map(([id, n]) => {
             const row = byId.get(id);
@@ -250,6 +276,7 @@ function FacetRow({
   count,
   single,
   staged,
+  toggle,
   onAdd,
   onStep,
   onRead,
@@ -257,6 +284,12 @@ function FacetRow({
   name: string;
   source?: string;
   icon?: string;
+  toggle?: {
+    on: boolean;
+    flip: () => void;
+    note?: { text: string; disabled?: boolean; tone?: "warn" | "muted" };
+    labels: { off: string; on: string };
+  };
   staged?: {
     quantity: number;
     owned: number;
@@ -271,14 +304,23 @@ function FacetRow({
   onStep: (delta: 1 | -1) => void;
   onRead?: () => void;
 }): ReactNode {
-  const lit = !staged && count > 0;
+  const reads = !!staged || !!toggle;
+  const lit = toggle ? toggle.on : !staged && count > 0;
   const className = lit ? "dg-option dg-fp-row is-selected" : "dg-option dg-fp-row";
-  const { handlers } = useHold({ onTap: staged ? (onRead ?? (() => {})) : onAdd, onHold: onRead, className });
+  const { handlers } = useHold({ onTap: reads ? (onRead ?? (() => {})) : onAdd, onHold: onRead, className });
   // In a desktop panel a tap that adds can't also read, so reading is a right-click, the
   // desktop's hold, or the chevron at the row's end. A phone holds.
   const docked = useInDock();
-  const drill = docked && !staged ? onRead : undefined;
-  const line = ["dg-fp-line", staged ? "is-staged" : "", staged && staged.owned > 0 ? "is-owned" : ""]
+  const drill = docked && !reads ? onRead : undefined;
+  const blocked = !!toggle && !toggle.on && !!toggle.note?.disabled;
+  const line = [
+    "dg-fp-line",
+    staged ? "is-staged" : "",
+    staged && staged.owned > 0 ? "is-owned" : "",
+    toggle ? "is-toggle" : "",
+    toggle?.on ? "is-on" : "",
+    blocked ? "is-blocked" : "",
+  ]
     .filter(Boolean)
     .join(" ");
   // While the field is being typed in it may be empty or zero; the row only takes a whole number from 1.
@@ -305,8 +347,23 @@ function FacetRow({
             {staged && staged.owned > 0 ? <span className="dg-fp-owned"> ×{staged.owned}</span> : null}
           </span>
           {meta ? <span className="dg-fp-meta">{meta}</span> : null}
+          {toggle?.note ? (
+            <span className={toggle.note.tone === "warn" ? "dg-fp-note is-warn" : "dg-fp-note"}>{toggle.note.text}</span>
+          ) : null}
         </span>
       </button>
+      {toggle ? (
+        <button
+          className={toggle.on ? "dg-fp-toggle is-on" : "dg-fp-toggle"}
+          aria-pressed={toggle.on}
+          disabled={blocked || (toggle.on && !!toggle.note?.disabled)}
+          onClick={toggle.flip}
+        >
+          <Icon name={toggle.on ? "dg-learned" : "dg-learn"} />
+          <span className="dg-fp-toggle-label">{toggle.on ? toggle.labels.on : toggle.labels.off}</span>
+          <span className="dg-sr-only"> {name}</span>
+        </button>
+      ) : null}
       {staged ? (
         <div className="dg-fp-controls">
           {/* Where the card is wide the stepper shows; where it is not, a field takes its place. */}
@@ -347,7 +404,7 @@ function FacetRow({
           </button>
         </div>
       ) : null}
-      {!single && !staged && count > 0 ? (
+      {!single && !staged && !toggle && count > 0 ? (
         <span className="dg-fp-stepper">
           <button className="dg-fp-step" onClick={() => onStep(-1)}>
             −<span className="dg-sr-only"> one {name}</span>

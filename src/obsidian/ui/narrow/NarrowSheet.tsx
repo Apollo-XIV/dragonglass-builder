@@ -30,7 +30,7 @@ import { useToast } from "./toast";
 import { ArmourTile, InitiativeTile, ProficiencyTile, SpeedTile } from "../stat-tiles";
 import { ChipRow } from "../builder/chips";
 import { rangeLead, type Lead } from "../range-lead";
-import { componentsLead, spellFlagLeads } from "../spell-leads";
+import { castingLead, componentsLead, spellFlagLeads } from "../spell-leads";
 import { SpellLevel } from "../spell-level";
 import { CastBox, HoldReadTarget, HoldRollTarget, ReadRow, ResourcePill, RollBox, usePoolControls } from "./targets";
 import { slotFor } from "../../../core/state/cast";
@@ -258,17 +258,6 @@ const ACTIVATION_LEADS: Record<string, Lead> = {
   "bonus-action": { icon: "dg-bonus-action", label: "Bonus action" },
   reaction: { icon: "dg-reaction", label: "Reaction" },
 };
-
-/**
- * A spell's casting time is prose. "1 action", "1 bonus action" and "1 reaction, which you
- * take when..." lead with an icon; anything else ("1 minute", "1 action or 8 hours") stays
- * written out. The sheet and screen readers get the whole text, trigger included.
- */
-function castingLead(castingTime: string | undefined): Lead | undefined {
-  const match = castingTime?.match(/^1 (action|bonus action|reaction)(,|$)/);
-  if (!castingTime || !match) return undefined;
-  return { icon: ACTIVATION_LEADS[match[1].replace(" ", "-")].icon, label: castingTime, hint: `Casting time: ${castingTime}` };
-}
 
 const schoolName = (school: string): string => `${school.charAt(0).toUpperCase()}${school.slice(1)}`;
 
