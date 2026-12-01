@@ -1,6 +1,19 @@
 # Spellcasting: learning, preparing and casting
 
-Status: **draft for review**, on branch `spellcasting-overhaul`. Nothing here is built yet.
+Status: **built** on branch `spellcasting-overhaul`, steps 1 to 5 of section 8. Where the build
+differs from the text below:
+
+- The room per spell level is a row in the picker's header ("Room I 6 · II 2") rather than a
+  suffix on the Level facet's chips, and `room(n)` is the least room at any level up to `n` (adding
+  a 3rd-level spell needs room at 1st and 2nd as well), not `reach(n) − held(≥ n)` alone.
+- `spell-reach-exceeded` is raised only for spell levels the class can learn; a spell above the
+  ceiling is `spell-level-too-high`, said once, on its own row.
+- Under enforcement, a saved leveled spell cannot be let go of without a swap (a book never lets
+  go); cantrips are not held to this, since nothing yet says which classes swap them.
+- `swap.cantrips` is in the schema but the converter does not write it yet (5etools carries it
+  only in prose), and the prepare sheet has no Cantrips group.
+- The sheet's unprepared spells fold under "Not prepared" rather than "Spellbook", since a
+  Cleric's are not in a book.
 
 This spec covers how a character learns spells in the builder, prepares them on the sheet,
 and how the plugin works out what a character may still learn. It builds on

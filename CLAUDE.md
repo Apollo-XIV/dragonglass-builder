@@ -325,6 +325,14 @@ alone. `addLevel` applies and consumes the queue; `removeLevel` demotes that lev
 picks back into it. A class's class level is how many `levels` entries it has, which is
 why nothing renumbers. See `src/core/resolver/levels.ts`.
 
+**What a caster may learn is a reach, not a total** (`core/resolver/spell-reach.ts`). For each
+spell level, the most spells of that level or higher the class could have come to hold: the
+spells gained plus the swaps allowed (`spellcasting.swap`) at the class levels where that level
+was already learnable. It is worked out from the class's tables and the levels in `build`, so
+the spells file stays a flat list with no history. Each class learns to its **own** slot table's
+ceiling, never the multiclass one. The builder's swap budget compares the session's working copy
+with `store.editBase`. See `docs/specs/spellcasting-spec.md`.
+
 **Explaining a number.** `resolver/explain.ts` turns a stat's recorded contributions
 into the lines a roll sheet prints, and `resolver/attacks.ts` assembles weapon attacks
 from equipped items — the one reading the resolver doesn't do itself. Both are in core
