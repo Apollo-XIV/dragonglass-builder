@@ -2097,35 +2097,25 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 
 /* -- Message log --------------------------------------------------------- */
 
-/* Every toast so far, in a panel floating over the page on the right, the page
- * dimmed behind it. A tap on the dimmed page closes it. */
-.dg-msglog-overlay {
+/* No panel: the page dims and the toasts stack over it where a toast appears,
+ * newest at the top, with the field floating at the bottom. Between the cards is
+ * the dimmed page, and a tap there closes it. */
+.dg-msglog {
   position: absolute;
   inset: 0;
   z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-4);
 }
 
 .dg-msglog-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.55);
   animation: dg-msglog-fade 180ms ease;
-}
-
-.dg-msglog {
-  position: absolute;
-  top: var(--size-4-3);
-  right: var(--size-4-3);
-  bottom: var(--size-4-3);
-  left: var(--size-4-3);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-l);
-  background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.2);
-  animation: dg-msglog-open 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @keyframes dg-msglog-fade {
@@ -2134,63 +2124,38 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   }
 }
 
-@keyframes dg-msglog-open {
-  from {
-    transform: translateX(32px);
-    opacity: 0;
-  }
+/* The toast column: the toast layer's width and place, scrolling. Padding gives the
+ * cards' shadows room inside the scroll box's clip. */
+.dg-msglog-list,
+.dg-msglog-field {
+  position: relative;
+  width: 100%;
+  max-width: 32rem;
 }
 
-.dg-msglog-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--size-4-2) var(--size-4-2) var(--size-4-2) var(--size-4-4);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.dg-msglog-title {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  font-weight: 600;
-}
-
-.dg-msglog-title .dg-icon,
-.dg-msglog-button .dg-icon {
-  display: flex;
-}
-
-.dg-layout .dg-msglog-close {
-  display: grid;
-  place-items: center;
-  padding: var(--size-4-2);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-}
-
-.dg-layout .dg-msglog-close:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-/* Newest at the top. Scroll anchoring (the browser's own) keeps a reader who has
- * scrolled down to something older looking at it while arrivals grow the top. */
+/* The padding is taken back out of the margin, so the cards line up with a live toast. */
 .dg-msglog-list {
   flex: 1;
   min-height: 0;
-  margin: 0;
-  padding: var(--size-4-3) var(--size-4-4);
+  width: calc(100% + 2 * var(--size-4-2));
+  max-width: calc(32rem + 2 * var(--size-4-2));
+  margin: calc(-1 * var(--size-4-2)) calc(-1 * var(--size-4-2)) 0;
+  padding: var(--size-4-2) var(--size-4-2) var(--size-4-4);
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-2);
+  gap: var(--size-4-3);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+  animation: dg-msglog-fade 180ms ease;
 }
 
 .dg-msglog-empty {
+  align-self: center;
+  padding: var(--size-4-2) var(--size-4-4);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary-alt);
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   text-align: center;
@@ -2202,54 +2167,50 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   gap: 2px;
 }
 
-/* The toast as it was, settled onto the page: no shadow, no drop-in, the list's
- * width rather than its own. */
+/* The toast as it was, still a toast, only not dropping in again. */
 .dg-layout .dg-msglog-entry .dg-toast {
   width: 100%;
   min-width: 0;
   max-width: none;
-  background: var(--background-secondary);
-  box-shadow: none;
   animation: none;
 }
 
+/* On the dimmed page, so light whatever the theme. */
 .dg-msglog-time {
   align-self: flex-end;
+  padding-right: var(--size-4-1);
   font-size: var(--font-ui-smaller);
-  color: var(--text-faint);
+  color: rgba(255, 255, 255, 0.7);
   font-variant-numeric: tabular-nums;
 }
 
-/* A toast fired while the log is open arrives as a toast: it drops in at the top
- * with the toast's own motion and shadow, then settles into the list. */
+/* A toast fired while the log is open arrives the way a toast does: dropping in, at the top. */
 .dg-layout .dg-msglog-entry.is-arriving .dg-toast {
-  animation:
-    dg-drop 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    dg-msglog-settle 600ms ease-out;
-}
-
-@keyframes dg-msglog-settle {
-  from {
-    background: var(--background-secondary-alt);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  }
+  animation: dg-drop 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dg-msglog,
   .dg-msglog-scrim,
+  .dg-msglog-list,
   .dg-layout .dg-msglog-entry.is-arriving .dg-toast {
     animation: none;
   }
 }
 
 .dg-msglog-field {
-  padding: var(--size-4-2) var(--size-4-4) var(--size-4-3);
-  border-top: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
 }
 
 .dg-layout .dg-msglog-input {
   width: 100%;
+  height: auto;
+  padding: var(--size-4-3) var(--size-4-4);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary-alt);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
 .dg-layout .dg-msglog-input.is-invalid {
@@ -2257,7 +2218,11 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 }
 
 .dg-msglog-error {
-  margin: 0 0 var(--size-4-1);
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary-alt);
   color: var(--text-error);
   font-size: var(--font-ui-smaller);
 }
@@ -4522,15 +4487,22 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   max-width: 24rem;
 }
 
-/* The message log is a right-hand panel over the sheet, full height, rather than
- * the whole pane; the layout is what it is placed against. */
+/* The message log's column follows the toasts to the top right corner, at their
+ * widest; the layout is what the dimmed page covers. */
 .dg-layout[data-layout="desktop"] {
   position: relative;
 }
 
 .dg-layout[data-layout="desktop"] .dg-msglog {
-  left: auto;
-  width: min(24rem, calc(100% - 2 * var(--size-4-3)));
+  align-items: flex-end;
+}
+
+.dg-layout[data-layout="desktop"] .dg-msglog-list {
+  max-width: calc(24rem + 2 * var(--size-4-2));
+}
+
+.dg-layout[data-layout="desktop"] .dg-msglog-field {
+  max-width: 24rem;
 }
 
 /* ==========================================================================

@@ -2,7 +2,9 @@
  * The message log: every toast this character has shown, oldest first, with a
  * field at the bottom that rolls typed dice or leaves a note. Belongs to neither
  * layout: the narrow sheet opens it from under the rail, the desktop sheet from
- * its header, and both get this same panel, floating on the right over a scrim.
+ * its header. There is no panel: the page dims and the toasts stack over it where
+ * toasts appear, with the field floating at the bottom. A tap on the dimmed page
+ * closes it.
  *
  * Nothing here writes to the log. A typed roll or a note is a toast like any
  * other, and `ToastHost` both records it and, while the log is open, holds it
@@ -19,7 +21,6 @@ import {
   type RolledExpression,
 } from "../../core/roller";
 import type { ToastLogEntry } from "../toast-log";
-import { Icon } from "./components";
 import { StoreContext, useToastLog } from "./context";
 import { UI } from "./narrow/constants";
 import { useHaptics, useShell } from "./narrow/platform";
@@ -71,28 +72,22 @@ function MessageLogPane({ focusOnOpen, onClose }: { focusOnOpen: boolean; onClos
   }, [onClose]);
 
   return (
-    <div className="dg-msglog-overlay">
+    <div className="dg-msglog" role="dialog" aria-label="Message log">
       <div className="dg-msglog-scrim" onClick={onClose} />
-      <div className="dg-msglog" role="dialog" aria-label="Message log">
-        <header className="dg-msglog-head">
-          <span className="dg-msglog-title">
-            <Icon name="dg-message-log" />
-            Log
-          </span>
-          <button type="button" className="dg-msglog-close" onClick={onClose}>
-            <Icon name="x" />
-            <span className="dg-sr-only">Close the log</span>
-          </button>
-        </header>
-        <ol className="dg-msglog-list">
-          {newestFirst.length ? (
-            newestFirst.map((entry) => <LogEntry key={entry.id} entry={entry} arriving={entry.id >= firstNew} />)
-          ) : (
-            <li className="dg-msglog-empty">Nothing yet. Roll something below, like d20+@prof, or write a note.</li>
-          )}
-        </ol>
-        <RollField focusOnOpen={focusOnOpen} />
-      </div>
+      {/* Clicks between the cards land on the list itself, and close like the scrim. */}
+      <ol
+        className="dg-msglog-list"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+        {newestFirst.length ? (
+          newestFirst.map((entry) => <LogEntry key={entry.id} entry={entry} arriving={entry.id >= firstNew} />)
+        ) : (
+          <li className="dg-msglog-empty">Nothing yet. Roll something below, like d20+@prof, or write a note.</li>
+        )}
+      </ol>
+      <RollField focusOnOpen={focusOnOpen} />
     </div>
   );
 }

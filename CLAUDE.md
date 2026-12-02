@@ -56,9 +56,9 @@ src/obsidian/        the plugin
   ui/                React
   ui/hp-panel.tsx    the HP vial, register and calc; belongs to neither layout
   ui/rest-pane.tsx   the rest pane, opened as a sheet; its rules are core/state/rest.ts
-  ui/message-log.tsx every toast so far (store.toasts), newest first, in a panel over a
-                     scrim, and a field that rolls or notes; while it is open ToastHost
-                     sends toasts into it instead of the toast position
+  ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
+                     first over the dimmed page, and a field that rolls or notes; while it
+                     is open ToastHost sends toasts into it instead of the toast position
   ui/builder/        the builder, for both layouts: sections, picker, change confirmation,
                      session and drafts, the feature flags, the registry that lists sections
   ui/builder/reorder/  dragging levels: the pure state machine, the list, the fold override
