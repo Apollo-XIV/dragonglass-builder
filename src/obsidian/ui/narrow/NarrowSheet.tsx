@@ -170,7 +170,6 @@ export function OverviewSection({ store, character }: { store: CharacterStore; c
       <div className="dg-n-chips">
         <StatusChips store={store} character={character} />
       </div>
-      <RestButton store={store} />
       <div className="dg-d-cluster dg-n-stat-cluster">
         <SpeedTile character={character} Read={HoldReadTarget} />
         <ArmourTile character={character} Read={HoldReadTarget} />
@@ -194,18 +193,32 @@ export function OverviewSection({ store, character }: { store: CharacterStore; c
           ))}
         </div>
       ) : null}
+
+      <OverviewActions store={store} character={character} />
     </>
   );
 }
 
-/** A placeholder home for Rest until the narrow layout's Inspiration and Log find theirs. */
-function RestButton({ store }: { store: CharacterStore }): ReactNode {
+/** The overview's closing row: the things done between scenes rather than in a turn. */
+function OverviewActions({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
   const openRest = useRestPane(store);
+  const inspired = character.status.inspiration;
   return (
-    <button className="dg-sheet-button dg-n-rest" onClick={openRest}>
-      <Icon name="dg-rest" />
-      Rest
-    </button>
+    <div className="dg-n-overview-actions">
+      <button type="button" className="dg-n-overview-action" onClick={openRest}>
+        <Icon name="dg-rest" />
+        Rest
+      </button>
+      <button
+        type="button"
+        className={inspired ? "dg-n-overview-action is-inspired" : "dg-n-overview-action"}
+        aria-pressed={inspired}
+        onClick={() => store.appendEvents(event("inspiration", { value: !inspired }))}
+      >
+        <Icon name="sparkles" />
+        {inspired ? "Inspired" : "Inspiration"}
+      </button>
+    </div>
   );
 }
 

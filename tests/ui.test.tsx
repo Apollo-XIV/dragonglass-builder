@@ -614,8 +614,10 @@ describe("the narrow layout", () => {
     store,
   );
 
-  it("has one Rest button where the two rest buttons were", () => {
-    expect(html).toContain("dg-n-rest");
+  it("closes the overview with Rest and Inspiration, and one Rest button where the two were", () => {
+    expect(html).toContain("dg-n-overview-actions");
+    expect(html).toMatch(/dg-n-overview-action"[^>]*>.*?Rest</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>.*?Inspiration</);
     expect(html).not.toContain(">Short rest<");
     expect(html).not.toContain(">Long rest<");
   });

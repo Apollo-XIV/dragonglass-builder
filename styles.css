@@ -2890,6 +2890,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 .dg-n-ability-block,
 .dg-n-stat-cluster,
 .dg-n-chips,
+.dg-n-overview-actions,
 .dg-d-menu-portal,
 .dg-rest {
   /* One spacing scale. Every gap and padding in the layout is one of these. */
@@ -8882,12 +8883,46 @@ body.dg-pane-resizing * {
   transform: scale(0.99);
 }
 
-/* The narrow layout's placeholder way in, until Rest has a proper home there. */
-.dg-layout .dg-sheet-button.dg-n-rest {
-  display: inline-flex;
+/* The narrow overview's closing row, Rest and Inspiration: two tiles on the page,
+ * the stat cluster's surface and radius, with inspiration filled in accent when held
+ * so it reads as on or off at a glance. */
+.dg-n-overview-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--d-gap-tight);
+  padding: var(--d-gap) 0 var(--size-4-2);
+}
+
+.dg-layout .dg-n-overview-action {
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--size-4-2);
-  margin: var(--size-4-2) 0;
+  height: 48px;
+  padding: 0 var(--size-4-3);
+  border: 1px solid transparent;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.dg-layout .dg-n-overview-action:active {
+  transform: scale(0.98);
+}
+
+.dg-layout .dg-n-overview-action .svg-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dg-layout .dg-n-overview-action.is-inspired {
+  background: var(--d-accent);
+  color: var(--text-on-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
