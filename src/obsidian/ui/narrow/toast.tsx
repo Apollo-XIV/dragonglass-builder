@@ -7,6 +7,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { StoreContext } from "../context";
 import { UI } from "./constants";
 
 export interface ToastSpec {
@@ -33,6 +34,8 @@ export function useToast(): ToastController {
 export function ToastHost({ children }: { children: ReactNode }): ReactNode {
   const [toast, setToast] = useState<{ spec: ToastSpec; key: number } | undefined>();
   const timer = useRef(0);
+  // Optional, so a host outside a character still shows toasts; it just keeps no history.
+  const store = useContext(StoreContext);
 
   const dismiss = useCallback((): void => {
     if (timer.current) window.clearTimeout(timer.current);
@@ -43,6 +46,7 @@ export function ToastHost({ children }: { children: ReactNode }): ReactNode {
   const controller = useMemo<ToastController>(
     () => ({
       show: (spec) => {
+        store?.toasts.record(spec);
         if (timer.current) window.clearTimeout(timer.current);
         // A new key restarts the slide-in, so a second roll reads as a new toast
         // rather than a number changing in place.
@@ -50,7 +54,7 @@ export function ToastHost({ children }: { children: ReactNode }): ReactNode {
         timer.current = window.setTimeout(() => setToast(undefined), UI.toastDuration);
       },
     }),
-    [],
+    [store],
   );
 
   useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);

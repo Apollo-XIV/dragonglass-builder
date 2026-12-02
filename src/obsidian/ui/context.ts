@@ -2,6 +2,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import type { App, Component } from "obsidian";
 import type DragonglassPlugin from "../../main";
 import type { CharacterStore } from "../character-store";
+import type { ToastLogEntry } from "../toast-log";
 
 export interface PluginContextValue {
   plugin: DragonglassPlugin;
@@ -39,4 +40,15 @@ export function useStore(): CharacterStore {
   if (!store) throw new Error("StoreContext is missing");
   useStoreVersion(store);
   return store;
+}
+
+/** The character's toast history, oldest first; re-renders only when a toast is shown. */
+export function useToastLog(): readonly ToastLogEntry[] {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error("StoreContext is missing");
+  return useSyncExternalStore(
+    (onChange) => store.toasts.subscribe(onChange),
+    () => store.toasts.entries,
+    () => store.toasts.entries,
+  );
 }

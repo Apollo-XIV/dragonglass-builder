@@ -35,6 +35,7 @@ import {
   type CharacterPaths,
   type DetailsDocument,
 } from "./character-files";
+import { ToastLog } from "./toast-log";
 
 export interface CharacterData {
   sheet?: SheetFile;
@@ -73,6 +74,8 @@ export class CharacterStore {
   idProblems: string[] = [];
   /** Bumped on every change, so React can subscribe without deep comparison. */
   version = 0;
+  /** Every toast shown for this character, so a missed one can be read again. */
+  readonly toasts = new ToastLog();
   /** Unflushed changes, so a view can warn before closing. */
   get dirty(): boolean {
     return this.pending.size > 0;
