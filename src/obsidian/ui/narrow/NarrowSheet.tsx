@@ -26,6 +26,8 @@ import { useNarrowSettings } from "./context";
 import { Rail } from "./rail";
 import { NarrowScroller, type SectionSpec } from "./scroller";
 import { useToast } from "./toast";
+import { useHaptics } from "./platform";
+import { UI } from "./constants";
 import { ArmourTile, InitiativeTile, ProficiencyTile, SpeedTile } from "../stat-tiles";
 import { ChipRow } from "../builder/chips";
 import { rangeLead, type Lead } from "../range-lead";
@@ -134,17 +136,25 @@ export function NarrowSheet({
 
   return (
     <NarrowScroller sections={sections}>
-      <Rail sections={sections} badge={character.status.inspiration ? <InspirationBadge /> : undefined} />
+      <Rail sections={sections} badge={character.status.inspiration ? <InspirationBadge store={store} /> : undefined} />
     </NarrowScroller>
   );
 }
 
-/** Held inspiration, shown above the rail wherever the page is scrolled to. */
-function InspirationBadge(): ReactNode {
+/** Held inspiration, shown above the rail wherever the page is scrolled to; a tap spends it. */
+function InspirationBadge({ store }: { store: CharacterStore }): ReactNode {
+  const toast = useToast();
+  const haptics = useHaptics();
+  const spend = (): void => {
+    store.appendEvents(event("inspiration", { value: false }));
+    haptics.buzz(UI.rollHaptic);
+    toast.show({ label: "Inspiration", detail: "Spent" });
+  };
   return (
-    <span className="dg-inspiration-badge" role="img" aria-label="Inspired">
+    <button type="button" className="dg-inspiration-badge" onClick={spend}>
       <Icon name="dg-inspiration" />
-    </span>
+      <span className="dg-sr-only">Spend inspiration</span>
+    </button>
   );
 }
 

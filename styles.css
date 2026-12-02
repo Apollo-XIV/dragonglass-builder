@@ -1421,26 +1421,43 @@
   bottom: calc(100% + var(--size-4-2));
   left: 50%;
   transform: translateX(-50%);
-  pointer-events: none;
 }
 
 /* Held inspiration: a filled accent star on the rail's own surface, which arrives
  * with a small twinkle and then breathes a soft glow, slow enough to read as a
  * state rather than a notification. */
-.dg-inspiration-badge {
+.dg-layout .dg-inspiration-badge {
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
+  padding: 0;
   border-radius: 50%;
   background: var(--background-secondary);
   border: 1px solid color-mix(in srgb, var(--dg-accent) 45%, var(--background-modifier-border));
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   color: var(--dg-accent);
   --icon-color: currentColor;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   animation:
     dg-inspiration-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both,
     dg-inspiration-glow 3.2s ease-in-out 420ms infinite;
+}
+
+.dg-layout .dg-inspiration-badge:hover,
+.dg-layout .dg-inspiration-badge:active {
+  background: var(--background-secondary);
+}
+
+.dg-layout .dg-inspiration-badge:active {
+  scale: 0.92;
+}
+
+/* The icon span is inline by default and sits on the text baseline, a few pixels
+ * high in a circle this small; a flex box centres it on the glyph itself. */
+.dg-inspiration-badge .dg-icon {
+  display: flex;
 }
 
 .dg-inspiration-badge .dg-icon svg {
@@ -1480,7 +1497,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dg-inspiration-badge {
+  .dg-layout .dg-inspiration-badge {
     animation: none;
   }
 }
