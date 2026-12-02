@@ -1,15 +1,15 @@
 /**
  * The message log: every toast this character has shown, oldest first, with a
  * field at the bottom that rolls typed dice or leaves a note. Belongs to neither
- * layout: the narrow sheet opens it from above the rail, the desktop sheet from
- * its header, and both get this same overlay on the right.
+ * layout: the narrow sheet opens it from under the rail, the desktop sheet from
+ * its header, and both get this same panel, floating on the right over a scrim.
  *
  * Nothing here writes to the log. A typed roll or a note is a toast like any
  * other, and `ToastHost` both records it and, while the log is open, holds it
  * back from the toast position so it arrives here instead.
  */
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   characterVariables,
   describeRolled,
@@ -27,9 +27,6 @@ import { ToastBody, useMessageLog, useToast, type ToastSpec } from "./narrow/toa
 
 /** The one parser the field uses; a fuller one replaces it here. */
 const PARSER: DiceParser = simpleDiceParser;
-
-/** Within this many pixels of the end, the list counts as following the newest entry. */
-const FOLLOW_SLACK = 24;
 
 /** Opens and closes the log. Each layout gives it its own look. */
 export function MessageLogButton({ className, children }: { className: string; children: ReactNode }): ReactNode {
@@ -56,18 +53,12 @@ export function MessageLog({ focusOnOpen = false }: { focusOnOpen?: boolean }): 
 function MessageLogPane({ focusOnOpen, onClose }: { focusOnOpen: boolean; onClose: () => void }): ReactNode {
   const entries = useToastLog();
   const shell = useShell();
-  const listRef = useRef<HTMLOListElement>(null);
-  const following = useRef(true);
   // What was already there when the log opened is shown still; only arrivals animate.
   const [firstNew] = useState(() => (entries.length ? entries[entries.length - 1].id + 1 : 0));
-
-  // Opened at the newest entry, and kept there as entries arrive unless the
-  // reader has scrolled up to look at something older.
-  const newest = entries.length ? entries[entries.length - 1].id : -1;
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (list && following.current) list.scrollTop = list.scrollHeight;
-  }, [newest]);
+  // Newest first, so an arrival drops in at the top the way a toast does. A reader
+  // scrolled down to something older keeps their place: the browser's scroll
+  // anchoring holds what they are looking at while the top grows.
+  const newestFirst = useMemo(() => [...entries].reverse(), [entries]);
 
   // Back on a phone and Escape on a desktop close the log, as they close a sheet.
   useEffect(() => shell.claimBack(onClose), [shell, onClose]);
@@ -80,32 +71,28 @@ function MessageLogPane({ focusOnOpen, onClose }: { focusOnOpen: boolean; onClos
   }, [onClose]);
 
   return (
-    <div className="dg-msglog" role="dialog" aria-label="Message log">
-      <header className="dg-msglog-head">
-        <span className="dg-msglog-title">
-          <Icon name="dg-message-log" />
-          Log
-        </span>
-        <button type="button" className="dg-msglog-close" onClick={onClose}>
-          <Icon name="x" />
-          <span className="dg-sr-only">Close the log</span>
-        </button>
-      </header>
-      <ol
-        className="dg-msglog-list"
-        ref={listRef}
-        onScroll={(event) => {
-          const list = event.currentTarget;
-          following.current = list.scrollHeight - list.scrollTop - list.clientHeight <= FOLLOW_SLACK;
-        }}
-      >
-        {entries.length ? (
-          entries.map((entry) => <LogEntry key={entry.id} entry={entry} arriving={entry.id >= firstNew} />)
-        ) : (
-          <li className="dg-msglog-empty">Nothing yet. Roll something below, like d20+@prof, or write a note.</li>
-        )}
-      </ol>
-      <RollField focusOnOpen={focusOnOpen} />
+    <div className="dg-msglog-overlay">
+      <div className="dg-msglog-scrim" onClick={onClose} />
+      <div className="dg-msglog" role="dialog" aria-label="Message log">
+        <header className="dg-msglog-head">
+          <span className="dg-msglog-title">
+            <Icon name="dg-message-log" />
+            Log
+          </span>
+          <button type="button" className="dg-msglog-close" onClick={onClose}>
+            <Icon name="x" />
+            <span className="dg-sr-only">Close the log</span>
+          </button>
+        </header>
+        <ol className="dg-msglog-list">
+          {newestFirst.length ? (
+            newestFirst.map((entry) => <LogEntry key={entry.id} entry={entry} arriving={entry.id >= firstNew} />)
+          ) : (
+            <li className="dg-msglog-empty">Nothing yet. Roll something below, like d20+@prof, or write a note.</li>
+          )}
+        </ol>
+        <RollField focusOnOpen={focusOnOpen} />
+      </div>
     </div>
   );
 }

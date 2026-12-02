@@ -2097,21 +2097,46 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 
 /* -- Message log --------------------------------------------------------- */
 
-/* Every toast so far, over the page from the right: the whole width of a phone,
- * a panel on a desktop (below). Above the rail and its button, which it covers. */
-.dg-msglog {
+/* Every toast so far, in a panel floating over the page on the right, the page
+ * dimmed behind it. A tap on the dimmed page closes it. */
+.dg-msglog-overlay {
   position: absolute;
   inset: 0;
   z-index: 25;
+}
+
+.dg-msglog-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  animation: dg-msglog-fade 180ms ease;
+}
+
+.dg-msglog {
+  position: absolute;
+  top: var(--size-4-3);
+  right: var(--size-4-3);
+  bottom: var(--size-4-3);
+  left: var(--size-4-3);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-l);
   background: var(--background-primary);
-  animation: dg-msglog-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.2);
+  animation: dg-msglog-open 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes dg-msglog-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes dg-msglog-open {
   from {
-    transform: translateX(24px);
+    transform: translateX(32px);
     opacity: 0;
   }
 }
@@ -2150,8 +2175,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   color: var(--text-normal);
 }
 
-/* Newest at the bottom, and a short log sits down by the field rather than up by
- * the header: the auto margin on the first entry takes up the slack. */
+/* Newest at the top. Scroll anchoring (the browser's own) keeps a reader who has
+ * scrolled down to something older looking at it while arrivals grow the top. */
 .dg-msglog-list {
   flex: 1;
   min-height: 0;
@@ -2163,10 +2188,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   gap: var(--size-4-2);
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.dg-msglog-list > :first-child {
-  margin-top: auto;
 }
 
 .dg-msglog-empty {
@@ -2199,21 +2220,25 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   font-variant-numeric: tabular-nums;
 }
 
-/* A toast fired while the log is open arrives here, rising into the end of the list. */
-.dg-msglog-entry.is-arriving {
-  animation: dg-msglog-arrive 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+/* A toast fired while the log is open arrives as a toast: it drops in at the top
+ * with the toast's own motion and shadow, then settles into the list. */
+.dg-layout .dg-msglog-entry.is-arriving .dg-toast {
+  animation:
+    dg-drop 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    dg-msglog-settle 600ms ease-out;
 }
 
-@keyframes dg-msglog-arrive {
+@keyframes dg-msglog-settle {
   from {
-    transform: translateY(16px);
-    opacity: 0;
+    background: var(--background-secondary-alt);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dg-msglog,
-  .dg-msglog-entry.is-arriving {
+  .dg-msglog-scrim,
+  .dg-layout .dg-msglog-entry.is-arriving .dg-toast {
     animation: none;
   }
 }
@@ -2237,23 +2262,25 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   font-size: var(--font-ui-smaller);
 }
 
-/* The narrow layout's button: above the rail, clear of the inspiration badge's
- * slot (40px and its gap) so a badge rising never moves it. */
-.dg-rail-top {
+/* The narrow layout's button: a square under the rail, on the pill's own surface
+ * and corner, its width. Outside the dock's box so the pill keeps its centre. */
+.dg-rail-foot {
   position: absolute;
-  bottom: calc(100% + 40px + 2 * var(--size-4-2));
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(100% + var(--size-4-2));
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
   transition: opacity 180ms ease;
 }
 
 .dg-layout .dg-msglog-button {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-m);
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
@@ -2269,8 +2296,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 }
 
 .dg-msglog-button .dg-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 @keyframes dg-rise {
@@ -4503,9 +4530,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 
 .dg-layout[data-layout="desktop"] .dg-msglog {
   left: auto;
-  width: min(24rem, 100%);
-  border-left: 1px solid var(--background-modifier-border);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18);
+  width: min(24rem, calc(100% - 2 * var(--size-4-3)));
 }
 
 /* ==========================================================================

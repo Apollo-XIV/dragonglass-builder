@@ -19,13 +19,13 @@ import { useScrollController, useScrollState, type SectionSpec } from "./scrolle
 export function Rail({
   sections,
   badge,
-  top,
+  foot,
 }: {
   sections: SectionSpec[];
   /** Pinned above the pill, at full strength while the rail fades: a state worth never losing sight of. */
   badge?: ReactNode;
-  /** A control above the badge's slot, which it leaves room for, fading with the pill. */
-  top?: ReactNode;
+  /** A square control under the pill, fading with it. */
+  foot?: ReactNode;
 }): ReactNode {
   const settings = useNarrowSettings();
   const haptics = useHaptics();
@@ -122,11 +122,6 @@ export function Rail({
           settings.railSide === "left" ? `${RAIL.leftInset}px` : "6px",
       }}
     >
-      {top ? (
-        <div className="dg-rail-top" style={{ opacity: awake ? 1 : RAIL.idleOpacity }}>
-          {top}
-        </div>
-      ) : null}
       <RailBadge badge={badge} />
       <div
         className="dg-rail"
@@ -213,6 +208,13 @@ export function Rail({
           </button>
         ))}
       </div>
+
+      {foot ? (
+        // Outside the dock's box, like the badge, so the pill stays where it was centred.
+        <div className="dg-rail-foot" style={{ opacity: awake ? 1 : RAIL.idleOpacity }}>
+          {foot}
+        </div>
+      ) : null}
 
       {labelIndex >= 0 ? (
         <span

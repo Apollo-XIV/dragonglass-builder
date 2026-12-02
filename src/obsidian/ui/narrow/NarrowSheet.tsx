@@ -140,7 +140,7 @@ export function NarrowSheet({
       <NarrowScroller sections={sections}>
         <Rail
           sections={sections}
-          top={
+          foot={
             <MessageLogButton className="dg-msglog-button">
               <Icon name="dg-message-log" />
               <span className="dg-sr-only">Message log</span>
