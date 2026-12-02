@@ -2144,7 +2144,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-3);
+  gap: var(--size-4-1);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -2164,7 +2164,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 .dg-msglog-entry {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 /* The toast as it was, still a toast, only not dropping in again. */
