@@ -158,6 +158,9 @@ const ALIASES: Record<string, string> = {
   "dg-rest-short": "flame-kindling",
   "dg-rest-long": "bed",
 
+  // The message log: every toast so far, and a field to roll in.
+  "dg-message-log": "scroll-text",
+
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",
   "dg-school-divination": "scan-eye",

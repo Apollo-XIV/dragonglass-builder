@@ -19,6 +19,7 @@ import type { CharacterStore } from "../../character-store";
 import { Avatar } from "../avatar";
 import { AbilityBlock } from "../abilities";
 import { HpPanel } from "../hp-panel";
+import { MessageLog, MessageLogButton } from "../message-log";
 import { useRestPane } from "../rest-pane";
 import { Icon, Markdown, signed } from "../components";
 import { prettyPath } from "../sheet-panels";
@@ -135,9 +136,21 @@ export function NarrowSheet({
   }, [store, character, settings.sheetSections]);
 
   return (
-    <NarrowScroller sections={sections}>
-      <Rail sections={sections} badge={character.status.inspiration ? <InspirationBadge store={store} /> : undefined} />
-    </NarrowScroller>
+    <>
+      <NarrowScroller sections={sections}>
+        <Rail
+          sections={sections}
+          top={
+            <MessageLogButton className="dg-msglog-button">
+              <Icon name="dg-message-log" />
+              <span className="dg-sr-only">Message log</span>
+            </MessageLogButton>
+          }
+          badge={character.status.inspiration ? <InspirationBadge store={store} /> : undefined}
+        />
+      </NarrowScroller>
+      <MessageLog />
+    </>
   );
 }
 

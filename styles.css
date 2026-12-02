@@ -2095,6 +2095,184 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   color: var(--text-on-accent);
 }
 
+/* -- Message log --------------------------------------------------------- */
+
+/* Every toast so far, over the page from the right: the whole width of a phone,
+ * a panel on a desktop (below). Above the rail and its button, which it covers. */
+.dg-msglog {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  background: var(--background-primary);
+  animation: dg-msglog-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes dg-msglog-open {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+.dg-msglog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--size-4-2) var(--size-4-2) var(--size-4-2) var(--size-4-4);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.dg-msglog-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  font-weight: 600;
+}
+
+.dg-msglog-title .dg-icon,
+.dg-msglog-button .dg-icon {
+  display: flex;
+}
+
+.dg-layout .dg-msglog-close {
+  display: grid;
+  place-items: center;
+  padding: var(--size-4-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.dg-layout .dg-msglog-close:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Newest at the bottom, and a short log sits down by the field rather than up by
+ * the header: the auto margin on the first entry takes up the slack. */
+.dg-msglog-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--size-4-3) var(--size-4-4);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dg-msglog-list > :first-child {
+  margin-top: auto;
+}
+
+.dg-msglog-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-align: center;
+}
+
+.dg-msglog-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The toast as it was, settled onto the page: no shadow, no drop-in, the list's
+ * width rather than its own. */
+.dg-layout .dg-msglog-entry .dg-toast {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  background: var(--background-secondary);
+  box-shadow: none;
+  animation: none;
+}
+
+.dg-msglog-time {
+  align-self: flex-end;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A toast fired while the log is open arrives here, rising into the end of the list. */
+.dg-msglog-entry.is-arriving {
+  animation: dg-msglog-arrive 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes dg-msglog-arrive {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-msglog,
+  .dg-msglog-entry.is-arriving {
+    animation: none;
+  }
+}
+
+.dg-msglog-field {
+  padding: var(--size-4-2) var(--size-4-4) var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.dg-layout .dg-msglog-input {
+  width: 100%;
+}
+
+.dg-layout .dg-msglog-input.is-invalid {
+  border-color: var(--text-error);
+}
+
+.dg-msglog-error {
+  margin: 0 0 var(--size-4-1);
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+/* The narrow layout's button: above the rail, clear of the inspiration badge's
+ * slot (40px and its gap) so a badge rising never moves it. */
+.dg-rail-top {
+  position: absolute;
+  bottom: calc(100% + 40px + 2 * var(--size-4-2));
+  left: 50%;
+  transform: translateX(-50%);
+  transition: opacity 180ms ease;
+}
+
+.dg-layout .dg-msglog-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  color: var(--text-muted);
+  --icon-color: currentColor;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dg-layout .dg-msglog-button:hover,
+.dg-layout .dg-msglog-button:active {
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.dg-msglog-button .dg-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
 @keyframes dg-rise {
   from {
     transform: translateY(100%);
@@ -4315,6 +4493,19 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   width: auto;
   min-width: 14rem;
   max-width: 24rem;
+}
+
+/* The message log is a right-hand panel over the sheet, full height, rather than
+ * the whole pane; the layout is what it is placed against. */
+.dg-layout[data-layout="desktop"] {
+  position: relative;
+}
+
+.dg-layout[data-layout="desktop"] .dg-msglog {
+  left: auto;
+  width: min(24rem, 100%);
+  border-left: 1px solid var(--background-modifier-border);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18);
 }
 
 /* ==========================================================================

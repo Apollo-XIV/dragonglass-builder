@@ -20,6 +20,7 @@ import { event } from "../../../core/state/fold";
 import type { CharacterStore } from "../../character-store";
 import { Avatar } from "../avatar";
 import { Icon } from "../components";
+import { MessageLogButton } from "../message-log";
 import { useRestPane } from "../rest-pane";
 import { setConcentration, setCondition, setExhaustion, StatusButton } from "../status-sheet";
 import { useHoverCard } from "./targets";
@@ -105,6 +106,10 @@ export function DeskHeader({
           <Icon name="dg-inspiration" />
           Inspiration
         </button>
+        <MessageLogButton className="dg-d-button">
+          <Icon name="dg-message-log" />
+          Log
+        </MessageLogButton>
       </div>
       <StatusChips store={store} character={character} />
     </header>
