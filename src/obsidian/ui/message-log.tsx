@@ -11,7 +11,7 @@
  * back from the toast position so it arrives here instead.
  */
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   characterVariables,
   describeRolled,
@@ -44,14 +44,26 @@ export function MessageLogButton({ className, children }: { className: string; c
   );
 }
 
-export function MessageLog({ focusOnOpen = false }: { focusOnOpen?: boolean }): ReactNode {
+/**
+ * `rail` is the narrow layout's rail side: the stack narrows to clear it, and the
+ * rail stays above the dimmed page, so its button closes the log again.
+ */
+export function MessageLog({ focusOnOpen = false, rail }: { focusOnOpen?: boolean; rail?: "left" | "right" }): ReactNode {
   const { open, setOpen } = useMessageLog();
   // Stable, because closing is claimed from the back gesture for as long as the log is open.
   const close = useCallback(() => setOpen(false), [setOpen]);
-  return open ? <MessageLogPane focusOnOpen={focusOnOpen} onClose={close} /> : null;
+  return open ? <MessageLogPane focusOnOpen={focusOnOpen} rail={rail} onClose={close} /> : null;
 }
 
-function MessageLogPane({ focusOnOpen, onClose }: { focusOnOpen: boolean; onClose: () => void }): ReactNode {
+function MessageLogPane({
+  focusOnOpen,
+  rail,
+  onClose,
+}: {
+  focusOnOpen: boolean;
+  rail?: "left" | "right";
+  onClose: () => void;
+}): ReactNode {
   const entries = useToastLog();
   const shell = useShell();
   // What was already there when the log opened is shown still; only arrivals animate.
@@ -60,6 +72,8 @@ function MessageLogPane({ focusOnOpen, onClose }: { focusOnOpen: boolean; onClos
   // scrolled down to something older keeps their place: the browser's scroll
   // anchoring holds what they are looking at while the top grows.
   const newestFirst = useMemo(() => [...entries].reverse(), [entries]);
+  const listRef = useRef<HTMLOListElement>(null);
+  useSlideDown(listRef, newestFirst.length ? newestFirst[0].id : -1);
 
   // Back on a phone and Escape on a desktop close the log, as they close a sheet.
   useEffect(() => shell.claimBack(onClose), [shell, onClose]);
@@ -72,11 +86,12 @@ function MessageLogPane({ focusOnOpen, onClose }: { focusOnOpen: boolean; onClos
   }, [onClose]);
 
   return (
-    <div className="dg-msglog" role="dialog" aria-label="Message log">
+    <div className="dg-msglog" role="dialog" aria-label="Message log" data-rail={rail}>
       <div className="dg-msglog-scrim" onClick={onClose} />
       {/* Clicks between the cards land on the list itself, and close like the scrim. */}
       <ol
         className="dg-msglog-list"
+        ref={listRef}
         onClick={(event) => {
           if (event.target === event.currentTarget) onClose();
         }}
@@ -92,9 +107,54 @@ function MessageLogPane({ focusOnOpen, onClose }: { focusOnOpen: boolean; onClos
   );
 }
 
+/** How long the older entries take to slide down out of an arrival's way: the toast's own drop. */
+const SLIDE_MS = 160;
+
+/**
+ * When an entry arrives at the top, the ones already there slide down to make room
+ * rather than jumping (FLIP: each is put back where it was drawn, then let go). Where
+ * they are is measured against the list's scroll, so a reader scrolled down — whom
+ * scroll anchoring keeps still — sees nothing move.
+ */
+function useSlideDown(listRef: RefObject<HTMLOListElement | null>, newest: number): void {
+  // Each entry's offset in the list when last drawn, and the list's scroll then.
+  // Scroll events arrive after layout, so `scrolled` still holds the scroll from
+  // before an arrival when the layout effect below runs, anchoring's adjustment not
+  // yet among them.
+  const drawn = useRef(new Map<string, number>());
+  const scrolled = useRef(0);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const onScroll = (): void => void (scrolled.current = list.scrollTop);
+    list.addEventListener("scroll", onScroll, { passive: true });
+    return () => list.removeEventListener("scroll", onScroll);
+  }, [listRef]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const items = Array.from(list.querySelectorAll<HTMLElement>(":scope > [data-id]"));
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    for (const el of items) {
+      const was = drawn.current.get(el.dataset.id!);
+      if (was === undefined || reduced) continue;
+      const delta = was - scrolled.current - (el.offsetTop - list.scrollTop);
+      if (Math.abs(delta) < 1) continue;
+      el.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], {
+        duration: SLIDE_MS,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      });
+    }
+    drawn.current = new Map(items.map((el) => [el.dataset.id!, el.offsetTop]));
+    scrolled.current = list.scrollTop;
+  }, [listRef, newest]);
+}
+
 function LogEntry({ entry, arriving }: { entry: ToastLogEntry; arriving: boolean }): ReactNode {
   return (
-    <li className={arriving ? "dg-msglog-entry is-arriving" : "dg-msglog-entry"}>
+    <li className={arriving ? "dg-msglog-entry is-arriving" : "dg-msglog-entry"} data-id={entry.id}>
       <div className="dg-toast">
         <ToastBody spec={entry.spec} />
       </div>

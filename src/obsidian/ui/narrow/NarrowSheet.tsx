@@ -149,7 +149,7 @@ export function NarrowSheet({
           badge={character.status.inspiration ? <InspirationBadge store={store} /> : undefined}
         />
       </NarrowScroller>
-      <MessageLog />
+      <MessageLog rail={settings.railSide} />
     </>
   );
 }
