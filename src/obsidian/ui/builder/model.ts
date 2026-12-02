@@ -26,7 +26,7 @@ export const BUILDER_ICONS: Record<string, string> = {
   origin: "sprout",
   levels: "layers",
   planned: "calendar-clock",
-  spells: "sparkles",
+  spells: "dg-spells",
   equipment: "backpack",
   details: "user",
   review: "check-check",

@@ -44,7 +44,7 @@ import { Pips } from "../spell-meters";
 const SHEET_ICONS: Record<string, string> = {
   overview: "heart",
   actions: "swords",
-  spells: "sparkles",
+  spells: "dg-spells",
   inventory: "backpack",
   features: "scroll",
   proficiencies: "target",
@@ -134,8 +134,17 @@ export function NarrowSheet({
 
   return (
     <NarrowScroller sections={sections}>
-      <Rail sections={sections} />
+      <Rail sections={sections} badge={character.status.inspiration ? <InspirationBadge /> : undefined} />
     </NarrowScroller>
+  );
+}
+
+/** Held inspiration, shown above the rail wherever the page is scrolled to. */
+function InspirationBadge(): ReactNode {
+  return (
+    <span className="dg-inspiration-badge" role="img" aria-label="Inspired">
+      <Icon name="dg-inspiration" />
+    </span>
   );
 }
 
@@ -215,7 +224,7 @@ function OverviewActions({ store, character }: { store: CharacterStore; characte
         aria-pressed={inspired}
         onClick={() => store.appendEvents(event("inspiration", { value: !inspired }))}
       >
-        <Icon name="sparkles" />
+        <Icon name="dg-inspiration" />
         {inspired ? "Inspired" : "Inspiration"}
       </button>
     </div>

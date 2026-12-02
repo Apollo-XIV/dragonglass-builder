@@ -143,7 +143,7 @@ function useTabs(store: CharacterStore, character: ResolvedCharacter): TabSpec[]
       tabs.push({
         id: "spells",
         label: "Spells",
-        icon: "sparkles",
+        icon: "dg-spells",
         body: () => <SpellsSection store={store} character={character} />,
       });
 

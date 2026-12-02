@@ -16,7 +16,14 @@ import { useHaptics } from "./platform";
 import { nearestStop, scrubTarget, scrubZone } from "./scroll";
 import { useScrollController, useScrollState, type SectionSpec } from "./scroller";
 
-export function Rail({ sections }: { sections: SectionSpec[] }): ReactNode {
+export function Rail({
+  sections,
+  badge,
+}: {
+  sections: SectionSpec[];
+  /** Pinned above the pill, at full strength while the rail fades: a state worth never losing sight of. */
+  badge?: ReactNode;
+}): ReactNode {
   const settings = useNarrowSettings();
   const haptics = useHaptics();
   const controller = useScrollController();
@@ -108,14 +115,16 @@ export function Rail({ sections }: { sections: SectionSpec[] }): ReactNode {
       data-side={settings.railSide}
       data-height={settings.railHeight}
       style={{
-        opacity: awake ? 1 : RAIL.idleOpacity,
         [settings.railSide === "left" ? "left" : "right"]:
           settings.railSide === "left" ? `${RAIL.leftInset}px` : "6px",
       }}
     >
+      {badge ? <div className="dg-rail-badge">{badge}</div> : null}
       <div
         className="dg-rail"
         ref={railRef}
+        // The pill fades rather than the dock, so the badge above it stays lit.
+        style={{ opacity: awake ? 1 : RAIL.idleOpacity }}
         onPointerDown={(event) => {
           const g = gesture.current;
           g.pointer = event.pointerId;

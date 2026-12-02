@@ -102,7 +102,7 @@ export function DeskHeader({
             )
           }
         >
-          <Icon name="sparkles" />
+          <Icon name="dg-inspiration" />
           Inspiration
         </button>
       </div>

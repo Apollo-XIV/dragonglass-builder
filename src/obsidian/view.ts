@@ -95,7 +95,7 @@ export class DragonglassFileView extends FileView {
   }
 
   getIcon(): string {
-    return this.kind === "inventory" ? "backpack" : this.kind === "spells" ? "sparkles" : "shield";
+    return this.kind === "inventory" ? "backpack" : this.kind === "spells" ? "dg-spells" : "shield";
   }
 
   getDisplayText(): string {

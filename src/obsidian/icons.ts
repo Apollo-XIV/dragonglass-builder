@@ -150,6 +150,10 @@ const ALIASES: Record<string, string> = {
   "dg-stat-ac": "shield-half",
   "dg-stat-heal": "heart",
 
+  // The spellcasting section's own icon, kept apart from inspiration's sparkles.
+  "dg-spells": "wand-sparkles",
+  "dg-inspiration": "sparkles",
+
   "dg-rest": "moon",
   "dg-rest-short": "flame-kindling",
   "dg-rest-long": "bed",
