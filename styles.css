@@ -1430,6 +1430,38 @@
   clip-path: inset(-24px -24px 0 -24px);
 }
 
+/* What rises and sinks, a layer of its own so the badge inside keeps its own
+ * animations. Each way starts or ends its own height plus the gap down, below the
+ * slot's clip. */
+.dg-rail-badge-lift {
+  animation: dg-rail-badge-in 370ms cubic-bezier(0.3, 1.25, 0.5, 1) both;
+}
+
+.dg-rail-badge-lift.is-leaving {
+  animation: dg-rail-badge-out 370ms cubic-bezier(0.5, 0, 0.75, 0.4) both;
+  pointer-events: none;
+}
+
+@keyframes dg-rail-badge-in {
+  from {
+    transform: translateY(calc(100% + var(--size-4-2)));
+  }
+}
+
+@keyframes dg-rail-badge-out {
+  to {
+    transform: translateY(calc(100% + var(--size-4-2)));
+  }
+}
+
+/* Still an animation, only an instant one: the exit unmounts on its end. */
+@media (prefers-reduced-motion: reduce) {
+  .dg-rail-badge-lift,
+  .dg-rail-badge-lift.is-leaving {
+    animation-duration: 1ms;
+  }
+}
+
 /* Held inspiration: a filled accent star on the rail's own surface, which rises out
  * from behind the rail's top edge and then breathes a soft glow, slow enough to read as a
  * state rather than a notification. */
@@ -1447,9 +1479,7 @@
   --icon-color: currentColor;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  animation:
-    dg-inspiration-in 460ms cubic-bezier(0.3, 1.25, 0.5, 1) both,
-    dg-inspiration-glow 3.2s ease-in-out 460ms infinite;
+  animation: dg-inspiration-glow 3.2s ease-in-out 370ms infinite;
 }
 
 .dg-layout .dg-inspiration-badge:hover,
@@ -1476,16 +1506,6 @@
  * has to reach the group, not just the svg. */
 .dg-inspiration-badge .dg-icon svg g {
   fill: currentColor;
-}
-
-/* It starts its own height plus the gap down, below the badge slot's clip. */
-@keyframes dg-inspiration-in {
-  from {
-    transform: translateY(calc(100% + var(--size-4-2)));
-  }
-  to {
-    transform: none;
-  }
 }
 
 @keyframes dg-inspiration-glow {

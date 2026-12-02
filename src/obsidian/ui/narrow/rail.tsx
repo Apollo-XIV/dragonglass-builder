@@ -119,7 +119,7 @@ export function Rail({
           settings.railSide === "left" ? `${RAIL.leftInset}px` : "6px",
       }}
     >
-      {badge ? <div className="dg-rail-badge">{badge}</div> : null}
+      <RailBadge badge={badge} />
       <div
         className="dg-rail"
         ref={railRef}
@@ -218,6 +218,32 @@ export function Rail({
           {sections[labelIndex]?.label}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The slot above the pill. A badge rises out of the pill's top edge and, when it is
+ * taken away, sinks back into it: the last one is held until its exit has played.
+ */
+function RailBadge({ badge }: { badge?: ReactNode }): ReactNode {
+  const held = useRef<ReactNode>(undefined);
+  const [, setGone] = useState(0);
+  if (badge) held.current = badge;
+  if (!held.current) return null;
+  const leaving = !badge;
+  return (
+    <div className="dg-rail-badge">
+      <div
+        className={leaving ? "dg-rail-badge-lift is-leaving" : "dg-rail-badge-lift"}
+        onAnimationEnd={(event) => {
+          if (!leaving || event.target !== event.currentTarget) return;
+          held.current = undefined;
+          setGone((n) => n + 1);
+        }}
+      >
+        {held.current}
+      </div>
     </div>
   );
 }
