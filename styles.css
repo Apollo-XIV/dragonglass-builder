@@ -6578,9 +6578,21 @@ body.is-mobile .dg-ability-stepbar {
   flex: 0 0 auto;
   white-space: nowrap;
 }
-.dg-layout .dg-fp-facet-count {
-  margin-left: 4px;
+.dg-layout .dg-fp-facet-count,
+.dg-layout .dg-fp-value-count {
+  margin-left: 6px;
   font-variant-numeric: tabular-nums;
+}
+/* A pill, so the count of several active values never reads as part of the label. */
+.dg-layout .dg-fp-facet-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+  font-size: 0.85em;
+}
+.dg-layout .dg-fp-value-count {
+  opacity: 0.6;
+  font-size: 0.85em;
 }
 .dg-layout .dg-fp-list {
   overflow-y: auto;

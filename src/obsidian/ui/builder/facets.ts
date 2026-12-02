@@ -70,6 +70,17 @@ export function facetState(filter: SourceFilter, facet: { key: string }): { acti
   return { active: entries.length, onlyExcludes: entries.length > 0 && entries.every(([, mode]) => mode === "exclude") };
 }
 
+/**
+ * What a facet's chip says. One active value is named ("Cantrip"), since a count after a
+ * label that ends in a number reads as part of it ("Level 1"); several are the facet's own
+ * label and a count.
+ */
+export function facetChipLabel<Row>(filter: SourceFilter, facet: Facet<Row>): { text: string; count?: number } {
+  const entries = entriesOf(filter, facet);
+  if (entries.length === 1) return { text: facet.format?.(entries[0][0]) ?? entries[0][0] };
+  return entries.length > 1 ? { text: facet.label, count: entries.length } : { text: facet.label };
+}
+
 /** Clears one facet's values and leaves the rest. */
 export function clearFacet(filter: SourceFilter, facet: { key: string }): SourceFilter {
   const prefix = `${facet.key}:`;

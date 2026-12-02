@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearFacet, dividesRows, facetState, facetValues, matchesFacets, matchesSearch, type Facet } from "../src/obsidian/ui/builder/facets";
+import { clearFacet, dividesRows, facetChipLabel, facetState, facetValues, matchesFacets, matchesSearch, type Facet } from "../src/obsidian/ui/builder/facets";
 import { cycleFilter } from "../src/obsidian/ui/builder/source-filter";
 import { costText, ITEM_FACETS, type ItemRow } from "../src/obsidian/ui/builder/item-adapter";
 
@@ -60,6 +60,14 @@ describe("facet chips", () => {
     expect(facetState({}, { key: "level" })).toEqual({ active: 0, onlyExcludes: false });
     expect(facetState({ "level:1": "exclude" }, { key: "level" })).toEqual({ active: 1, onlyExcludes: true });
     expect(facetState({ "level:1": "exclude", "level:0": "include" }, { key: "level" }).onlyExcludes).toBe(false);
+  });
+
+  it("names one active value on the chip, and counts several", () => {
+    const level: Facet<Spell> = { ...spellFacets[0], format: (v) => (v === "0" ? "Cantrip" : `Level ${v}`) };
+    expect(facetChipLabel({}, level)).toEqual({ text: "Level" });
+    // A count after "Level" read as "Level 1" with only cantrips chosen.
+    expect(facetChipLabel({ "level:0": "include" }, level)).toEqual({ text: "Cantrip" });
+    expect(facetChipLabel({ "level:0": "include", "level:2": "exclude" }, level)).toEqual({ text: "Level", count: 2 });
   });
 
   it("lists a facet's values with counts, and clears one facet only", () => {

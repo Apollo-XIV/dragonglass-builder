@@ -19,6 +19,7 @@ import {
   clearFacet,
   dividesRows,
   facetKey,
+  facetChipLabel,
   facetState,
   facetValues,
   matchesFacets,
@@ -141,6 +142,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
         <div className="dg-fp-facets" role="toolbar" aria-label="Filters">
           {usable.map((f) => {
             const { active, onlyExcludes } = facetState(filter, f);
+            const chip = facetChipLabel(filter, f);
             const className = ["dg-n-chip", "dg-fp-facet", active ? "is-active" : "", onlyExcludes ? "is-exclude" : ""]
               .filter(Boolean)
               .join(" ");
@@ -151,8 +153,8 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
                 aria-expanded={open === f.key}
                 onClick={() => setOpen(open === f.key ? undefined : f.key)}
               >
-                {f.label}
-                {active ? <span className="dg-fp-facet-count">{active}</span> : null}
+                {chip.text}
+                {chip.count ? <span className="dg-fp-facet-count">{chip.count}</span> : null}
                 <Icon name="chevron-down" />
               </button>
             );
@@ -170,7 +172,8 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
                     aria-pressed={mode === "include" ? true : mode === "exclude" ? "mixed" : false}
                     onClick={() => refilter(cycleFilter(filter, facetKey(facet, value)))}
                   >
-                    {label} <span className="dg-muted">{count}</span>
+                    {label}
+                    <span className="dg-fp-value-count">{count}</span>
                     {mode ? <span className="dg-sr-only"> ({mode === "include" ? "included" : "excluded"})</span> : null}
                   </button>
                 );
