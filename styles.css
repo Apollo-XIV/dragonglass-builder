@@ -1417,12 +1417,17 @@
 }
 
 /* Above the pill, centred on it, outside the dock's box so the rail itself stays
- * where it was centred. */
+ * where it was centred. It reaches down to the pill's top edge and clips there, so
+ * the badge rises out of that edge: the pill is see-through while the rail idles,
+ * and anything merely behind it would show. The clip is open on the other three
+ * sides for the glow. */
 .dg-rail-badge {
   position: absolute;
-  bottom: calc(100% + var(--size-4-2));
+  bottom: 100%;
   left: 50%;
   transform: translateX(-50%);
+  padding-bottom: var(--size-4-2);
+  clip-path: inset(-24px -24px 0 -24px);
 }
 
 /* Held inspiration: a filled accent star on the rail's own surface, which rises out
@@ -1473,19 +1478,12 @@
   fill: currentColor;
 }
 
-/* It starts its own height plus the gap down, tucked behind the pill. The pill is
- * see-through while the rail idles, so the badge fades in as it clears the edge
- * rather than showing through it. */
+/* It starts its own height plus the gap down, below the badge slot's clip. */
 @keyframes dg-inspiration-in {
   from {
-    opacity: 0;
     transform: translateY(calc(100% + var(--size-4-2)));
   }
-  55% {
-    opacity: 1;
-  }
   to {
-    opacity: 1;
     transform: none;
   }
 }
