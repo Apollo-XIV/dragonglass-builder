@@ -5125,6 +5125,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   display: flex;
   align-items: stretch;
   gap: 8px;
+  /* A grid item, which would otherwise be as wide as the facet row's unscrolled chips. */
+  min-width: 0;
 }
 .dg-fp-searchrow input[type="search"] {
   flex: 1;
@@ -6577,6 +6579,109 @@ body.is-mobile .dg-ability-stepbar {
 .dg-layout .dg-fp-facets .dg-n-chip {
   flex: 0 0 auto;
   white-space: nowrap;
+}
+/* On a phone the search sits over the end of the facet row as a round button, and grows
+ * leftwards over the chips into the field when tapped. The chips scroll under it, faded by
+ * its shadow, with room at the end so the last one can come out from behind it. */
+.dg-layout .dg-fp-filterbar {
+  --dg-fp-bar: 40px;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  height: var(--dg-fp-bar);
+}
+.dg-layout .dg-fp-filterbar .dg-fp-facets {
+  flex: 1;
+  min-width: 0;
+  padding-right: calc(var(--dg-fp-bar) + 8px);
+}
+.dg-layout .dg-fp-filterbar .dg-n-chip {
+  height: 100%;
+}
+/* A square of the sheet behind the round button, so a chip's corners never show round it. */
+.dg-layout .dg-fp-filterbar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--dg-fp-bar);
+  background: var(--background-primary);
+  box-shadow: -14px 0 10px var(--background-primary);
+}
+/* Out of the way once the field has grown over them. */
+.dg-layout .dg-fp-filterbar.is-searching .dg-fp-facets {
+  visibility: hidden;
+  transition: visibility 0s 220ms;
+}
+.dg-layout .dg-fp-search {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--dg-fp-bar);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  z-index: 1;
+  background: var(--background-primary);
+  transition: width 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dg-layout .dg-fp-filterbar.is-searching .dg-fp-search {
+  width: 100%;
+  border-color: var(--dg-accent);
+}
+.dg-layout .dg-fp-search-toggle,
+.dg-layout .dg-fp-search-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--dg-fp-bar) - 2px);
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-layout .dg-fp-filterbar.is-searching .dg-fp-search-toggle {
+  pointer-events: none;
+}
+.dg-layout .dg-fp-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.dg-layout .dg-fp-search input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+.dg-layout .dg-fp-search input[type="search"],
+.dg-layout .dg-fp-search-close {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.dg-layout .dg-fp-filterbar.is-searching .dg-fp-search input[type="search"],
+.dg-layout .dg-fp-filterbar.is-searching .dg-fp-search-close {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 80ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-layout .dg-fp-search,
+  .dg-layout .dg-fp-search input[type="search"],
+  .dg-layout .dg-fp-search-close {
+    transition: none;
+  }
 }
 .dg-layout .dg-fp-facet-count,
 .dg-layout .dg-fp-value-count {

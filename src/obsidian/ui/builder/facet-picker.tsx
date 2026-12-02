@@ -10,7 +10,7 @@
  * on the sheet and to a build in the builder, and takes neither as a dependency.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../components";
 import { useHold } from "../narrow/hold";
 import { useInDock } from "../narrow/sheet";
@@ -89,6 +89,11 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   const [open, setOpen] = useState<string | undefined>();
   const [limit, setLimit] = useState(WINDOW);
   const [pending, setPending] = useState<Record<string, number>>({});
+  // On a phone the search is a button over the end of the facet row until it is wanted,
+  // so the field doesn't cost the list a row of its own.
+  const [searching, setSearching] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchOpen = searching || query !== "";
 
   const shown = useMemo(
     () =>
@@ -123,43 +128,91 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 200) setLimit((n) => Math.min(n + WINDOW, shown.length));
   };
 
+  const facetRow = (
+    <div className="dg-fp-facets" role="toolbar" aria-label="Filters">
+      {usable.map((f) => {
+        const { active, onlyExcludes } = facetState(filter, f);
+        const chip = facetChipLabel(filter, f);
+        const className = ["dg-n-chip", "dg-fp-facet", active ? "is-active" : "", onlyExcludes ? "is-exclude" : ""]
+          .filter(Boolean)
+          .join(" ");
+        return (
+          <button
+            key={f.key}
+            className={className}
+            aria-expanded={open === f.key}
+            onClick={() => setOpen(open === f.key ? undefined : f.key)}
+          >
+            {chip.text}
+            {chip.count ? <span className="dg-fp-facet-count">{chip.count}</span> : null}
+            <Icon name="chevron-down" />
+          </button>
+        );
+      })}
+    </div>
+  );
+  const searchField = (
+    <input
+      ref={searchRef}
+      type="search"
+      placeholder="Search"
+      tabIndex={inDock || searchOpen ? 0 : -1}
+      value={query}
+      onChange={(e) => {
+        setQuery(e.currentTarget.value);
+        setLimit(WINDOW);
+      }}
+      onBlur={() => {
+        if (query === "") setSearching(false);
+      }}
+    />
+  );
+
   return (
     <div className={props.toggle ? "dg-fp is-toggle" : "dg-fp"}>
       {props.header ? <div className="dg-fp-header">{props.header}</div> : null}
       <div className="dg-picker-search">
-        <div className="dg-fp-searchrow">
-          <input
-            type="search"
-            placeholder="Search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.currentTarget.value);
-              setLimit(WINDOW);
-            }}
-          />
-          {props.trailing}
-        </div>
-        <div className="dg-fp-facets" role="toolbar" aria-label="Filters">
-          {usable.map((f) => {
-            const { active, onlyExcludes } = facetState(filter, f);
-            const chip = facetChipLabel(filter, f);
-            const className = ["dg-n-chip", "dg-fp-facet", active ? "is-active" : "", onlyExcludes ? "is-exclude" : ""]
-              .filter(Boolean)
-              .join(" ");
-            return (
-              <button
-                key={f.key}
-                className={className}
-                aria-expanded={open === f.key}
-                onClick={() => setOpen(open === f.key ? undefined : f.key)}
-              >
-                {chip.text}
-                {chip.count ? <span className="dg-fp-facet-count">{chip.count}</span> : null}
-                <Icon name="chevron-down" />
-              </button>
-            );
-          })}
-        </div>
+        {inDock ? (
+          <div className="dg-fp-searchrow">
+            {searchField}
+            {props.trailing}
+          </div>
+        ) : (
+          <div className="dg-fp-searchrow">
+            <div className={searchOpen ? "dg-fp-filterbar is-searching" : "dg-fp-filterbar"}>
+              {facetRow}
+              <div className="dg-fp-search">
+                <button
+                  className="dg-fp-search-toggle"
+                  tabIndex={searchOpen ? -1 : 0}
+                  onClick={() => {
+                    setSearching(true);
+                    // Focused inside the tap, or a phone won't raise its keyboard.
+                    searchRef.current?.focus();
+                  }}
+                >
+                  <Icon name="search" />
+                  <span className="dg-sr-only">Search</span>
+                </button>
+                {searchField}
+                <button
+                  className="dg-fp-search-close"
+                  tabIndex={searchOpen ? 0 : -1}
+                  onClick={() => {
+                    setQuery("");
+                    setLimit(WINDOW);
+                    setSearching(false);
+                  }}
+                >
+                  <Icon name="x" />
+                  <span className="dg-sr-only">Close search</span>
+                </button>
+              </div>
+            </div>
+            {props.trailing}
+          </div>
+        )}
+        {inDock ? facetRow : null}
         {facet ? (
           <div className="dg-filter-panel dg-fp-values" role="group" aria-label={facet.label}>
             <div className="dg-filter-chips">
