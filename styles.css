@@ -2928,6 +2928,16 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   opacity: 0.4;
 }
 
+/* On the desktop a step is a tile: a fill and no edge, with the accent outline on hover. */
+.dg-desk .dg-slot-step {
+  border: none;
+  background: var(--d-tile);
+}
+
+.dg-desk .dg-slot-step:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px var(--d-accent);
+}
+
 .dg-slot-stepper-level {
   flex: 1;
   display: flex;
