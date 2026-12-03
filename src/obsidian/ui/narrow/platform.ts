@@ -5,7 +5,7 @@
  * through this interface instead, which also keeps the UI renderable in tests.
  */
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { NO_DRAFTS, type DraftStore } from "../builder/drafts";
 
 export interface Haptics {
@@ -84,4 +84,56 @@ export function useShell(): Shell {
 
 export function useHaptics(): Haptics {
   return useContext(ShellContext).haptics;
+}
+
+/**
+ * Claims the back gesture (`Shell.claimBack`) for as long as the component is
+ * mounted, and returns whether a field inside `ref` is being typed in. The claim
+ * is a hidden modal on a phone, and a field cannot keep focus while it is open:
+ * it is let go while one is being typed in, and the keyboard's own back closes
+ * the keyboard first, so nothing is lost. It is taken again once focus leaves.
+ */
+export function useBackClaim(ref: RefObject<HTMLElement | null>, onBack: () => void): boolean {
+  const shell = useShell();
+  const [typing, setTyping] = useState(false);
+  const back = useRef(onBack);
+  back.current = onBack;
+  useEffect(() => {
+    const el = ref.current;
+    const claim = (): (() => void) => shell.claimBack(() => back.current());
+    let release: (() => void) | undefined = claim();
+    let retake: ReturnType<typeof setTimeout> | undefined;
+    const isField = (t: EventTarget | null): t is HTMLElement =>
+      t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+    const onIn = (event: FocusEvent): void => {
+      if (!isField(event.target)) return;
+      clearTimeout(retake);
+      setTyping(true);
+      if (!release) return;
+      const field = event.target;
+      release();
+      release = undefined;
+      // Closing the modal can take focus with it.
+      requestAnimationFrame(() => {
+        if (field.isConnected && field.ownerDocument.activeElement !== field) field.focus({ preventScroll: true });
+      });
+    };
+    const onOut = (event: FocusEvent): void => {
+      if (!isField(event.target) || isField(event.relatedTarget)) return;
+      setTyping(false);
+      clearTimeout(retake);
+      retake = setTimeout(() => {
+        release ??= claim();
+      }, 0);
+    };
+    el?.addEventListener("focusin", onIn);
+    el?.addEventListener("focusout", onOut);
+    return () => {
+      clearTimeout(retake);
+      el?.removeEventListener("focusin", onIn);
+      el?.removeEventListener("focusout", onOut);
+      release?.();
+    };
+  }, [shell, ref]);
+  return typing;
 }

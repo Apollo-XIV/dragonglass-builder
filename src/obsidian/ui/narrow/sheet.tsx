@@ -34,7 +34,7 @@ import {
   type ReactNode,
 } from "react";
 import { UI } from "./constants";
-import { useShell } from "./platform";
+import { useBackClaim } from "./platform";
 import { closeLayer, pushLayer, type Layer } from "./sheet-stack";
 
 export interface SheetSpec {
@@ -238,49 +238,9 @@ function SheetLayer({
   // and that release is not a request to close.
   const scrimPressed = useRef(false);
   const dismiss = (): void => close(layer.id);
-  const shell = useShell();
   const layerRef = useRef<HTMLDivElement>(null);
-  const [typing, setTyping] = useState(false);
   // Layers mount bottom first, so the claims stack in the same order as the sheets.
-  // The claim is a hidden modal on a phone, and a field cannot keep focus while it is
-  // open: it is let go while one is being typed in, and the keyboard's own back closes
-  // the keyboard first, so nothing is lost. It is taken again once focus leaves.
-  useEffect(() => {
-    const el = layerRef.current;
-    let release: (() => void) | undefined = shell.claimBack(() => close(layer.id));
-    let retake: ReturnType<typeof setTimeout> | undefined;
-    const isField = (t: EventTarget | null): t is HTMLElement =>
-      t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-    const onIn = (event: FocusEvent): void => {
-      if (!isField(event.target)) return;
-      clearTimeout(retake);
-      setTyping(true);
-      if (!release) return;
-      const field = event.target;
-      release();
-      release = undefined;
-      // Closing the modal can take focus with it.
-      requestAnimationFrame(() => {
-        if (field.isConnected && field.ownerDocument.activeElement !== field) field.focus({ preventScroll: true });
-      });
-    };
-    const onOut = (event: FocusEvent): void => {
-      if (!isField(event.target) || isField(event.relatedTarget)) return;
-      setTyping(false);
-      clearTimeout(retake);
-      retake = setTimeout(() => {
-        release ??= shell.claimBack(() => close(layer.id));
-      }, 0);
-    };
-    el?.addEventListener("focusin", onIn);
-    el?.addEventListener("focusout", onOut);
-    return () => {
-      clearTimeout(retake);
-      el?.removeEventListener("focusin", onIn);
-      el?.removeEventListener("focusout", onOut);
-      release?.();
-    };
-  }, [shell, close, layer.id]);
+  const typing = useBackClaim(layerRef, dismiss);
   const context = useMemo<HostContext>(() => ({ where, depth, push, close }), [where, depth, push, close]);
 
   return (

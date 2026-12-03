@@ -28,7 +28,7 @@ import {
 import type { ToastLogEntry } from "../toast-log";
 import { StoreContext, useToastLog } from "./context";
 import { UI } from "./narrow/constants";
-import { useHaptics, useShell } from "./narrow/platform";
+import { useBackClaim, useHaptics } from "./narrow/platform";
 import { ToastBody, useMessageLog, useToast, type ToastSpec } from "./narrow/toast";
 
 /** The one parser the field uses; a fuller one replaces it here. */
@@ -70,7 +70,6 @@ function MessageLogPane({
   onClose: () => void;
 }): ReactNode {
   const entries = useToastLog();
-  const shell = useShell();
   // What was already there when the log opened is shown still; only arrivals animate.
   const [firstNew] = useState(() => (entries.length ? entries[entries.length - 1].id + 1 : 0));
   // Newest first, so an arrival drops in at the top the way a toast does. A reader
@@ -78,11 +77,13 @@ function MessageLogPane({
   // anchoring holds what they are looking at while the top grows.
   const newestFirst = useMemo(() => [...entries].reverse(), [entries]);
   const listRef = useRef<HTMLOListElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useSlideDown(listRef, newestFirst.length ? newestFirst[0].id : -1);
 
   // Back on a phone and Escape on a desktop close the log, as they close a sheet.
-  useEffect(() => shell.claimBack(onClose), [shell, onClose]);
+  // The claim is let go while the field has focus, which it could not keep otherwise.
+  const typing = useBackClaim(paneRef, onClose);
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === "Escape") onClose();
@@ -93,7 +94,7 @@ function MessageLogPane({
 
   return (
     // Named by hidden text, not aria-label, which Obsidian shows as a tooltip over the keys.
-    <div className="dg-msglog" role="dialog" aria-labelledby={titleId} data-rail={rail}>
+    <div ref={paneRef} className={typing ? "dg-msglog is-typing" : "dg-msglog"} role="dialog" aria-labelledby={titleId} data-rail={rail}>
       <span id={titleId} className="dg-sr-only">
         Message log
       </span>
