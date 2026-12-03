@@ -2265,6 +2265,78 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   font-size: var(--font-ui-smaller);
 }
 
+/* The keys under the field: six columns, the dice filling the first row and
+ * running on into the second, where @ and Roll keep the same place whichever set
+ * of keys is up. A thumb's height here; the desktop's is a click's. */
+.dg-msglog-keys {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--size-4-1);
+}
+
+.dg-layout .dg-msglog-key {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 44px;
+  padding: 0 2px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary-alt);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dg-msglog-key-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dg-layout .dg-msglog-key small {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-layout .dg-msglog-key:hover {
+  background: var(--background-modifier-hover);
+}
+
+.dg-layout .dg-msglog-key:active {
+  background: var(--background-modifier-active-hover);
+}
+
+.dg-layout .dg-msglog-key.is-on {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+}
+
+.dg-layout .dg-msglog-key.is-at {
+  grid-column: 4;
+  font-size: var(--font-ui-medium);
+}
+
+.dg-layout .dg-msglog-key.is-roll {
+  grid-column: 5 / -1;
+  background: var(--interactive-accent);
+  border-color: transparent;
+  color: var(--text-on-accent);
+  font-weight: var(--font-semibold);
+}
+
+.dg-layout .dg-msglog-key.is-roll:hover {
+  background: var(--interactive-accent-hover);
+}
+
+.dg-layout .dg-msglog-key.is-roll:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* The narrow layout's button: a square under the rail, on the pill's own surface
  * and corner, its width. Outside the dock's box so the pill keeps its centre. */
 .dg-rail-foot {
@@ -4531,8 +4603,10 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
   position: relative;
 }
 
+/* The bottom clears Obsidian's status bar, which floats over the view's corner. */
 .dg-layout[data-layout="desktop"] .dg-msglog {
   align-items: flex-end;
+  padding-bottom: calc(var(--size-4-4) + 24px);
 }
 
 .dg-layout[data-layout="desktop"] .dg-msglog-list {
@@ -4541,6 +4615,10 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing
 
 .dg-layout[data-layout="desktop"] .dg-msglog-field {
   max-width: 24rem;
+}
+
+.dg-layout[data-layout="desktop"] .dg-msglog-key {
+  height: 34px;
 }
 
 /* ==========================================================================

@@ -11,12 +11,17 @@
  * back from the toast position so it arrives here instead.
  */
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
+  addDie,
+  addVariable,
+  characterVariableKeys,
   characterVariables,
   describeRolled,
   evaluateRoll,
+  modeOf,
   simpleDiceParser,
+  toggleMode,
   type DiceParser,
   type RolledExpression,
 } from "../../core/roller";
@@ -73,6 +78,7 @@ function MessageLogPane({
   // anchoring holds what they are looking at while the top grows.
   const newestFirst = useMemo(() => [...entries].reverse(), [entries]);
   const listRef = useRef<HTMLOListElement>(null);
+  const titleId = useId();
   useSlideDown(listRef, newestFirst.length ? newestFirst[0].id : -1);
 
   // Back on a phone and Escape on a desktop close the log, as they close a sheet.
@@ -86,7 +92,11 @@ function MessageLogPane({
   }, [onClose]);
 
   return (
-    <div className="dg-msglog" role="dialog" aria-label="Message log" data-rail={rail}>
+    // Named by hidden text, not aria-label, which Obsidian shows as a tooltip over the keys.
+    <div className="dg-msglog" role="dialog" aria-labelledby={titleId} data-rail={rail}>
+      <span id={titleId} className="dg-sr-only">
+        Message log
+      </span>
       <div className="dg-msglog-scrim" onClick={onClose} />
       {/* Clicks between the cards land on the list itself, and close like the scrim. */}
       <ol
@@ -171,9 +181,14 @@ export function clock(at: number): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+/** The dice the keys offer, smallest first. */
+const DICE = [4, 6, 8, 10, 12, 20, 100];
+
 /**
  * The field: Enter rolls or notes, the field clears and keeps focus, so rolls
  * chain. A roll with a mistake in it stays in the field with the reason under it.
+ * Under it are keys that build a roll without the keyboard: dice, adv and dis,
+ * and @, which swaps the dice for the character's variables.
  */
 function RollField({ focusOnOpen }: { focusOnOpen: boolean }): ReactNode {
   const store = useContext(StoreContext);
@@ -181,12 +196,25 @@ function RollField({ focusOnOpen }: { focusOnOpen: boolean }): ReactNode {
   const haptics = useHaptics();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [variables, setVariables] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const labelId = useId();
 
   // A phone keeps its keyboard down until asked: it would cover the log just opened.
   useEffect(() => {
     if (focusOnOpen) inputRef.current?.focus();
   }, [focusOnOpen]);
+
+  // A key leaves the caret at the end of what it wrote, where typing carries on.
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (input && document.activeElement === input) input.setSelectionRange(text.length, text.length);
+  }, [text]);
+
+  const edit = (next: string): void => {
+    setText(next);
+    setError(undefined);
+  };
 
   const submit = (): void => {
     const outcome = submitLine(text, PARSER, store?.resolved);
@@ -199,8 +227,10 @@ function RollField({ focusOnOpen }: { focusOnOpen: boolean }): ReactNode {
     toast.show(outcome.toast);
     setText("");
     setError(undefined);
+    setVariables(false);
   };
 
+  const mode = modeOf(text);
   return (
     <div className="dg-msglog-field">
       {error ? (
@@ -208,20 +238,20 @@ function RollField({ focusOnOpen }: { focusOnOpen: boolean }): ReactNode {
           {error}
         </p>
       ) : null}
+      <span id={labelId} className="dg-sr-only">
+        Roll or note
+      </span>
       <input
         ref={inputRef}
         className={error ? "dg-msglog-input is-invalid" : "dg-msglog-input"}
         value={text}
         placeholder="Roll 2d6+3, or write a note"
-        aria-label="Roll or note"
+        aria-labelledby={labelId}
         enterKeyHint="send"
         autoCapitalize="off"
         autoComplete="off"
         spellCheck={false}
-        onChange={(event) => {
-          setText(event.currentTarget.value);
-          setError(undefined);
-        }}
+        onChange={(event) => edit(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
@@ -229,8 +259,81 @@ function RollField({ focusOnOpen }: { focusOnOpen: boolean }): ReactNode {
           }
         }}
       />
+      <div className="dg-msglog-keys">
+        {variables
+          ? characterVariableKeys(store?.resolved).map((variable) => (
+              <Key key={variable.name} onPress={() => edit(addVariable(text, variable.name))}>
+                @{variable.name}
+                {variable.value !== undefined ? <small>{signed(variable.value)}</small> : null}
+              </Key>
+            ))
+          : DICE.map((sides) => (
+              <Key key={sides} onPress={() => edit(addDie(text, sides))}>
+                d{sides}
+              </Key>
+            ))}
+        {variables ? null : (
+          <>
+            <Key on={mode === "adv"} onPress={() => edit(toggleMode(text, "adv"))}>
+              adv
+            </Key>
+            <Key on={mode === "dis"} onPress={() => edit(toggleMode(text, "dis"))}>
+              dis
+            </Key>
+          </>
+        )}
+        <Key className="is-at" on={variables} label="Variables" onPress={() => setVariables(!variables)}>
+          @
+        </Key>
+        <Key className="is-roll" disabled={!text.trim()} onPress={submit}>
+          Roll
+        </Key>
+      </div>
     </div>
   );
+}
+
+/**
+ * One key. Pressing it never takes focus from the field: on a desktop typing
+ * carries on after a click, and on a phone the keyboard stays where it was,
+ * down if the keys are being used instead of it.
+ */
+function Key({
+  on,
+  label,
+  className,
+  disabled,
+  onPress,
+  children,
+}: {
+  on?: boolean;
+  label?: string;
+  className?: string;
+  disabled?: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}): ReactNode {
+  const classes = ["dg-msglog-key", className, on ? "is-on" : undefined].filter(Boolean).join(" ");
+  return (
+    <button
+      type="button"
+      className={classes}
+      aria-pressed={on}
+      disabled={disabled}
+      onPointerDown={(event) => event.preventDefault()}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onPress}
+    >
+      {label ? <span className="dg-sr-only">{label}</span> : null}
+      <span className="dg-msglog-key-face" aria-hidden={label ? true : undefined}>
+        {children}
+      </span>
+    </button>
+  );
+}
+
+function signed(value: number): string {
+  return value < 0 ? `−${-value}` : `+${value}`;
 }
 
 export type SubmitOutcome =

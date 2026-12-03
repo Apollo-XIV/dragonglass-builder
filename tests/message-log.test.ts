@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { simpleDiceParser } from "../src/core/roller";
+import { addDie, addVariable, characterVariableKeys, modeOf, simpleDiceParser, toggleMode } from "../src/core/roller";
 import type { ResolvedCharacter } from "../src/core/resolver/resolved";
 import { clock, submitLine } from "../src/obsidian/ui/message-log";
 
@@ -44,5 +44,60 @@ describe("a line typed into the message log", () => {
 
   it("stamps entries with the local time as HH:MM", () => {
     expect(clock(new Date(2026, 11, 2, 9, 5).getTime())).toBe("09:05");
+  });
+});
+
+describe("the message log's keys", () => {
+  it("counts a die up rather than adding it again", () => {
+    expect(addDie("", 6)).toBe("d6");
+    expect(addDie("d6", 6)).toBe("2d6");
+    expect(addDie(addDie(addDie("", 6), 6), 6)).toBe("3d6");
+    expect(addDie("2d6+3", 6)).toBe("3d6+3");
+    expect(addDie("d20+d6", 6)).toBe("d20+2d6");
+  });
+
+  it("adds a different die to the sum, ahead of adv or dis", () => {
+    expect(addDie("d20", 6)).toBe("d20+d6");
+    expect(addDie("d20+@prof adv", 4)).toBe("d20+@prof+d4 adv");
+    expect(addDie("d20 adv", 20)).toBe("2d20 adv");
+    expect(addDie("d8-", 6)).toBe("d8-d6");
+  });
+
+  it("tells a d10 from a d100", () => {
+    expect(addDie("d100", 10)).toBe("d100+d10");
+    expect(addDie("d10", 100)).toBe("d10+d100");
+    expect(addDie("2d10+d100", 10)).toBe("3d10+d100");
+  });
+
+  it("stops at the most dice a roll allows", () => {
+    expect(addDie("100d6", 6)).toBe("100d6");
+  });
+
+  it("toggles adv and dis at the end, bringing a d20 if there is none", () => {
+    expect(toggleMode("", "adv")).toBe("d20 adv");
+    expect(toggleMode("d20+5", "adv")).toBe("d20+5 adv");
+    expect(toggleMode("d20+5 adv", "adv")).toBe("d20+5");
+    expect(toggleMode("d20+5 adv", "dis")).toBe("d20+5 dis");
+    expect(toggleMode("@dex", "dis")).toBe("d20+@dex dis");
+    expect(toggleMode("-1", "dis")).toBe("d20-1 dis");
+    expect(modeOf("d20 DIS")).toBe("dis");
+    expect(modeOf("d20")).toBeUndefined();
+  });
+
+  it("adds a variable to the sum", () => {
+    expect(addVariable("", "prof")).toBe("@prof");
+    expect(addVariable("d20 adv", "dex")).toBe("d20+@dex adv");
+  });
+
+  it("offers each variable once, by its shortest name", () => {
+    const keys = characterVariableKeys(character);
+    expect(keys.map((k) => k.name)).toEqual(["str", "dex", "con", "int", "wis", "cha", "prof", "level"]);
+    expect(keys.find((k) => k.name === "wis")?.value).toBe(3);
+    expect(keys.find((k) => k.name === "prof")?.value).toBe(2);
+  });
+
+  it("builds only lines the parser reads as rolls", () => {
+    for (const line of [addDie(toggleMode("", "adv"), 6), addVariable(addDie("", 8), "str"), toggleMode(addDie("", 12), "dis")])
+      expect(simpleDiceParser.parse(line).ok, line).toBe(true);
   });
 });
