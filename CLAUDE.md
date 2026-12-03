@@ -337,6 +337,13 @@ the spells file stays a flat list with no history. Each class learns to its **ow
 ceiling, never the multiclass one. The builder's swap budget compares the session's working copy
 with `store.editBase`. See `docs/specs/spellcasting-spec.md`.
 
+**A spell at higher levels is data on its action** (`core/resolver/scaling.ts`,
+`docs/specs/spell-scaling-spec.md`). `scaling.level` tiers replace an action's fields by character
+level and are laid over the definition before anything is substituted; `scaling.slot` steps are
+added per slot level (`addDice` in `core/dice.ts`) into `atSlot`, which the sheet reads back with
+`actionAt` for the slot spent, the pact level or an innate `castAt`. A spell's action never names a
+slot in its `cost`: casting spends it, and the detail sheet's `SlotStepper` chooses which.
+
 **Explaining a number.** `resolver/explain.ts` turns a stat's recorded contributions
 into the lines a roll sheet prints, and `resolver/attacks.ts` assembles weapon attacks
 from equipped items — the one reading the resolver doesn't do itself. Both are in core

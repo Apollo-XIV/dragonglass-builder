@@ -116,9 +116,8 @@
         "range": "120 feet",
         "damage": "3d10",
         "damageType": "lightning",
-        "save": {
-          "ability": "dex"
-        }
+        "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d10" } }
       }
     ]
   },
@@ -302,9 +301,8 @@
         "range": "150 feet",
         "damage": "8d6",
         "damageType": "fire",
-        "save": {
-          "ability": "dex"
-        }
+        "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d6" } }
       }
     ]
   },
@@ -509,9 +507,8 @@
         "range": "Self (100-foot line)",
         "damage": "8d6",
         "damageType": "lightning",
-        "save": {
-          "ability": "dex"
-        }
+        "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d6" } }
       }
     ]
   },
@@ -579,12 +576,10 @@
         "id": "cast",
         "name": "Mass Healing Word",
         "activation": "bonus-action",
-        "cost": {
-          "slots.3": 1
-        },
         "range": "60 feet",
-        "damage": "1d4 + @spellcasting.cleric.mod",
-        "damageType": "healing"
+        "heal": "1d4 + @spellcasting.mod",
+        "targets": 6,
+        "scaling": { "slot": { "heal": "1d4" } }
       }
     ]
   },
@@ -874,9 +869,8 @@
         "range": "Self (15-foot radius)",
         "damage": "3d8",
         "damageType": "radiant",
-        "save": {
-          "ability": "wis"
-        },
+        "save": { "ability": "wis" },
+        "scaling": { "slot": { "damage": "1d8" } },
         "notes": "Deals necrotic damage instead of radiant if you are evil."
       }
     ]
@@ -968,6 +962,7 @@
         "range": "Self",
         "damage": "3d6",
         "damageType": "necrotic",
+        "scaling": { "slot": { "damage": "1d6" } },
         "notes": "A melee spell attack. You regain hit points equal to half the necrotic damage dealt."
       }
     ]

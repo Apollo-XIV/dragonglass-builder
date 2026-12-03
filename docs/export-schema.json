@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-schemaVersion": "2.6",
+  "x-schemaVersion": "2.7",
   "$id": "https://dragonglass.local/schema/character-export.json",
   "title": "Dragonglass character export",
   "description": "A resolved, versioned description of one character: active picks only, no planned levels, no live state.",
@@ -1224,6 +1224,26 @@
                     }
                   }
                 },
+                "scaled": {
+                  "description": "On an action with `scaling.level`, `count` or `targets`: those fields at the character's level, with expressions substituted. The definition's own fields are its lowest tier.",
+                  "type": "object",
+                  "properties": {
+                    "damage": {
+                      "type": "string"
+                    },
+                    "heal": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "targets": {
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  }
+                },
                 "provenance": {
                   "description": "Where a part came from and whether anyone has reviewed it. A note; it never changes what the part does.",
                   "type": "object",
@@ -1443,6 +1463,12 @@
                 "resource": {
                   "description": "The `key` of the resources[] entry holding its uses. Absent means at will, or cast from another pool (see `cost`).",
                   "type": "string"
+                },
+                "castAt": {
+                  "minimum": 1,
+                  "maximum": 9,
+                  "description": "The slot level the cast is at, when the grant fixes one above the spell's own.",
+                  "type": "integer"
                 },
                 "cost": {
                   "description": "What the cast spends from another pool, resolved as an action's cost is.",

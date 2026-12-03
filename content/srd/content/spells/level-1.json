@@ -85,11 +85,11 @@
         "id": "cast",
         "name": "Burning Hands",
         "activation": "action",
-        "cost": { "slots.1": 1 },
         "range": "Self (15-foot cone)",
         "damage": "3d6",
         "damageType": "fire",
         "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d6" } },
         "notes": "Half damage on a successful save."
       }
     ]
@@ -188,7 +188,19 @@
     "components": "V, S",
     "duration": "Instantaneous",
     "text": "A creature you touch regains a number of hit points equal to 1d8 + your spellcasting ability modifier. This spell has no effect on undead or constructs.",
-    "higherLevels": "When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 1d8 for each slot level above 1st."
+    "higherLevels": "When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 1d8 for each slot level above 1st.",
+    "actions": [
+      {
+        "id": "cast",
+        "name": "Cure Wounds",
+        "activation": "action",
+        "range": "Touch",
+        "heal": "1d8 + @spellcasting.mod",
+        "targets": 1,
+        "scaling": { "slot": { "heal": "1d8" } },
+        "notes": "No effect on undead or constructs."
+      }
+    ]
   },
   {
     "id": "srd:spell:detect-evil-and-good",
@@ -449,10 +461,10 @@
         "id": "cast",
         "name": "Guiding Bolt",
         "activation": "action",
-        "cost": { "slots.1": 1 },
         "range": "120 feet",
         "damage": "4d6",
         "damageType": "radiant",
+        "scaling": { "slot": { "damage": "1d6" } },
         "notes": "Ranged spell attack. On a hit, the next attack roll against the target before the end of your next turn has advantage."
       }
     ]
@@ -471,7 +483,19 @@
     "components": "V",
     "duration": "Instantaneous",
     "text": "A creature of your choice that you can see within range regains hit points equal to 1d4 + your spellcasting ability modifier. This spell has no effect on undead or constructs.",
-    "higherLevels": "When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 1d4 for each slot level above 1st."
+    "higherLevels": "When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 1d4 for each slot level above 1st.",
+    "actions": [
+      {
+        "id": "cast",
+        "name": "Healing Word",
+        "activation": "bonus-action",
+        "range": "60 feet",
+        "heal": "1d4 + @spellcasting.mod",
+        "targets": 1,
+        "scaling": { "slot": { "heal": "1d4" } },
+        "notes": "No effect on undead or constructs."
+      }
+    ]
   },
   {
     "id": "srd:spell:hellish-rebuke",
@@ -493,11 +517,11 @@
         "id": "cast",
         "name": "Hellish Rebuke",
         "activation": "reaction",
-        "cost": { "slots.1": 1 },
         "range": "60 feet",
         "damage": "2d10",
         "damageType": "fire",
         "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d10" } },
         "notes": "Half damage on a successful save."
       }
     ]
@@ -604,10 +628,10 @@
         "id": "cast",
         "name": "Inflict Wounds",
         "activation": "action",
-        "cost": { "slots.1": 1 },
         "range": "Touch",
         "damage": "3d10",
         "damageType": "necrotic",
+        "scaling": { "slot": { "damage": "1d10" } },
         "notes": "Melee spell attack."
       }
     ]
@@ -692,14 +716,16 @@
     "higherLevels": "When you cast this spell using a spell slot of 2nd level or higher, the spell creates one more dart for each slot level above 1st.",
     "actions": [
       {
-        "id": "cast",
+        "id": "dart",
         "name": "Magic Missile",
         "activation": "action",
-        "cost": { "slots.1": 1 },
         "range": "120 feet",
         "damage": "1d4 + 1",
         "damageType": "force",
-        "notes": "Automatically hits; fires three darts, each dealing this damage, split among one or more targets."
+        "count": 3,
+        "countNoun": "dart",
+        "scaling": { "slot": { "count": 1 } },
+        "notes": "Automatically hits. Each dart deals this damage to a creature of your choice; the darts strike together."
       }
     ]
   },
@@ -867,11 +893,11 @@
         "id": "cast",
         "name": "Thunderwave",
         "activation": "action",
-        "cost": { "slots.1": 1 },
         "range": "Self (15-foot cube)",
         "damage": "2d8",
         "damageType": "thunder",
         "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d8" } },
         "notes": "On a failed save, the creature is also pushed 10 feet away from you. Half damage and no push on a successful save."
       }
     ]

@@ -56,6 +56,7 @@
         "range": "120 feet",
         "damage": "4d8",
         "damageType": "force",
+        "scaling": { "slot": { "damage": "2d8" } },
         "notes": "Melee spell attack made with the hand's own statistics. Forceful Hand, Grasping Hand and Interposing Hand are other options the hand can take instead; Grasping Hand's crush deals 2d6 plus your spellcasting ability modifier in bludgeoning damage and is not mechanised here."
       }
     ]
@@ -100,6 +101,7 @@
         "damage": "5d8",
         "damageType": "poison",
         "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d8" } },
         "notes": "Half damage on a successful save. Triggers when a creature enters the area or starts its turn there."
       }
     ]
@@ -160,6 +162,7 @@
         "damage": "8d8",
         "damageType": "cold",
         "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d8" } },
         "notes": "Half damage on a successful save."
       }
     ]
@@ -415,6 +418,8 @@
         "activation": "action",
         "range": "90 feet",
         "save": { "ability": "wis" },
+        "targets": 1,
+        "scaling": { "slot": { "targets": 1 } },
         "notes": "On a failed save the target is paralyzed for the duration. No effect on undead. The target repeats the save at the end of each of its turns."
       }
     ]
@@ -444,6 +449,7 @@
         "damage": "4d10",
         "damageType": "piercing",
         "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d10" } },
         "notes": "Half damage on a successful save. Triggers when the area appears and when a creature enters or ends its turn there."
       }
     ]
@@ -478,7 +484,19 @@
     "duration": "Instantaneous",
     "text": "A wave of healing energy washes out from a point of your choice within range. Choose up to six creatures in a 30-foot-radius sphere centered on that point. Each target regains hit points equal to 3d8 + your spellcasting ability modifier. This spell has no effect on undead or constructs.",
     "higherLevels": "When you cast this spell using a spell slot of 6th level or higher, the healing increases by 1d8 for each slot level above 5th.",
-    "x-notes": "Healing scales with the caster's spellcasting ability modifier, which no shared spell element can reference (it is keyed by casting class); left as text."
+    "x-notes": "Healing scales with the caster's spellcasting ability modifier, which no shared spell element can reference (it is keyed by casting class); left as text.",
+    "actions": [
+      {
+        "id": "cast",
+        "name": "Mass Cure Wounds",
+        "activation": "action",
+        "range": "60 feet",
+        "heal": "3d8 + @spellcasting.mod",
+        "targets": 6,
+        "scaling": { "slot": { "heal": "1d8" } },
+        "notes": "Up to six creatures in a 30-foot-radius sphere. No effect on undead or constructs."
+      }
+    ]
   },
   {
     "id": "srd:spell:mislead",

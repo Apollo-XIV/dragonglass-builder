@@ -97,7 +97,7 @@ tab for them with no plugin change.
 | `choices` | A player decision. See **The choice model**. |
 | `modifiers` | Passive changes to stat paths, optionally situational. |
 | `resources` | A pool with an expression `max` and a `recharge` list of rules. See **Recharge rules**. |
-| `actions` | Something the player activates: `activation`, optional `cost`, optional `applies` naming an effect, plus `range`, `target`, `damage`, `damageType`, `save`, `attack`, `recharge`. See **Attack rolls on actions**. |
+| `actions` | Something the player activates: `activation`, optional `cost`, optional `applies` naming an effect, plus `range`, `target`, `damage`, `damageType`, `heal`, `save`, `attack`, `recharge`, and `count`, `countNoun`, `targets` and `scaling` for what grows. See **Attack rolls on actions** and **Spells at higher levels**. |
 | `innateSpells` | A spell cast without preparing it or spending a slot, at will or on a pool of its own. See **Granted and innate spells**. |
 | `equipment` | What an option puts in a character's inventory and purse when it is chosen: items, currency, starting gold. See **Starting equipment**. |
 | `effects` | A named, toggleable overlay of modifiers with a `duration` and optional `concentration`. Active effects live in `state.5e`. |
@@ -549,6 +549,7 @@ the player writes into the spells file by hand.
 | `uses` | Casts before it recharges (an expression). Omitted means **at will**. |
 | `recharge` | The same rules as a resource's; empty or omitted means the uses do not come back. Meaningless without `uses`. |
 | `cost` | Cast by spending **another** pool: the same map as an action's `cost` (`{ "srd:monk:ki-points": 2 }`, or `{ "min": 2 }` for a chosen amount). See below. |
+| `castAt` | The slot level the cast is at, where the grant fixes one: Hellish Rebuke "as a 2nd-level spell" is `2`. The spell's actions scale as a slot of that level would (see **Spells at higher levels**). Omitted means the spell's own level; below it is a warning and ignored. |
 | `text`, `notes` | Conditions on the cast, shown with it. |
 
 With `uses`, the engine creates a resource for the cast, id `innate-<spell>` on the owning
@@ -956,6 +957,52 @@ many actions writes the same expression on each.
 The sheet shows the bonus as a roll beside the damage, with the same breakdown a weapon row
 has; the export carries it on the part as `attack` (2.5).
 
+## Spells at higher levels
+
+What grows is data beside the prose. `higherLevels` stays as text, because it often says more
+than the fields can (Hex's duration), and the reading shows both.
+
+| Field on an action | Meaning |
+| --- | --- |
+| `count` | How many times the action's roll is applied by one use: Magic Missile's three darts, Scorching Ray's three rays. Omitted means once. |
+| `countNoun` | What one of `count` is called, singular: `"dart"`, `"ray"`, `"beam"`. |
+| `targets` | How many creatures one use can affect, where the rules give a number: Hold Person's one humanoid, Bane's three creatures. Display only; `target` stays the free-text description. |
+| `scaling.slot` | Cast with a higher slot: its `damage`, `heal`, `count` and `targets` are **added** once for every `every` slot levels above the spell's own (default 1). Only on a spell's action, never a cantrip's. |
+| `scaling.level` | By character level: each key is a character level, and from it on its fields **replace** the action's own. Below the lowest key the action's own fields apply. Any action may use it. |
+
+```json
+{ "id": "cast", "name": "Fireball", "activation": "action", "damage": "8d6", "damageType": "fire",
+  "save": { "ability": "dex" },
+  "scaling": { "slot": { "damage": "1d6" } } }
+
+{ "id": "cast", "name": "Fire Bolt", "activation": "action", "damage": "1d10", "damageType": "fire",
+  "attack": { "type": "ranged-spell" },
+  "scaling": { "level": { "5": { "damage": "2d10" }, "11": { "damage": "3d10" }, "17": { "damage": "4d10" } } } }
+
+{ "id": "dart", "name": "Magic Missile", "activation": "action", "damage": "1d4 + 1", "damageType": "force",
+  "count": 3, "countNoun": "dart",
+  "scaling": { "slot": { "count": 1 } } }
+```
+
+**`count` is not `targets`.** `count` is how many times a player presses the same damage button
+for one cast: darts, rays, beams, meteors, each its own attack or damage roll. `targets` is
+information and is never spent. "One additional ray" scales `count`; "one additional creature"
+scales `targets`. Creatures caught in one roll's area are neither, and nor is something repeated
+over the spell's duration ("you can repeat the attack on each of your turns"): that stays text.
+
+- `scaling.level` reads character level (`@level`), never a class level, because that is the
+  cantrip rule. A tier may bring a field the action lacks (True Strike's extra damage); a slot step
+  for a field the action does not have is a warning and is applied to nothing.
+- `scaling.slot` reads the level the spell is cast at: the slot spent, the pact slot's level for
+  pact magic, or an innate grant's `castAt`. Dice of a size already in the field merge
+  (`"1d8 + 3"` plus `1d8` is `"2d8 + 3"`), a new size is appended, and flat numbers add (Heal's
+  `"70"` plus `"10"`).
+- The resolved action carries `count`, `countNoun` and `targets` at the character's level, `atSlot`
+  (the action at each slot level from the spell's own to 9th, substituted) and `levelTiers`. Its
+  `damageResolved` and `healResolved` are the current tier at the spell's own level.
+- **A spell's action never names a slot in its `cost`.** Casting the spell spends the slot, which
+  the sheet chooses; `slots.N` there is the warning `spell-action-slot-cost`.
+
 ## Part provenance
 
 Any part (a modifier, resource, action, effect, innate spell, spell list addition or choice, on an
@@ -1076,6 +1123,11 @@ pool's remainder is never applied, because the export is not a play session. The
 still exported as written, `@spent` and all. `provenance` is `{ source, review }` as authored (see **Part
 provenance**), lifted off the definition. Nothing existing changed meaning.
 
+**Export 2.7** is additive. An action's `definition` may carry `count`, `countNoun`, `targets` and
+`scaling` (see **Spells at higher levels**). An action part with `scaling.level`, `count` or `targets`
+gains `scaled`: its `damage`, `heal`, `count` and `targets` at the character's level, substituted.
+`spells[].innate[].castAt` is the slot level an innate cast is at, when the grant fixes one.
+
 **Export 2.6** is additive. `envelope.sources[].dir` is the folder of the repository the source lives in
 (`srd24`), written when its `SourceRef` had one. A git pin names a whole repo, so with several sources in
 one repository the pin alone no longer identifies the source. Absent for a source at the root, and a
@@ -1145,6 +1197,13 @@ interface Action {
   };
   heal?: string;                     // dice notation; may use @spent
   duration?: string;                 // free text; may use @spent
+  count?: number;                    // see "Spells at higher levels"
+  countNoun?: string;
+  targets?: number;
+  scaling?: {
+    slot?: { damage?: string; heal?: string; count?: number; targets?: number; every?: number };
+    level?: Record<string, { damage?: string; heal?: string; count?: number; targets?: number }>;
+  };
   recharge?: "short-rest" | "long-rest" | "dawn" | "dusk" | "turn" | "round" | "never" | "manual";
   // unchanged: a descriptive word on an action, not a rule list
 }

@@ -1,5 +1,6 @@
-import type { Element, InnateSpellDef, ItemElement, SpellElement, SpellListAddition } from "../types";
+import type { ActionDef, Element, InnateSpellDef, ItemElement, ScaledFields, SpellElement, SpellListAddition } from "../types";
 import { grantId } from "../resolver/collect";
+import type { ResolvedAction } from "../resolver/resolved";
 
 /** One labelled line of an element's reference data: a spell's range, say. */
 export interface Fact {
@@ -82,12 +83,84 @@ function givesFacts(element: Element, nameOf: (id: string) => string | undefined
   return facts;
 }
 
+/** What a spell's actions resolved to, so the reading can say the character's own numbers. */
+export interface ResolvedReading {
+  actions?: readonly ResolvedAction[];
+  /** The character's level, which picks the current tier of a cantrip. */
+  level?: number;
+}
+
+const many = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** One scaled field, as the reading says it: "8d6 fire", "1d8 + 3 healing", "3 darts", "1 creature". */
+function fieldText(def: ActionDef, field: keyof ScaledFields, value: string | number): string {
+  if (field === "damage") return def.damageType ? `${value} ${def.damageType}` : String(value);
+  if (field === "heal") return `${value} healing`;
+  if (field === "count") return def.countNoun ? many(Number(value), def.countNoun) : `×${value}`;
+  return many(Number(value), "creature");
+}
+
+/**
+ * How each of a spell's actions grows, one line each: "8d6 fire · +1d6 per slot level above
+ * 3rd", "2d10 fire · 3d10 at 11th, 4d10 at 17th" (the current tier first). Read from the
+ * resolved action where there is one, so the numbers are the character's; from the definition
+ * otherwise, as a picker shows it.
+ */
+function scalingFacts(spell: SpellElement, reading: ResolvedReading): Fact[] {
+  const defs = (spell.actions ?? []) as ActionDef[];
+  const scaled = defs.filter((d) => d.scaling?.slot || d.scaling?.level);
+  const spellLevel = typeof spell.spellLevel === "number" ? spell.spellLevel : 0;
+  return scaled.flatMap((def): Fact[] => {
+    const r = reading.actions?.find((a) => a.id === def.id);
+    const label = scaled.length > 1 ? (def.name ?? def.id) : "Scaling";
+    const lines: string[] = [];
+    const slot = def.scaling?.slot;
+    if (slot && spellLevel > 0) {
+      const every = slot.every && slot.every > 1 ? `${slot.every} slot levels` : "slot level";
+      const own: Partial<Record<keyof ScaledFields, string | number | undefined>> = {
+        damage: r?.damageResolved ?? def.damage,
+        heal: r?.healResolved ?? def.heal,
+        count: r?.count ?? def.count,
+        targets: r?.targets ?? def.targets,
+      };
+      for (const field of ["damage", "heal", "count", "targets"] as const) {
+        const step = slot[field];
+        const base = own[field];
+        if (step === undefined || base === undefined) continue;
+        lines.push(`${fieldText(def, field, base)} · +${step} per ${every} above ${ordinal(spellLevel)}`);
+      }
+    }
+    const tiers = def.scaling?.level;
+    if (tiers) {
+      const steps = Object.entries(tiers)
+        .map(([at, fields]) => ({ at: Number(at), fields }))
+        .filter((t) => Number.isInteger(t.at))
+        .sort((a, b) => a.at - b.at);
+      const resolvedAt = (at: number) => r?.levelTiers?.find((t) => t.level === at);
+      for (const field of ["damage", "heal", "count", "targets"] as const) {
+        if (!steps.some((t) => t.fields[field] !== undefined)) continue;
+        const level = reading.level ?? 0;
+        const later = steps.filter((t) => t.at > level && t.fields[field] !== undefined);
+        const own = field === "damage" ? (r ? r.damageResolved : def.damage) : field === "heal" ? (r ? r.healResolved : def.heal) : (r ? r[field] : def[field]);
+        const now = own !== undefined ? fieldText(def, field, own) : undefined;
+        const next = later.map((t) => `${resolvedAt(t.at)?.[field] ?? t.fields[field]} at ${ordinal(t.at)}`).join(", ");
+        if (now || next) lines.push([now ?? "None", next].filter(Boolean).join(" · "));
+      }
+    }
+    return lines.map((value) => ({ label, value }));
+  });
+}
+
 /**
  * The reference data an element carries beside its text: a spell's range and
  * components, an item's damage, cost and weight. Any element that grants, casts or
  * adds spells says so after. `nameOf` turns the ids it names into names.
  */
-export function factsOf(element: Element | undefined, nameOf: (id: string) => string | undefined = () => undefined): Fact[] {
+export function factsOf(
+  element: Element | undefined,
+  nameOf: (id: string) => string | undefined = () => undefined,
+  reading: ResolvedReading = {},
+): Fact[] {
   if (!element) return [];
   if (element.kind === "item") return [...itemFacts(element as ItemElement), ...givesFacts(element, nameOf)];
   if (element.kind !== "spell") return givesFacts(element, nameOf);
@@ -115,6 +188,7 @@ export function factsOf(element: Element | undefined, nameOf: (id: string) => st
     const concentrating = spell.concentration && !/concentration/i.test(spell.duration);
     facts.push({ label: "Duration", value: concentrating ? `Concentration, ${spell.duration}` : spell.duration });
   }
+  facts.push(...scalingFacts(spell, reading));
   if (spell.higherLevels) facts.push({ label: "At higher levels", value: spell.higherLevels });
   return [...facts, ...givesFacts(element, nameOf)];
 }

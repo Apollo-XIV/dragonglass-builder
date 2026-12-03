@@ -11,6 +11,7 @@ import {
   MODIFIER_OPS,
   PROFICIENCY_LEVELS,
   RECHARGE_TRIGGERS,
+  SCALED_FIELDS,
   SPELL_GRANT_MODES,
   type ChoiceDef,
   type Diagnostic,
@@ -257,7 +258,11 @@ function validateRecharge(r: unknown, subject: string | undefined, path: string,
     out.push(warn("invalid-element", 'a "special" recharge has no description without text', subject, `${path}.text`));
 }
 
-function validateAction(a: unknown, subject: string | undefined, path: string, out: Diagnostic[]): void {
+/**
+ * An action's own checks. `spellLevel` is the level of the spell it belongs to, and absent on
+ * anything that is not a spell: slot scaling and slot costs are judged by it.
+ */
+function validateAction(a: unknown, subject: string | undefined, path: string, out: Diagnostic[], spellLevel?: number): void {
   if (!a || typeof a !== "object" || Array.isArray(a)) {
     out.push(err("invalid-element", "action must be an object", subject, path));
     return;
@@ -284,6 +289,86 @@ function validateAction(a: unknown, subject: string | undefined, path: string, o
     }
   }
   if (act.attack !== undefined) validateAttack(act.attack, subject, `${path}.attack`, out);
+  for (const field of ["count", "targets"])
+    if (act[field] !== undefined && !(Number.isInteger(act[field]) && (act[field] as number) > 0))
+      out.push(warn("invalid-element", `${field} must be a positive whole number`, subject, `${path}.${field}`));
+  if (act.countNoun !== undefined && typeof act.countNoun !== "string")
+    out.push(warn("invalid-element", "countNoun must be a word", subject, `${path}.countNoun`));
+  if (act.scaling !== undefined) validateScaling(act, subject, `${path}.scaling`, out, spellLevel);
+  if (spellLevel !== undefined && act.cost && typeof act.cost === "object")
+    for (const key of Object.keys(act.cost))
+      if (/^slots\.\d+$/.test(key))
+        out.push(warn("spell-action-slot-cost", `a spell's action should not spend "${key}": casting the spell spends the slot`, subject, `${path}.cost`));
+}
+
+/** The fields of one step of scaling, and whether the action has each to scale. */
+function validateScaledFields(
+  fields: unknown,
+  act: Record<string, unknown>,
+  subject: string | undefined,
+  path: string,
+  out: Diagnostic[],
+  replaces: boolean,
+): void {
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) {
+    out.push(warn("invalid-element", "a step of scaling must be an object of damage, heal, count or targets", subject, path));
+    return;
+  }
+  const f = fields as Record<string, unknown>;
+  for (const key of ["damage", "heal"])
+    if (f[key] !== undefined) {
+      const e = typeof f[key] === "string" ? checkDice(f[key] as string) : `${key} must be dice notation`;
+      if (e) out.push(warn("expression-error", e, subject, `${path}.${key}`));
+    }
+  for (const key of ["count", "targets"])
+    if (f[key] !== undefined && !(Number.isInteger(f[key]) && (f[key] as number) > 0))
+      out.push(warn("invalid-element", `${key} must be a positive whole number`, subject, `${path}.${key}`));
+  // A tier replaces, so it may bring a field the action lacks (True Strike's damage); a slot
+  // step adds, and adding to nothing does nothing.
+  if (!replaces)
+    for (const key of SCALED_FIELDS)
+      if (f[key] !== undefined && act[key] === undefined)
+        out.push(warn("invalid-element", `scales ${key}, which the action does not have; the step is applied to nothing`, subject, `${path}.${key}`));
+}
+
+function validateScaling(
+  act: Record<string, unknown>,
+  subject: string | undefined,
+  path: string,
+  out: Diagnostic[],
+  spellLevel: number | undefined,
+): void {
+  const scaling = act.scaling as Record<string, unknown> | null;
+  if (!scaling || typeof scaling !== "object" || Array.isArray(scaling)) {
+    out.push(warn("invalid-element", "scaling must be an object of slot and level", subject, path));
+    return;
+  }
+  for (const key of Object.keys(scaling))
+    if (key !== "slot" && key !== "level" && !key.startsWith("x-"))
+      out.push(warn("unknown-part", `unknown scaling "${key}"; kept as data`, subject, `${path}.${key}`));
+  if (scaling.slot !== undefined) {
+    if (spellLevel === undefined)
+      out.push(warn("invalid-element", "scaling.slot is read only on a spell's action; ignored", subject, `${path}.slot`));
+    else if (spellLevel === 0)
+      out.push(warn("invalid-element", "a cantrip is never cast with a slot; scaling.slot is ignored", subject, `${path}.slot`));
+    validateScaledFields(scaling.slot, act, subject, `${path}.slot`, out, false);
+    const every = (scaling.slot as Record<string, unknown> | null)?.every;
+    if (every !== undefined && !(Number.isInteger(every) && (every as number) > 0))
+      out.push(warn("invalid-element", "every must be a positive whole number; 1 is used", subject, `${path}.slot.every`));
+  }
+  if (scaling.level !== undefined) {
+    const level = scaling.level as Record<string, unknown> | null;
+    if (!level || typeof level !== "object" || Array.isArray(level)) {
+      out.push(warn("invalid-element", "scaling.level must map character levels to fields", subject, `${path}.level`));
+      return;
+    }
+    for (const [key, fields] of Object.entries(level)) {
+      const at = Number(key);
+      if (!Number.isInteger(at) || at < 1 || at > 20)
+        out.push(warn("invalid-element", `"${key}" is not a character level from 1 to 20`, subject, `${path}.level.${key}`));
+      validateScaledFields(fields, act, subject, `${path}.level.${key}`, out, true);
+    }
+  }
 }
 
 /**
@@ -427,6 +512,8 @@ function validateInnate(
     if (spell.uses === undefined)
       out.push(warn("invalid-element", "recharge on an at-will spell has nothing to recharge", subject, `${path}.recharge`));
   }
+  if (spell.castAt !== undefined && !(Number.isInteger(spell.castAt) && (spell.castAt as number) >= 1 && (spell.castAt as number) <= 9))
+    out.push(warn("invalid-element", "castAt must be a slot level from 1 to 9; ignored", subject, `${path}.castAt`));
   if (spell.cost !== undefined) {
     validateCost(spell.cost, subject, `${path}.cost`, out);
     if (spell.uses !== undefined)
@@ -574,7 +661,7 @@ export function validateElement(raw: unknown): ValidationResult {
   }
   if (el.actions !== undefined) {
     if (!Array.isArray(el.actions)) out.push(err("invalid-element", "actions must be an array", subject, "actions"));
-    else el.actions.forEach((a, i) => validateAction(a, subject, `actions[${i}]`, out));
+    else el.actions.forEach((a, i) => validateAction(a, subject, `actions[${i}]`, out, el.kind === "spell" ? (typeof el.spellLevel === "number" ? el.spellLevel : 1) : undefined));
   }
   if (el.effects !== undefined) {
     if (!Array.isArray(el.effects)) out.push(err("invalid-element", "effects must be an array", subject, "effects"));

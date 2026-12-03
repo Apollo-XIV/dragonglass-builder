@@ -100,9 +100,8 @@
         "range": "30 feet",
         "damage": "8d8",
         "damageType": "necrotic",
-        "save": {
-          "ability": "con"
-        }
+        "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d8" } }
       }
     ],
     "notes": "No effect on undead or constructs. A targeted plant creature or magical plant has disadvantage on the save and takes maximum damage; a nonmagical plant that isn't a creature withers and dies with no save."
@@ -500,9 +499,8 @@
         "range": "300 feet",
         "damage": "2d8",
         "damageType": "bludgeoning",
-        "save": {
-          "ability": "dex"
-        }
+        "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d8" } }
       },
       {
         "id": "cast-cold",
@@ -511,9 +509,7 @@
         "range": "300 feet",
         "damage": "4d6",
         "damageType": "cold",
-        "save": {
-          "ability": "dex"
-        }
+        "save": { "ability": "dex" }
       }
     ],
     "notes": "The area of effect becomes difficult terrain until the end of your next turn."
@@ -567,9 +563,8 @@
         "range": "120 feet",
         "damage": "4d10",
         "damageType": "psychic",
-        "save": {
-          "ability": "wis"
-        }
+        "save": { "ability": "wis" },
+        "scaling": { "slot": { "damage": "1d10" } }
       }
     ],
     "notes": "On the initial failed save, the target becomes frightened for the duration. Thereafter, it takes this damage at the end of each of its turns unless it succeeds on a Wisdom saving throw, which also ends the spell."
@@ -737,9 +732,8 @@
         "range": "120 feet",
         "damage": "5d8",
         "damageType": "fire",
-        "save": {
-          "ability": "dex"
-        }
+        "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d8" } }
       }
     ],
     "notes": "The chosen side of the wall also deals 5d8 fire damage to a creature that ends its turn within 10 feet of it or inside the wall, or that enters the wall for the first time on a turn. The other side deals no damage."

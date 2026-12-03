@@ -35,11 +35,14 @@
  * Absent when the character has none or the picture could not be read or was too large.
  * 2.6 added `envelope.sources[].dir`, the folder of the repository the source lives in, present
  *     only when it is not at the root.
+ * 2.7 added spell scaling: an action's `definition` may carry `count`, `countNoun`, `targets` and
+ *     `scaling`; `features[].parts[].scaled` is an action's damage, healing, count and targets at
+ *     the character's level, and `spells[].innate[].castAt` the slot level an innate cast is at.
  */
 
 import { Type, type Static } from "@sinclair/typebox";
 
-export const EXPORT_SCHEMA_VERSION = "2.6";
+export const EXPORT_SCHEMA_VERSION = "2.7";
 
 const Id = Type.String({ minLength: 1, description: "An element id, e.g. srd:barbarian:rage." });
 const Obj = Type.Record(Type.String(), Type.Unknown());
@@ -252,6 +255,20 @@ export const ExportPart = Type.Object(
     definition: Obj,
     cost: Type.Optional(Type.Array(ExportCost, { description: "On an action or toggle: what it spends, resolved. Absent when it spends nothing." })),
     attack: Type.Optional(ExportAttack),
+    scaled: Type.Optional(
+      Type.Object(
+        {
+          damage: Type.Optional(Type.String()),
+          heal: Type.Optional(Type.String()),
+          count: Type.Optional(Type.Integer({ minimum: 1 })),
+          targets: Type.Optional(Type.Integer({ minimum: 1 })),
+        },
+        {
+          description:
+            "On an action with `scaling.level`, `count` or `targets`: those fields at the character's level, with expressions substituted. The definition's own fields are its lowest tier.",
+        },
+      ),
+    ),
     provenance: Type.Optional(ExportPartProvenance),
   },
   { description: "One part of a feature, as authored (see docs/schema.md), with a derived kind." },
@@ -352,6 +369,7 @@ export const ExportInnateCast = Type.Object({
   dc: Type.Optional(Type.Integer()),
   attack: Type.Optional(Type.Integer()),
   resource: Type.Optional(Type.String({ description: "The `key` of the resources[] entry holding its uses. Absent means at will, or cast from another pool (see `cost`)." })),
+  castAt: Type.Optional(Type.Integer({ minimum: 1, maximum: 9, description: "The slot level the cast is at, when the grant fixes one above the spell's own." })),
   cost: Type.Optional(Type.Array(ExportCost, { description: "What the cast spends from another pool, resolved as an action's cost is." })),
   text: Type.Optional(Type.String()),
   notes: Type.Optional(Type.String()),

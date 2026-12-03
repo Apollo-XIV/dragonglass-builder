@@ -35,3 +35,22 @@ export function slotFor(
     return { target: "pact", level: pact.level, pact: true, remainingAfter: pact.remaining - 1 };
   return open[0] ? regular(open[0]) : undefined;
 }
+
+/**
+ * Every slot the spell can be cast with now, lowest first, a pact slot after a regular one of
+ * the same level: what the detail sheet's stepper steps through. Empty for a cantrip, or when
+ * nothing is left.
+ */
+export function castableSlots(
+  casting: Pick<ResolvedSpellcasting, "slots" | "pact"> | undefined,
+  spellLevel: number,
+): SlotChoice[] {
+  if (!casting || spellLevel < 1) return [];
+  const out: SlotChoice[] = casting.slots
+    .filter((s) => s.level >= spellLevel && s.remaining > 0)
+    .map((s) => ({ target: `slots.${s.level}`, level: s.level, pact: false, remainingAfter: s.remaining - 1 }));
+  const pact = casting.pact;
+  if (pact && pact.level >= spellLevel && pact.remaining > 0)
+    out.push({ target: "pact", level: pact.level, pact: true, remainingAfter: pact.remaining - 1 });
+  return out.sort((a, b) => a.level - b.level || Number(a.pact) - Number(b.pact));
+}

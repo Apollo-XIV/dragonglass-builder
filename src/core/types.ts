@@ -294,6 +294,12 @@ export interface InnateSpellDef {
    * spell a pool of its own; with `cost` no `innate-<spell>` resource is made.
    */
   cost?: Cost;
+  /**
+   * The slot level the spell is cast at, where the grant fixes one: Hellish Rebuke "as a
+   * 2nd-level spell". Omitted means the spell's own level. Scales the spell's actions as a
+   * slot of that level would.
+   */
+  castAt?: number;
   text?: string;
   notes?: string;
   provenance?: PartProvenance;
@@ -345,9 +351,51 @@ export interface ActionDef {
   /** The attack roll this action makes, where it makes one. See `ActionAttack`. */
   attack?: ActionAttack;
   recharge?: Recharge;
+  /**
+   * How many times the action's roll is applied by one use: Magic Missile's three darts,
+   * Scorching Ray's three rays, Eldritch Blast's beams. Omitted means once. Each is the
+   * same roll made again — a separate attack, a separate damage roll — not more creatures
+   * caught in one roll's area.
+   */
+  count?: number;
+  /** What one of `count` is called, singular: "dart", "ray", "beam", "meteor". */
+  countNoun?: string;
+  /**
+   * How many creatures one use can affect, where the rules give a number: Hold Person's
+   * one humanoid, Bane's three creatures. Display only. `target` stays the free-text
+   * description ("a creature you can see within range").
+   */
+  targets?: number;
+  /** How the fields above, and `damage` and `heal`, grow. See `ActionScaling`. */
+  scaling?: ActionScaling;
   text?: string;
   notes?: string;
   provenance?: PartProvenance;
+}
+
+/** The fields a step of scaling may change. */
+export interface ScaledFields {
+  damage?: string;
+  heal?: string;
+  count?: number;
+  targets?: number;
+}
+
+export const SCALED_FIELDS = ["damage", "heal", "count", "targets"] as const;
+
+export interface ActionScaling {
+  /**
+   * Cast with a higher slot: these are **added** once for every `every` slot levels above
+   * the spell's own level (default 1). Fireball: `{ damage: "1d6" }`. Spiritual Weapon:
+   * `{ damage: "1d8", every: 2 }`. Magic Missile: `{ count: 1 }`. Read only on a spell's action.
+   */
+  slot?: ScaledFields & { every?: number };
+  /**
+   * By character level: each key is a character level, and from it on its fields
+   * **replace** the action's own. Fire Bolt: `{ "5": { damage: "2d10" }, "11": ... }`.
+   * Below the lowest key the action's own fields apply.
+   */
+  level?: Record<string, ScaledFields>;
 }
 
 /** Which bonus an action's attack roll uses. */
@@ -1050,6 +1098,7 @@ export type DiagnosticCode =
   | "spell-reach-exceeded"
   | "choice-invalid"
   | "ability-pool-invalid"
+  | "spell-action-slot-cost"
   | "duplicate-id";
 
 export interface Diagnostic {

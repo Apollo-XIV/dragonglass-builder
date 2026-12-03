@@ -114,3 +114,51 @@ export function describeRoll(result: RollResult): string {
   const mod = result.modifier === 0 ? "" : result.modifier > 0 ? ` + ${result.modifier}` : ` − ${-result.modifier}`;
   return `${diceText}${mod}`.trim();
 }
+
+/** One `+`/`-` separated term of notation: dice of one size, a flat number, or text kept as written. */
+type Term = { sign: 1 | -1; count: number; sides: number } | { sign: 1 | -1; flat: number } | { sign: 1 | -1; text: string };
+
+function termsOf(notation: string): Term[] {
+  const terms: Term[] = [];
+  for (const raw of notation.trim().split(/\s*(?=[+-])/)) {
+    const m = raw.match(/^([+-]?)\s*(.*)$/)!;
+    const sign = m[1] === "-" ? -1 : 1;
+    const body = m[2].trim();
+    if (!body) continue;
+    const dice = body.match(/^(\d*)d(\d+)$/i);
+    if (dice) terms.push({ sign, count: dice[1] ? Number(dice[1]) : 1, sides: Number(dice[2]) });
+    else if (/^\d+$/.test(body)) terms.push({ sign, flat: Number(body) });
+    else terms.push({ sign, text: body });
+  }
+  return terms;
+}
+
+/**
+ * `base` plus `step` taken `times` times, like terms merged: ("8d6", "1d6", 2) → "10d6".
+ * Works on resolved notation: dice of a size the base has join it, flat numbers join its
+ * flat number, and anything else is appended in order. Text that is not a die or a number
+ * (an `@spent` the sheet fills in later) is kept where it was.
+ */
+export function addDice(base: string, step: string, times: number): string {
+  if (times <= 0 || !step.trim()) return base;
+  const terms = termsOf(base);
+  for (const add of termsOf(step)) {
+    if ("count" in add) {
+      const same = terms.find((t): t is Extract<Term, { count: number }> => "count" in t && t.sides === add.sides && t.sign === add.sign);
+      if (same) same.count += add.count * times;
+      else terms.push({ ...add, count: add.count * times });
+    } else if ("flat" in add) {
+      const flat = terms.find((t): t is Extract<Term, { flat: number }> => "flat" in t);
+      const value = (flat ? flat.sign * flat.flat : 0) + add.sign * add.flat * times;
+      if (flat) Object.assign(flat, { sign: value < 0 ? -1 : 1, flat: Math.abs(value) });
+      else terms.push({ sign: value < 0 ? -1 : 1, flat: Math.abs(value) });
+    } else for (let i = 0; i < times; i++) terms.push(add);
+  }
+  return terms
+    .map((t, i) => {
+      const body = "count" in t ? `${t.count}d${t.sides}` : "flat" in t ? String(t.flat) : t.text;
+      if (i === 0) return t.sign < 0 ? `-${body}` : body;
+      return `${t.sign < 0 ? "-" : "+"} ${body}`;
+    })
+    .join(" ");
+}

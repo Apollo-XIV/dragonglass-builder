@@ -72,6 +72,7 @@ import { abilityPoolDiagnostics } from "./ability-pools";
 import { limitDiagnostics, spellLimits } from "./spell-limits";
 import type { LearnStep } from "./spell-reach";
 import { StatEngine, proficiencyMultiplier, type StatInput } from "./stats";
+import { levelTier, levelTiers, slotLevels } from "./scaling";
 import type {
   AbilityBlock,
   Annotation,
@@ -756,9 +757,25 @@ function resolveActionParts(
         });
       return out;
     };
-    const damage = dice(def.damage, "damage");
-    const heal = dice(def.heal, "heal");
+    // The character-level tier replaces the action's own fields before anything is
+    // substituted, so everything below reads the right ones.
+    const tier = levelTier(def, engine.ctx.lookup("level") ?? 0);
+    const fields = { damage: def.damage, heal: def.heal, count: def.count, targets: def.targets, ...tier };
+    const damage = dice(fields.damage, "damage");
+    const heal = dice(fields.heal, "heal");
     const duration = dice(def.duration, "duration");
+    const resolveStep = (notation: string): string => dice(notation, "scaling")?.text ?? notation;
+    const spellLevel = from.element.kind === "spell" && typeof from.element.spellLevel === "number" ? from.element.spellLevel : 0;
+    const atSlot =
+      def.scaling?.slot && spellLevel > 0
+        ? slotLevels(
+            { damage: damage?.text, heal: heal?.text, count: fields.count, targets: fields.targets },
+            def.scaling.slot,
+            spellLevel,
+            resolveStep,
+          )
+        : undefined;
+    const tiers = def.scaling?.level ? levelTiers(def, resolveStep) : undefined;
     if (!deferred.size)
       for (const field of ["damage", "heal", "duration"] as const)
         if (mentionsSpent(def[field]))
@@ -789,14 +806,19 @@ function resolveActionParts(
       applies: def.applies,
       range: def.range,
       target: def.target,
-      damage: def.damage,
+      damage: fields.damage,
       damageResolved: damage?.text,
       damageType: def.damageType,
-      heal: def.heal,
+      heal: fields.heal,
       healResolved: heal?.text,
       durationResolved: duration?.text,
       save,
       attack,
+      ...(fields.count !== undefined ? { count: fields.count } : {}),
+      ...(def.countNoun !== undefined ? { countNoun: def.countNoun } : {}),
+      ...(fields.targets !== undefined ? { targets: fields.targets } : {}),
+      ...(atSlot ? { atSlot } : {}),
+      ...(tiers ? { levelTiers: tiers } : {}),
       text: def.text,
       notes: def.notes,
       rulesText: textOf(content, from.element),
@@ -1480,6 +1502,15 @@ function resolveSpellcasting(
     const owner = classes.find((c) => c.class === from.class);
     const ability = def.ability ?? owner?.ability;
     const attack = ability ? engine.get("proficiencyBonus").value + engine.abilityMod(ability) : undefined;
+    // A cast level below the spell's own is no cast level at all.
+    const castAt = def.castAt !== undefined && def.castAt > spell.spellLevel && def.castAt <= 9 ? def.castAt : undefined;
+    if (def.castAt !== undefined && def.castAt < spell.spellLevel)
+      diagnostics.push({
+        severity: "warning",
+        code: "invalid-element",
+        message: `${from.element.name} casts ${spell.name} at level ${def.castAt}, below its own level ${spell.spellLevel}; ignored`,
+        subject: from.element.id,
+      });
     spell.innate.push({
       source: from.element.id,
       sourceName: from.element.name,
@@ -1493,6 +1524,7 @@ function resolveSpellcasting(
           ? undefined
           : resourceKey({ id: innatePoolId(def), name: "", max: 0, recharge: [] }, from),
       ...(def.cost ? { cost: def.cost } : {}),
+      ...(castAt !== undefined ? { castAt } : {}),
       text: def.text,
       notes: def.notes,
     });

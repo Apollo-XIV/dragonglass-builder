@@ -33,7 +33,8 @@ import { ArmourTile, InitiativeTile, ProficiencyTile, SpeedTile } from "../stat-
 import { ChipRow } from "../builder/chips";
 import { rangeLead, type Lead } from "../range-lead";
 import { CastBox, HoldReadTarget, HoldRollTarget, ReadRow, ResourcePill, RollBox, usePoolControls } from "./targets";
-import { slotFor } from "../../../core/state/cast";
+import { actionAt } from "../../../core/resolver/scaling";
+import { castSpell, SlotStepper } from "../slot-stepper";
 import { UseAction } from "../use-action";
 import { AddButtons, CarryMeter, CurrencyFields, InventoryRows, useInventoryEditor } from "../inventory-editor";
 import { StatusChips } from "../desktop/header";
@@ -558,6 +559,8 @@ export function SpellsSection({ store, character }: { store: CharacterStore; cha
       showLevel={false}
       note={[spell.alwaysPrepared ? "Always prepared" : undefined, spell.innate.length ? innateLabel(spell) : undefined].filter(Boolean).join(" · ") || undefined}
       className={unprepared ? "is-unprepared" : undefined}
+      characterLevel={character.level}
+      actions={!unprepared && spell.spellLevel > 0 && !spell.innateOnly ? <SlotStepper store={store} spellId={spell.id} /> : undefined}
     >
       {unprepared ? (
         spell.ritual ? <CastBox detail={spell.name} cast={() => "Cast as a ritual, no slot spent"} ritual /> : null
@@ -748,7 +751,9 @@ function SpellCasts({
   const slotted = !atWill && spell.spellLevel > 0 && !spell.innateOnly;
   // Nothing to spend yet: the at-will cast is where an effect it applies will hang.
   const cast = atWill ? () => "Cast at will" : slotted ? () => castSpell(store, spell, toast) : undefined;
-  const actions = spell.actions ?? [];
+  // Cast only innately, at the level the grant fixes ("as a 2nd-level spell").
+  const innateAt = spell.innateOnly ? spell.innate.find((i) => i.castAt !== undefined)?.castAt : undefined;
+  const actions = (spell.actions ?? []).map((action) => actionAt(action, innateAt));
   const castAt = actions.findIndex((action) => action.save);
   const rollAt = castAt < 0 && !atWill ? actions.findIndex((action) => action.attack) : -1;
   const saveKey = (action: ResolvedAction): string | undefined => action.save && `${action.save.ability} ${action.save.dc}`;
@@ -769,20 +774,6 @@ function SpellCasts({
       {cast && castAt < 0 && rollAt < 0 ? <CastBox detail={spell.name} cast={cast} atWill={atWill} /> : null}
     </span>
   );
-}
-
-/**
- * Spends the slot casting a spell takes, reading the pools as they are now rather than as
- * the row last drew them. Returns what the toast should add, or false when no slot is left.
- */
-function castSpell(store: CharacterStore, spell: ResolvedSpell, toast: ReturnType<typeof useToast>): string | false {
-  const slot = slotFor(store.resolved?.spellcasting, spell.spellLevel);
-  if (!slot) {
-    toast.show({ label: spell.name, detail: "No spell slot left" });
-    return false;
-  }
-  store.appendEvents(event("spend", { target: slot.target, amount: 1 }));
-  return `${slot.pact ? "Pact slot" : `Level ${slot.level} slot`} spent · ${slot.remainingAfter} left`;
 }
 
 /** "2 ki points", or "2–5 ki points" for a chosen amount. */

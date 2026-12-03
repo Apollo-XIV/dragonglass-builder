@@ -207,6 +207,19 @@ export interface ResolvedAction {
   save?: { ability: Ability; dc: number };
   /** The attack roll, assembled as a weapon's is, when the action makes one. */
   attack?: ResolvedAttack;
+  /** `count`, `countNoun` and `targets` at the character's level and the spell's own slot. */
+  count?: number;
+  countNoun?: string;
+  targets?: number;
+  /**
+   * The action at each slot level it can be cast with, from the spell's own up to 9th, for
+   * a spell action that has `scaling.slot`. Each entry is the whole action's scaled fields,
+   * resolved: `{ level: 4, damage: "9d6" }`. Absent otherwise. The sheet shows only the levels
+   * the character has slots for; the reading shows the step.
+   */
+  atSlot?: ResolvedScaled[];
+  /** The `level` tiers, resolved, for the reading's progression. */
+  levelTiers?: ResolvedScaled[];
   text?: string;
   notes?: string;
   /** The rules text of the element the action belongs to, which its own `text` only supplements. */
@@ -217,6 +230,16 @@ export interface ResolvedAction {
   available: boolean;
   unavailableReason?: string;
   definition: ActionDef;
+}
+
+/** An action's scaled fields at one level, substituted. */
+export interface ResolvedScaled {
+  /** Slot level for `atSlot`, character level for `levelTiers`. */
+  level: number;
+  damage?: string;
+  heal?: string;
+  count?: number;
+  targets?: number;
 }
 
 export interface ResolvedEffect {
@@ -332,6 +355,8 @@ export interface ResolvedInnate {
   resource?: string;
   /** What casting spends from another pool, as authored. */
   cost?: Cost;
+  /** The slot level the grant casts the spell at, when it fixes one above the spell's own. */
+  castAt?: number;
   /** The cost resolved to pool keys, exactly as an action's is. */
   resolvedCost?: ResolvedCostLine[];
   /** False when the cost can't be paid right now (live state only). */

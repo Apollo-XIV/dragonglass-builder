@@ -215,6 +215,25 @@ These three work together and are easiest to learn as a set.
 A feature with "you can't do X while this is active" puts that in the effect's `notes`.
 Restrictions are text; the engine does not police them.
 
+### A spell's action, and what grows
+
+A spell's action never has a `slots.N` cost: casting the spell spends the slot, and the sheet
+chooses which. (Divine Smite, below, is a feature that spends a slot, which is different.) What
+the spell does at higher levels is data on the action, with the `higherLevels` text kept beside
+it as written. See **Spells at higher levels** in `docs/schema.md`.
+
+- "The damage increases by 1d6 for each slot level above 3rd" is `"scaling": { "slot": { "damage": "1d6" } }`;
+  "for every two slot levels" adds `"every": 2`. Healing is `heal` the same way.
+- A cantrip's "2d10 at 5th level, 3d10 at 11th, 4d10 at 17th" is
+  `"scaling": { "level": { "5": { "damage": "2d10" }, "11": { "damage": "3d10" }, "17": { "damage": "4d10" } } }`.
+  A tier replaces the field; a slot step adds to it. A cantrip never has `slot`.
+- Write **`count`** (with `countNoun`) when one cast makes the same roll several times: three
+  darts, three rays, an extra beam. Write **`targets`** when the rules give a number of creatures:
+  "one humanoid", "up to three creatures", "one additional creature for each slot level".
+  Creatures in an area are neither, and nor is an attack repeated on later turns.
+- Durations, areas, summoned stat blocks and "until dispelled" stay in `higherLevels`.
+- An innate grant that casts "as a 2nd-level spell" says `"castAt": 2` rather than a note.
+
 ## 8. Choices
 
 ```json
@@ -459,6 +478,8 @@ Before you call a conversion done:
 - [ ] Choice points carry a class-named tag, and every option carries it too.
 - [ ] Starting equipment is structured (section 8a), on level 1 only, with every item id resolving.
 - [ ] Scaling numbers are expressions or table columns, not hardcoded.
+- [ ] A spell's higher-level dice, healing, counts and targets are `scaling` (section 7), and no
+      spell action names a slot in its `cost`.
 - [ ] "Minimum +1" wording became `max(1, …)`.
 - [ ] Every conditional benefit has a `when`, and every `when` has readable `text`.
 - [ ] Competing AC and speed formulas use `base`, bonuses use `add`.

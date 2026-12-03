@@ -20,9 +20,10 @@
         "name": "Acid Splash",
         "activation": "action",
         "range": "60 feet",
-        "save": { "ability": "dex" },
         "damage": "1d6",
-        "damageType": "acid"
+        "damageType": "acid",
+        "save": { "ability": "dex" },
+        "scaling": { "level": { "5": { "damage": "2d6" }, "11": { "damage": "3d6" }, "17": { "damage": "4d6" } } }
       }
     ]
   },
@@ -49,6 +50,7 @@
         "range": "120 feet",
         "damage": "1d8",
         "damageType": "necrotic",
+        "scaling": { "level": { "5": { "damage": "2d8" }, "11": { "damage": "3d8" }, "17": { "damage": "4d8" } } },
         "notes": "Ranged spell attack. On a hit, the target can't regain hit points until the start of your next turn. If the target is undead, it also has disadvantage on attack rolls against you until the end of your next turn."
       }
     ]
@@ -107,7 +109,9 @@
         "range": "120 feet",
         "damage": "1d10",
         "damageType": "force",
-        "notes": "One beam at low level; see Higher Levels for additional beams."
+        "count": 1,
+        "countNoun": "beam",
+        "scaling": { "level": { "5": { "count": 2 }, "11": { "count": 3 }, "17": { "count": 4 } } }
       }
     ]
   },
@@ -133,7 +137,8 @@
         "activation": "action",
         "range": "120 feet",
         "damage": "1d10",
-        "damageType": "fire"
+        "damageType": "fire",
+        "scaling": { "level": { "5": { "damage": "2d10" }, "11": { "damage": "3d10" }, "17": { "damage": "4d10" } } }
       }
     ]
   },
@@ -249,9 +254,10 @@
         "name": "Poison Spray",
         "activation": "action",
         "range": "10 feet",
-        "save": { "ability": "con" },
         "damage": "1d12",
-        "damageType": "poison"
+        "damageType": "poison",
+        "save": { "ability": "con" },
+        "scaling": { "level": { "5": { "damage": "2d12" }, "11": { "damage": "3d12" }, "17": { "damage": "4d12" } } }
       }
     ]
   },
@@ -293,6 +299,7 @@
         "range": "30 feet",
         "damage": "1d8",
         "damageType": "fire",
+        "scaling": { "level": { "5": { "damage": "2d8" }, "11": { "damage": "3d8" }, "17": { "damage": "4d8" } } },
         "notes": "Ends the spell when used."
       }
     ]
@@ -320,6 +327,7 @@
         "range": "60 feet",
         "damage": "1d8",
         "damageType": "cold",
+        "scaling": { "level": { "5": { "damage": "2d8" }, "11": { "damage": "3d8" }, "17": { "damage": "4d8" } } },
         "notes": "On a hit, the target's speed is reduced by 10 feet until the start of your next turn."
       }
     ]
@@ -361,9 +369,10 @@
         "name": "Sacred Flame",
         "activation": "action",
         "range": "60 feet",
-        "save": { "ability": "dex" },
         "damage": "1d8",
         "damageType": "radiant",
+        "save": { "ability": "dex" },
+        "scaling": { "level": { "5": { "damage": "2d8" }, "11": { "damage": "3d8" }, "17": { "damage": "4d8" } } },
         "notes": "The target gains no benefit from cover for this saving throw."
       }
     ]
@@ -406,6 +415,7 @@
         "range": "Touch",
         "damage": "1d8",
         "damageType": "lightning",
+        "scaling": { "level": { "5": { "damage": "2d8" }, "11": { "damage": "3d8" }, "17": { "damage": "4d8" } } },
         "notes": "Melee spell attack, with advantage if the target is wearing armor made of metal. On a hit, the target can't take reactions until the start of its next turn."
       }
     ]
@@ -477,9 +487,10 @@
         "name": "Vicious Mockery",
         "activation": "action",
         "range": "60 feet",
-        "save": { "ability": "wis" },
         "damage": "1d4",
         "damageType": "psychic",
+        "save": { "ability": "wis" },
+        "scaling": { "level": { "5": { "damage": "2d4" }, "11": { "damage": "3d4" }, "17": { "damage": "4d4" } } },
         "notes": "Requires the target to be able to hear you. On a failed save, the target also has disadvantage on the next attack roll it makes before the end of its next turn."
       }
     ]

@@ -239,31 +239,20 @@ describe("spells whose numbers the sheet rolls", () => {
     });
   });
 
-  it("heal restores a flat 70 hit points", () => {
-    // Healing is damageType "healing", the same shape srd:item:potion-of-healing
-    // uses. A heal with a fixed amount is mechanisable; one that scales with the
-    // caster's spellcasting modifier is not — see Cure Wounds below.
+  it("heal restores a flat 70 hit points, and 10 more per slot level", () => {
     const el = byId("srd:spell:heal");
     expect(el.spellLevel).toBe(6);
-    expect(el.actions[0]).toMatchObject({ damage: "70", damageType: "healing" });
+    expect(el.actions[0]).toMatchObject({ heal: "70", scaling: { slot: { heal: "10" } } });
   });
 
   it("regenerate restores 4d8 + 15", () => {
-    expect(byId("srd:spell:regenerate").actions[0]).toMatchObject({
-      damage: "4d8 + 15",
-      damageType: "healing",
-    });
+    expect(byId("srd:spell:regenerate").actions[0]).toMatchObject({ heal: "4d8 + 15" });
   });
 
-  it("leaves cure wounds and healing word unmechanised, and says why in the text", () => {
-    // Both heal "1d8 + your spellcasting ability modifier". There is no expression
-    // for *which* class is casting a shared spell, so hardcoding an ability would
-    // be right for one class and wrong for the others. Deliberately text.
-    for (const id of ["srd:spell:cure-wounds", "srd:spell:healing-word"]) {
-      const el = byId(id);
-      expect(el.actions ?? [], id).toEqual([]);
-      expect(el.text.toLowerCase()).toContain("spellcasting ability modifier");
-    }
+  it("heals with the caster's own modifier, and more from a higher slot", () => {
+    // @spellcasting.mod is the casting ability of whichever class casts the spell.
+    expect(byId("srd:spell:cure-wounds").actions[0]).toMatchObject({ heal: "1d8 + @spellcasting.mod", scaling: { slot: { heal: "1d8" } } });
+    expect(byId("srd:spell:healing-word").actions[0]).toMatchObject({ heal: "1d4 + @spellcasting.mod", scaling: { slot: { heal: "1d4" } } });
   });
 
   it("gives foresight advantage on attacks as well as saves and checks", () => {

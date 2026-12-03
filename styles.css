@@ -2898,6 +2898,60 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   letter-spacing: 0.04em;
 }
 
+/* Casting with a chosen slot, in a spell's reading: a level between two steps, what the spell
+ * does at it, and Cast. It fills the actions row, which is otherwise a row of buttons. */
+.dg-slot-stepper {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.dg-slot-stepper-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.dg-layout .dg-slot-step {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: transparent;
+  box-shadow: none;
+}
+
+.dg-layout .dg-slot-step:disabled {
+  opacity: 0.4;
+}
+
+.dg-slot-stepper-level {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-slot-stepper-name {
+  font-weight: var(--font-semibold);
+}
+
+.dg-slot-stepper-left,
+.dg-slot-stepper-does {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-slot-stepper-does {
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The optional rule, inside the reading: a quiet panel under the text, its own block
  * rather than one more paragraph, so it reads as something the table opts into. */
 .dg-sheet-actions:has(> .dg-asi-rule),

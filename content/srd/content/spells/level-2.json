@@ -23,7 +23,8 @@
         "activation": "action",
         "range": "90 feet",
         "damage": "4d4",
-        "damageType": "acid"
+        "damageType": "acid",
+        "scaling": { "slot": { "damage": "1d4" } }
       }
     ],
     "notes": "A hit also deals 2d4 acid damage at the end of the target's next turn; a miss deals half the initial damage and no follow-up. Not modeled: roll the follow-up by hand."
@@ -231,7 +232,18 @@
     "duration": "Concentration, up to 1 minute",
     "concentration": true,
     "text": "The next time you hit a creature with a weapon attack before this spell ends, the weapon gleams with astral radiance as you strike. The attack deals an extra 2d6 radiant damage to the target, which becomes visible if it's invisible, and the target sheds dim light in a 5-foot radius and can't become invisible until the spell ends.",
-    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the extra damage increases by 1d6 for each slot level above 2nd."
+    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the extra damage increases by 1d6 for each slot level above 2nd.",
+    "actions": [
+      {
+        "id": "smite",
+        "name": "Branding Smite",
+        "activation": "bonus-action",
+        "damage": "2d6",
+        "damageType": "radiant",
+        "scaling": { "slot": { "damage": "1d6" } },
+        "notes": "Extra damage on your next weapon hit before the spell ends."
+      }
+    ]
   },
   {
     "id": "srd:spell:calm-emotions",
@@ -463,7 +475,8 @@
         "activation": "action",
         "range": "Melee",
         "damage": "3d6",
-        "damageType": "fire"
+        "damageType": "fire",
+        "scaling": { "slot": { "damage": "1d6", "every": 2 } }
       }
     ]
   },
@@ -485,7 +498,20 @@
     "duration": "Concentration, up to 1 minute",
     "concentration": true,
     "text": "A 5-foot-diameter sphere of fire appears in an unoccupied space of your choice within range and lasts for the duration. Any creature that ends its turn within 5 feet of the sphere must make a Dexterity saving throw. The creature takes 2d6 fire damage on a failed save, or half as much damage on a successful one.\n\nAs a bonus action, you can move the sphere up to 30 feet. If you ram the sphere into a creature, that creature must make the saving throw against the sphere's damage, and the sphere stops moving this turn.\n\nWhen you move the sphere, you can direct it over barriers up to 5 feet tall and jump it across pits up to 10 feet wide. The sphere ignites flammable objects not being worn or carried, and it sheds bright light in a 20-foot radius and dim light for an additional 20 feet.",
-    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d6 for each slot level above 2nd."
+    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d6 for each slot level above 2nd.",
+    "actions": [
+      {
+        "id": "cast",
+        "name": "Flaming Sphere",
+        "activation": "action",
+        "range": "60 feet",
+        "damage": "2d6",
+        "damageType": "fire",
+        "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d6" } },
+        "notes": "Against a creature that ends its turn within 5 feet of the sphere, or that the sphere is rammed into. Half damage on a successful save."
+      }
+    ]
   },
   {
     "id": "srd:spell:gentle-repose",
@@ -552,7 +578,8 @@
         "activation": "action",
         "range": "60 feet",
         "damage": "2d8",
-        "damageType": "fire"
+        "damageType": "fire",
+        "scaling": { "slot": { "damage": "1d8" } }
       }
     ],
     "notes": "A creature holding or wearing the object when it takes the damage must succeed on a Constitution saving throw or drop the object, or else have disadvantage on attack rolls and ability checks until the start of your next turn. Repeat the damage as a bonus action on later turns."
@@ -579,7 +606,19 @@
     "duration": "Concentration, up to 1 minute",
     "concentration": true,
     "text": "Choose a humanoid that you can see within range. The target must succeed on a Wisdom saving throw or be paralyzed for the duration. At the end of each of its turns, the target can make another Wisdom saving throw. On a success, the spell ends on the target.",
-    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, you can target one additional humanoid for each slot level above 2nd. The humanoids must be within 30 feet of each other when you target them."
+    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, you can target one additional humanoid for each slot level above 2nd. The humanoids must be within 30 feet of each other when you target them.",
+    "actions": [
+      {
+        "id": "cast",
+        "name": "Hold Person",
+        "activation": "action",
+        "range": "60 feet",
+        "save": { "ability": "wis" },
+        "targets": 1,
+        "scaling": { "slot": { "targets": 1 } },
+        "notes": "A humanoid. On a failed save it is paralyzed for the duration, and repeats the save at the end of each of its turns. Extra targets must be within 30 feet of each other."
+      }
+    ]
   },
   {
     "id": "srd:spell:invisibility",
@@ -830,9 +869,8 @@
         "range": "120 feet",
         "damage": "2d10",
         "damageType": "radiant",
-        "save": {
-          "ability": "con"
-        }
+        "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d10" } }
       }
     ],
     "notes": "Affects a creature that enters the 5-foot-radius, 40-foot-high cylinder for the first time on a turn or starts its turn there. A shapechanger saves with disadvantage and reverts to its original form on a failure."
@@ -887,7 +925,19 @@
     "components": "V",
     "duration": "Instantaneous",
     "text": "Up to six creatures of your choice that you can see within range each regain hit points equal to 2d8 + your spellcasting ability modifier. This spell has no effect on undead or constructs.",
-    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the healing increases by 1d8 for each slot level above 2nd."
+    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the healing increases by 1d8 for each slot level above 2nd.",
+    "actions": [
+      {
+        "id": "cast",
+        "name": "Prayer of Healing",
+        "activation": "special",
+        "range": "30 feet",
+        "heal": "2d8 + @spellcasting.mod",
+        "targets": 6,
+        "scaling": { "slot": { "heal": "1d8" } },
+        "notes": "Takes 10 minutes to cast. No effect on undead or constructs."
+      }
+    ]
   },
   {
     "id": "srd:spell:protection-from-poison",
@@ -990,11 +1040,15 @@
     "actions": [
       {
         "id": "ray",
-        "name": "Scorching Ray (one ray)",
+        "name": "Scorching Ray",
         "activation": "action",
         "range": "120 feet",
         "damage": "2d6",
-        "damageType": "fire"
+        "damageType": "fire",
+        "count": 3,
+        "countNoun": "ray",
+        "scaling": { "slot": { "count": 1 } },
+        "notes": "A ranged spell attack for each ray, at one target or several."
       }
     ],
     "notes": "Make this ranged spell attack three times, against one target or several."
@@ -1046,9 +1100,8 @@
         "range": "60 feet",
         "damage": "3d8",
         "damageType": "thunder",
-        "save": {
-          "ability": "con"
-        }
+        "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d8" } }
       }
     ],
     "notes": "Each creature in a 10-foot-radius sphere makes the save; a creature made of inorganic material has disadvantage. A nonmagical object in the area takes the damage too."
@@ -1144,7 +1197,20 @@
     "components": "V, S",
     "duration": "1 minute",
     "text": "You create a floating, spectral weapon within range that lasts for the duration or until you cast this spell again. When you cast the spell, you can make a melee spell attack against a creature within 5 feet of the weapon. On a hit, the target takes force damage equal to 1d8 + your spellcasting ability modifier.\n\nAs a bonus action on your turn, you can move the weapon up to 20 feet and repeat the attack against a creature within 5 feet of it.\n\nThe weapon can take whatever form you choose. Clerics of deities who are associated with a particular weapon (as St. Cuthbert is known for his mace and Thor for his hammer) make this spell's effect resemble that weapon.",
-    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d8 for every two slot levels above 2nd."
+    "higherLevels": "When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d8 for every two slot levels above 2nd.",
+    "actions": [
+      {
+        "id": "attack",
+        "name": "Spiritual Weapon",
+        "activation": "bonus-action",
+        "range": "60 feet",
+        "damage": "1d8 + @spellcasting.mod",
+        "damageType": "force",
+        "attack": { "type": "melee-spell" },
+        "scaling": { "slot": { "damage": "1d8", "every": 2 } },
+        "notes": "Against a creature within 5 feet of the weapon. As a bonus action on later turns, move the weapon up to 20 feet and repeat the attack."
+      }
+    ]
   },
   {
     "id": "srd:spell:suggestion",

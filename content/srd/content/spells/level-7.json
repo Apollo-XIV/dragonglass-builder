@@ -74,7 +74,8 @@
         "range": "150 feet",
         "damage": "12d6",
         "damageType": "fire",
-        "save": { "ability": "dex" }
+        "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d6" } }
       }
     ],
     "notes": "The base damage of 12d6 increases by 1d6 for each turn the bead lingers before detonating; roll the accumulated total by hand. A creature that touches the bead early forces an immediate Dexterity save of its own."
@@ -287,8 +288,7 @@
         "name": "Regenerate",
         "activation": "action",
         "range": "Touch",
-        "damage": "4d8 + 15",
-        "damageType": "healing"
+        "heal": "4d8 + 15"
       }
     ],
     "notes": "For the rest of the spell's duration, the target also regains 1 hit point at the start of each of its turns, and any severed body members are restored after 2 minutes. Neither the ongoing regeneration nor the limb restoration is modeled."

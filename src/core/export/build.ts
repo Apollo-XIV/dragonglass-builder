@@ -126,6 +126,7 @@ export async function buildExport(input: BuildExportInput): Promise<ExportDocume
       ...(i.dc !== undefined ? { dc: i.dc } : {}),
       ...(i.attack !== undefined ? { attack: i.attack } : {}),
       ...(i.resource ? { resource: i.resource } : {}),
+      ...(i.castAt !== undefined ? { castAt: i.castAt } : {}),
       ...costOf(i),
       ...(i.text ? { text: i.text } : {}),
       ...(i.notes ? { notes: i.notes } : {}),
@@ -350,6 +351,20 @@ function costOf(action: Pick<ResolvedAction, "resolvedCost"> | undefined): Pick<
   };
 }
 
+/** An action's scaled fields at the character's level, where it has any. */
+function scaledOf(action: ResolvedAction | undefined): Pick<ExportPart, "scaled"> {
+  const d = action?.definition;
+  if (!action || !d || (!d.scaling?.level && d.count === undefined && d.targets === undefined)) return {};
+  return {
+    scaled: {
+      ...(action.damageResolved !== undefined ? { damage: action.damageResolved } : {}),
+      ...(action.healResolved !== undefined ? { heal: action.healResolved } : {}),
+      ...(action.count !== undefined ? { count: action.count } : {}),
+      ...(action.targets !== undefined ? { targets: action.targets } : {}),
+    },
+  };
+}
+
 /** An action's attack roll, resolved, where it makes one. */
 function attackOf(action: ResolvedAction | undefined): Pick<ExportPart, "attack"> {
   const a = action?.attack;
@@ -385,6 +400,7 @@ export function partsOf(el: Element, actions: readonly ResolvedAction[] = []): E
       definition: a as unknown as Record<string, unknown>,
       ...costOf(resolved),
       ...attackOf(resolved),
+      ...scaledOf(resolved),
       ...provenanceOf(a),
     });
   }

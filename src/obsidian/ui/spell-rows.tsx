@@ -23,8 +23,14 @@ export function SpellRow({
   onTap,
   children,
   showLevel = true,
+  characterLevel,
+  actions,
 }: {
   spell: ResolvedSpell;
+  /** The character's level, so the reading puts a cantrip's current tier first. */
+  characterLevel?: number;
+  /** Drawn after the reading in the sheet a hold opens: the slot stepper. */
+  actions?: ReactNode;
   /** Off under a heading that already says the level. */
   showLevel?: boolean;
   /** Said after the leads: "Extra", "Always prepared: Oath of Devotion". */
@@ -50,7 +56,8 @@ export function SpellRow({
       subtitle={[...rest, note].filter(Boolean).join(" · ")}
       warning={warning}
       text={spell.text}
-      facts={factsOf(spell.element)}
+      facts={factsOf(spell.element, undefined, { actions: spell.actions, level: characterLevel })}
+      actions={actions}
       className={["dg-spell-row", className].filter(Boolean).join(" ")}
       onTap={onTap}
     >

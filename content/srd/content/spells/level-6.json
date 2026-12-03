@@ -51,7 +51,9 @@
         "damage": "10d8",
         "damageType": "lightning",
         "save": { "ability": "dex" },
-        "notes": "Three additional bolts leap to other targets within 30 feet of the first, each dealing the same damage on its own failed save."
+        "targets": 4,
+        "scaling": { "slot": { "targets": 1 } },
+        "notes": "Three more bolts leap from the first target to as many as three others within 30 feet of it, each target saving on its own. Half damage on a successful save."
       }
     ]
   },
@@ -78,7 +80,8 @@
         "range": "150 feet",
         "damage": "8d6",
         "damageType": "necrotic",
-        "save": { "ability": "con" }
+        "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "2d6" } }
       }
     ]
   },
@@ -154,6 +157,7 @@
         "damage": "10d6 + 40",
         "damageType": "force",
         "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "3d6" } },
         "notes": "A creature reduced to 0 hit points by this damage is disintegrated into dust."
       }
     ]
@@ -255,7 +259,8 @@
         "range": "300 feet",
         "damage": "10d6",
         "damageType": "cold",
-        "save": { "ability": "con" }
+        "save": { "ability": "con" },
+        "scaling": { "slot": { "damage": "1d6" } }
       }
     ]
   },
@@ -339,8 +344,8 @@
         "name": "Heal",
         "activation": "action",
         "range": "60 feet",
-        "damage": "70",
-        "damageType": "healing",
+        "heal": "70",
+        "scaling": { "slot": { "heal": "10" } },
         "notes": "Also ends blindness, deafness and any diseases affecting the target. Has no effect on constructs or undead."
       }
     ]
@@ -573,6 +578,7 @@
         "damage": "10d6",
         "damageType": "cold",
         "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "2d6" } },
         "notes": "Creatures passing through the sheet of frigid air left by a destroyed section instead take 5d6 cold damage on a failed Constitution save, half on a success."
       }
     ]
@@ -602,6 +608,7 @@
         "damage": "7d8",
         "damageType": "piercing",
         "save": { "ability": "dex" },
+        "scaling": { "slot": { "damage": "1d8" } },
         "notes": "A creature that moves through the wall must also make a Dexterity save each time it enters or ends its turn there, taking 7d8 slashing damage on a failure, half on a success, and spends 4 feet of movement per foot moved through the wall."
       }
     ]
