@@ -7,7 +7,7 @@ import { DEFAULT_FILE_NAMES, counterpartKind, fileName, folderOf, switchLabel } 
 import type { CharacterStore } from "./character-store";
 import { CharacterApp } from "./ui/CharacterApp";
 import { PluginContext } from "./ui/context";
-import { ShellContext, createHaptics, type Shell } from "./ui/narrow/platform";
+import { ShellContext, createHaptics, type MenuItem, type Shell } from "./ui/narrow/platform";
 import { resolveAccent } from "./settings";
 import { claimBack } from "./back-button";
 
@@ -55,6 +55,8 @@ export class DragonglassFileView extends FileView {
   private kind: FileKind = "sheet";
   /** The HUD the narrow layout writes into the title (spec 2.2). */
   private hud?: string;
+  /** What the mounted UI has asked to put in the ⋮ menu, in the order it asked. */
+  private menuItems = new Set<MenuItem>();
   private shell: Shell = {
     haptics: createHaptics(() => this.plugin.settings.narrow.haptics),
     prefs: {
@@ -83,6 +85,10 @@ export class DragonglassFileView extends FileView {
     },
     // Only a phone or tablet has a back gesture to claim.
     claimBack: (onBack) => (Platform.isMobileApp ? claimBack(this.app, onBack) : () => {}),
+    addMenuItem: (item) => {
+      this.menuItems.add(item);
+      return () => void this.menuItems.delete(item);
+    },
   };
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: DragonglassPlugin) {
@@ -110,13 +116,16 @@ export class DragonglassFileView extends FileView {
    * Sheet and builder are two files, so moving between them is opening the
    * other one. It goes in the pane menu rather than on screen: Obsidian already
    * gives every view a ⋮, and the narrow layout's whole premise is that it adds
-   * no chrome of its own (spec 2.1).
+   * no chrome of its own (spec 2.1). The UI adds its own items alongside
+   * (`Shell.addMenuItem`): the sheet's event log, in either layout.
    */
   onPaneMenu(menu: Menu, source: string): void {
     super.onPaneMenu(menu, source);
+    for (const { title, icon, run } of this.menuItems)
+      menu.addItem((item) => item.setTitle(title).setIcon(icon).setSection("pane").onClick(run));
+
     const counterpart = counterpartKind(this.kind);
     if (!counterpart) return;
-
     menu.addItem((item) =>
       item
         .setTitle(switchLabel(counterpart))

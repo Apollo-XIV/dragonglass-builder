@@ -21,7 +21,7 @@ import {
   FeaturesSection,
   SpellsSection,
 } from "../narrow/NarrowSheet";
-import { DetailsPanel, FeaturesPanel, InventoryPanel, LogPanel, prettyPath } from "../sheet-panels";
+import { DetailsPanel, FeaturesPanel, InventoryPanel, prettyPath } from "../sheet-panels";
 
 /** Tabs with a body of their own; anything else becomes a generic feature list. */
 const BUILT_IN = ["actions", "spells", "features", "inventory", "details", "log"];
@@ -185,10 +185,7 @@ function useTabs(store: CharacterStore, character: ResolvedCharacter): TabSpec[]
         ),
       });
 
-    tabs.push(
-      { id: "details", label: "Details", icon: "user", body: () => <DetailsPanel store={store} /> },
-      { id: "log", label: "Log", icon: "history", body: () => <LogPanel store={store} /> },
-    );
+    tabs.push({ id: "details", label: "Details", icon: "user", body: () => <DetailsPanel store={store} /> });
 
     return tabs;
   }, [store, character]);

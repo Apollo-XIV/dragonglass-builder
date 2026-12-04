@@ -22,7 +22,7 @@ import { HpPanel } from "../hp-panel";
 import { MessageLog, MessageLogButton } from "../message-log";
 import { useRestPane } from "../rest-pane";
 import { Icon, Markdown, signed } from "../components";
-import { prettyPath } from "../sheet-panels";
+import { LogMenuItem, prettyPath } from "../sheet-panels";
 import { useNarrowSettings } from "./context";
 import { Rail } from "./rail";
 import { NarrowScroller, type SectionSpec } from "./scroller";
@@ -151,6 +151,7 @@ export function NarrowSheet({
         />
       </NarrowScroller>
       <MessageLog rail={settings.railSide} />
+      <LogMenuItem store={store} />
     </>
   );
 }

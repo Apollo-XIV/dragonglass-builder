@@ -26,6 +26,7 @@ import { NarrowSettingsContext } from "../narrow/context";
 import { SheetHost } from "../narrow/sheet";
 import { ToastHost } from "../narrow/toast";
 import { MessageLog } from "../message-log";
+import { LogMenuItem } from "../sheet-panels";
 import { HpPanel } from "../hp-panel";
 import { ProficienciesBox, SensesBox, SkillsBox } from "./boxes";
 import { DeskHeader } from "./header";
@@ -109,6 +110,7 @@ export function DesktopSheet({
             <Diagnostics diagnostics={[...store.fileDiagnostics, ...character.diagnostics]} title="Notes" />
           </div>
           <MessageLog focusOnOpen />
+          <LogMenuItem store={store} />
         </SheetHost>
       </ToastHost>
     </NarrowSettingsContext.Provider>

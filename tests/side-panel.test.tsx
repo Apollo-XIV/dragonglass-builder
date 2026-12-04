@@ -22,6 +22,7 @@ function render(saved?: unknown): string {
     setLayout: () => {},
     openSheet: () => {},
     claimBack: () => () => {},
+    addMenuItem: () => () => {},
   };
   return renderToStaticMarkup(
     createElement(

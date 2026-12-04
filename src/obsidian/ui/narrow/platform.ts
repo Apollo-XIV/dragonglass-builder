@@ -47,6 +47,14 @@ export interface Shell {
   /** Makes the platform's back gesture call `onBack` instead of leaving, until
    * the returned release is called. Claims stack, the latest taken first. */
   claimBack(onBack: () => void): () => void;
+  /** Puts an item in the view's own ⋮ menu, until the returned release is called. */
+  addMenuItem(item: MenuItem): () => void;
+}
+
+export interface MenuItem {
+  title: string;
+  icon: string;
+  run: () => void;
 }
 
 /** `navigator.vibrate` is Android-only; everywhere else this does nothing. */
@@ -76,6 +84,7 @@ export const ShellContext = createContext<Shell>({
   setLayout: () => {},
   openSheet: () => {},
   claimBack: () => () => {},
+  addMenuItem: () => () => {},
 });
 
 export function useShell(): Shell {
@@ -84,6 +93,17 @@ export function useShell(): Shell {
 
 export function useHaptics(): Haptics {
   return useContext(ShellContext).haptics;
+}
+
+/**
+ * Keeps an item in the view's ⋮ menu for as long as the component is mounted. `run`
+ * is read when the item is picked, so it may close over anything.
+ */
+export function useMenuItem(title: string, icon: string, run: () => void): void {
+  const shell = useShell();
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => shell.addMenuItem({ title, icon, run: () => latest.current() }), [shell, title, icon]);
 }
 
 /**

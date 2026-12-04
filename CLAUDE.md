@@ -247,6 +247,8 @@ The narrow layout's own rules:
   is `this.leaf.openFile(...)` on the counterpart file: same tab, and the view already
   rebuilds around whatever file it is given. Leaving the builder that way unmounts it,
   which is what hands its unsaved work to the draft.
+  The UI adds its own items to that menu with `useMenuItem` (`shell.addMenuItem`): the
+  sheet's event log, a sheet in both layouts, is one.
 - **`layout.5e` is the per-character layer.** Styling and narrow preferences resolve in
   the design spec's order: the character's `layout.5e`, then plugin settings, then the
   theme — `resolveNarrow` and `resolveAccent` in `settings.ts`. An absent field is not an

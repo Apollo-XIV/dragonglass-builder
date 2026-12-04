@@ -13,6 +13,8 @@ import type {
 } from "../../core/resolver/resolved";
 import { describeDice, describeEvent, event } from "../../core/state/fold";
 import { RestLines } from "./rest-pane";
+import { useSheet } from "./narrow/sheet";
+import { useMenuItem } from "./narrow/platform";
 import { describeRecharge } from "../../core/state/recharge";
 import type { InventoryEntry, ItemElement, SpellEntry, StateFile } from "../../core/types";
 import { GlanceLine } from "./item-glance";
@@ -802,7 +804,32 @@ export function DetailsPanel({ store, readOnly }: { store: CharacterStore; readO
 // Event log
 // ---------------------------------------------------------------------------
 
-export function LogPanel({ store, readOnly }: { store: CharacterStore; readOnly?: boolean }): ReactNode {
+/**
+ * The sheet's event log goes in the view's ⋮ menu, in both layouts, and opens as a sheet:
+ * the desktop's side panel, a phone's bottom sheet. Mounted inside the layout's `SheetHost`.
+ */
+export function LogMenuItem({ store }: { store: CharacterStore }): null {
+  const sheet = useSheet();
+  useMenuItem("Event log", "history", () =>
+    sheet.open({
+      title: "Event log",
+      tall: true,
+      body: () => <LogPanel store={store} inlineUndo={false} />,
+      actions: () => (
+        <button
+          className="dg-sheet-button"
+          onClick={() => store.undoLastEvent()}
+          disabled={!store.data.state?.events.length}
+        >
+          Undo last
+        </button>
+      ),
+    }),
+  );
+  return null;
+}
+
+export function LogPanel({ store, inlineUndo = true }: { store: CharacterStore; inlineUndo?: boolean }): ReactNode {
   const state = store.data.state;
   const nameOf = (id: string): string =>
     store.resolved?.resources.find((r) => r.key === id)?.name ??
@@ -818,7 +845,7 @@ export function LogPanel({ store, readOnly }: { store: CharacterStore; readOnly?
       <Section
         title="Since the last rest"
         action={
-          readOnly ? null : (
+          !inlineUndo ? null : (
             <button className="dg-button" onClick={() => store.undoLastEvent()} disabled={!state.events.length}>
               Undo last
             </button>
