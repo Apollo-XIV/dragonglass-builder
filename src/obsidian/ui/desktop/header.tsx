@@ -53,15 +53,22 @@ export function levelSummary(character: ResolvedCharacter): string {
   return [`Level ${character.level}`, classLine].filter(Boolean).join(" · ");
 }
 
+/** "Tiefling Fighter 3 / Wizard 2": the narrow Overview's header. */
+export function identitySummary(character: ResolvedCharacter): string {
+  const classLine = character.classes.map((c) => `${c.name} ${c.level}`).join(" / ");
+  return [character.species?.name, classLine].filter(Boolean).join(" ") || `Level ${character.level}`;
+}
+
 /**
- * "Level 5 · Human Fighter": the level summary when the full one won't fit. The
- * class is the highest-level one; `classes` is in build order, so a stable sort
- * leaves the first picked ahead on a tie.
+ * "Level 5 Tiefling Fighter": a multiclass identity summary when the full one
+ * won't fit. The class is the highest-level one; `classes` is in build order, so
+ * a stable sort leaves the first picked ahead on a tie. A single class has
+ * nothing shorter to say.
  */
-export function shortLevelSummary(character: ResolvedCharacter): string {
+export function shortIdentitySummary(character: ResolvedCharacter): string {
+  if (character.classes.length < 2) return identitySummary(character);
   const main = [...character.classes].sort((a, b) => b.level - a.level)[0];
-  const identity = [character.species?.name, main?.name].filter(Boolean).join(" ");
-  return [`Level ${character.level}`, identity].filter(Boolean).join(" · ");
+  return [`Level ${character.level}`, character.species?.name, main?.name].filter(Boolean).join(" ");
 }
 
 export function DeskHeader({

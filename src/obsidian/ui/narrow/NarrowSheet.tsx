@@ -37,7 +37,7 @@ import { actionAt } from "../../../core/resolver/scaling";
 import { castSpell, SlotStepper, slotSteps } from "../slot-stepper";
 import { UseAction } from "../use-action";
 import { AddButtons, CarryMeter, CurrencyFields, InventoryRows, useInventoryEditor } from "../inventory-editor";
-import { levelSummary, shortLevelSummary, StatusChips } from "../desktop/header";
+import { identitySummary, shortIdentitySummary, StatusChips } from "../desktop/header";
 import { FitText } from "./fit-text";
 import { ALL_SOURCES, spellsView } from "../../../core/resolver/spell-sources";
 import { SourceChips, SpellHeader } from "../spell-header";
@@ -71,7 +71,7 @@ export function NarrowSheet({
     available.set("overview", {
       id: "overview",
       label: "Overview",
-      status: <FitText full={levelSummary(character)} short={shortLevelSummary(character)} />,
+      status: <FitText full={identitySummary(character)} short={shortIdentitySummary(character)} />,
       body: <OverviewSection store={store} character={character} />,
     });
 
