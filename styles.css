@@ -4554,6 +4554,9 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* The `.dg-sr-only` spans' containing block, as in `.dg-d-box-body`: the
+   * spell level glyphs' escaped this scroller and made the page scroll. */
+  position: relative;
   padding: var(--d-pad);
   border: 1px solid var(--d-border);
   border-top: none;
