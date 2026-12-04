@@ -88,6 +88,8 @@ export interface ResolvedReading {
   actions?: readonly ResolvedAction[];
   /** The character's level, which picks the current tier of a cantrip. */
   level?: number;
+  /** The slot stepper is drawn beside the reading and says what each slot does, so the slot steps are left out. */
+  slotStepper?: boolean;
 }
 
 const many = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
@@ -115,7 +117,7 @@ function scalingFacts(spell: SpellElement, reading: ResolvedReading): Fact[] {
     const label = scaled.length > 1 ? (def.name ?? def.id) : "Scaling";
     const lines: string[] = [];
     const slot = def.scaling?.slot;
-    if (slot && spellLevel > 0) {
+    if (slot && spellLevel > 0 && !reading.slotStepper) {
       const every = slot.every && slot.every > 1 ? `${slot.every} slot levels` : "slot level";
       const own: Partial<Record<keyof ScaledFields, string | number | undefined>> = {
         damage: r?.damageResolved ?? def.damage,
@@ -188,7 +190,10 @@ export function factsOf(
     const concentrating = spell.concentration && !/concentration/i.test(spell.duration);
     facts.push({ label: "Duration", value: concentrating ? `Concentration, ${spell.duration}` : spell.duration });
   }
-  facts.push(...scalingFacts(spell, reading));
-  if (spell.higherLevels) facts.push({ label: "At higher levels", value: spell.higherLevels });
+  // Once the scaling is read, as a line here or as the stepper beside it, the prose would say it again.
+  const scaling = scalingFacts(spell, reading);
+  facts.push(...scaling);
+  const stepped = reading.slotStepper && ((spell.actions ?? []) as ActionDef[]).some((d) => d.scaling?.slot);
+  if (spell.higherLevels && !scaling.length && !stepped) facts.push({ label: "At higher levels", value: spell.higherLevels });
   return [...facts, ...givesFacts(element, nameOf)];
 }

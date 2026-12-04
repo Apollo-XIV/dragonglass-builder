@@ -34,7 +34,7 @@ import { ChipRow } from "../builder/chips";
 import { rangeLead, type Lead } from "../range-lead";
 import { CastBox, HoldReadTarget, HoldRollTarget, ReadRow, ResourcePill, RollBox, usePoolControls } from "./targets";
 import { actionAt } from "../../../core/resolver/scaling";
-import { castSpell, SlotStepper } from "../slot-stepper";
+import { castSpell, SlotStepper, slotSteps } from "../slot-stepper";
 import { UseAction } from "../use-action";
 import { AddButtons, CarryMeter, CurrencyFields, InventoryRows, useInventoryEditor } from "../inventory-editor";
 import { StatusChips } from "../desktop/header";
@@ -552,35 +552,41 @@ export function SpellsSection({ store, character }: { store: CharacterStore; cha
     activeFilter === "all" || activeFilter === `level-${level}`;
   const groups = [...new Set([...ready.map((s) => s.spellLevel), ...slotLevels.filter(levelShown)])].sort((a, b) => a - b);
 
-  const row = (spell: ResolvedSpell, unprepared = false): ReactNode => (
-    <SpellRow
-      key={spell.id}
-      spell={spell}
-      showLevel={false}
-      note={[spell.alwaysPrepared ? "Always prepared" : undefined, spell.innate.length ? innateLabel(spell) : undefined].filter(Boolean).join(" · ") || undefined}
-      className={unprepared ? "is-unprepared" : undefined}
-      characterLevel={character.level}
-      actions={!unprepared && spell.spellLevel > 0 && !spell.innateOnly ? <SlotStepper store={store} spellId={spell.id} /> : undefined}
-    >
-      {unprepared ? (
-        spell.ritual ? <CastBox detail={spell.name} cast={() => "Cast as a ritual, no slot spent"} ritual /> : null
-      ) : (
-        <>
-          <SpellCasts spell={spell} store={store} toast={toast} />
-          {spell.innate
-            .filter((cast) => cast.resolvedCost?.length)
-            .map((cast) => (
-              <UseAction
-                key={cast.source}
-                action={{ name: spell.name, resolvedCost: cast.resolvedCost, available: cast.available ?? true }}
-                store={store}
-                label={`Cast for ${costLabel(cast)}`}
-              />
-            ))}
-        </>
-      )}
-    </SpellRow>
-  );
+  const row = (spell: ResolvedSpell, unprepared = false): ReactNode => {
+    const castable = !unprepared && spell.spellLevel > 0 && !spell.innateOnly;
+    // The stepper draws itself only with a choice to make; without one, the reading says how the spell scales.
+    const stepper = castable && slotSteps(spell, character.spellcasting).length > 1;
+    return (
+      <SpellRow
+        key={spell.id}
+        spell={spell}
+        showLevel={false}
+        note={[spell.alwaysPrepared ? "Always prepared" : undefined, spell.innate.length ? innateLabel(spell) : undefined].filter(Boolean).join(" · ") || undefined}
+        className={unprepared ? "is-unprepared" : undefined}
+        characterLevel={character.level}
+        actions={castable ? <SlotStepper store={store} spellId={spell.id} /> : undefined}
+        slotStepper={stepper}
+      >
+        {unprepared ? (
+          spell.ritual ? <CastBox detail={spell.name} cast={() => "Cast as a ritual, no slot spent"} ritual /> : null
+        ) : (
+          <>
+            <SpellCasts spell={spell} store={store} toast={toast} />
+            {spell.innate
+              .filter((cast) => cast.resolvedCost?.length)
+              .map((cast) => (
+                <UseAction
+                  key={cast.source}
+                  action={{ name: spell.name, resolvedCost: cast.resolvedCost, available: cast.available ?? true }}
+                  store={store}
+                  label={`Cast for ${costLabel(cast)}`}
+                />
+              ))}
+          </>
+        )}
+      </SpellRow>
+    );
+  };
 
   return (
     <>

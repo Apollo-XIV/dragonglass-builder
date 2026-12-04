@@ -110,7 +110,7 @@ export function SlotStepper({ store, spellId }: { store: CharacterStore; spellId
       </div>
       {does ? <p className="dg-slot-stepper-does">{does}</p> : null}
       <button className="dg-sheet-button is-primary" onClick={cast}>
-        Cast at {ordinal(choice.level)} level
+        Cast
       </button>
     </div>
   );

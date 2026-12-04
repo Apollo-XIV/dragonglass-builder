@@ -134,6 +134,18 @@ describe("the reading", () => {
     expect(facts).toContainEqual({ label: "Scaling", value: "8d6 fire · +1d6 per slot level above 3rd" });
   });
 
+  it("says it once: the scaling line replaces the prose, and the stepper replaces both", () => {
+    const store = storeFor(wizard, 7);
+    const written = { ...fireball, higherLevels: "The damage increases by 1d6 for each slot level above 3rd." } as Element;
+    const actions = fireballOf(store).actions;
+    expect(factsOf(written, undefined, { actions }).map((f) => f.label)).not.toContain("At higher levels");
+    const stepped = factsOf(written, undefined, { actions, slotStepper: true }).map((f) => f.label);
+    expect(stepped).not.toContain("Scaling");
+    expect(stepped).not.toContain("At higher levels");
+    // Nothing structured: the prose is all there is.
+    expect(factsOf({ ...written, actions: [act("cast", {})] } as Element).map((f) => f.label)).toContain("At higher levels");
+  });
+
   it("puts a cantrip's current tier first", () => {
     const store = storeFor(wizard, 11);
     const bolt = store.resolved!.spellcasting!.spells.find((s) => s.id === fireBolt.id)!;

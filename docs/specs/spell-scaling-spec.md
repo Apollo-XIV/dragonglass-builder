@@ -309,7 +309,12 @@ line per scaled action, from the resolved fields:
 - Level scaling: "2d10 fire · 3d10 at 11th, 4d10 at 17th", with the current tier first.
 - `targets`: "1 creature · +1 per slot level above 2nd".
 
-`higherLevels` text stays below them, because the prose often says more (Hex's duration).
+Each thing is said once. A spell with structured scaling shows the line in place of its
+`higherLevels` prose; where the detail sheet draws the slot stepper, the stepper replaces the
+slot lines too, since each step says what the spell does at that level. The prose is shown
+only for a spell with no `scaling` at all (Hex's duration). The cost: prose that says more than
+a partial `scaling` (a damage step and a longer duration, say) loses the rest, so a converter
+should write all of a spell's scaling or none of it.
 The spell row's damage pill shows the action at the spell's own level and current tier,
 which for a cantrip is now right.
 
@@ -347,8 +352,8 @@ In `../dragonglass-5etools-converter`:
   no action matches goes to the worklist.
 - **`#N` cast level → `castAt`** in `additional-spells.ts`, in place of the note.
 - **Drop slot costs** from spell actions, if the converter writes any.
-- `higherLevels` keeps its rendered text. A spell whose higher-level text was fully
-  converted still shows it.
+- `higherLevels` keeps its rendered text in the data; the reading shows it only when the
+  spell has no `scaling` (see Reading).
 
 Every remaining spell with `entriesHigherLevel` and no `scaling`, and every cantrip with no
 `scalingLevelDice` whose text says "when you reach 5th level", goes to the worklist for the
