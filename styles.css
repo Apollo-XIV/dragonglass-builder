@@ -5671,10 +5671,20 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   width: 100%;
   height: 100%;
 }
+/* Icon themes redraw a Lucide icon as a mask over its svg; at a size of their own it tiles
+   across one this large unless the mask is held to the box. */
 .dg-layout .dg-fp-custom svg {
   width: 100%;
   height: 100%;
   padding: 6px;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-origin: content-box;
+  mask-origin: content-box;
 }
 .dg-inventory-head h4 {
   margin: 0 0 6px;
