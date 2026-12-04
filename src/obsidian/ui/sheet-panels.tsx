@@ -568,12 +568,6 @@ export function InventoryPanel({
   const editor = useInventoryEditor(store);
   return (
     <>
-      <Section title="Carried">
-        <CarryMeter carried={character.carried} />
-        {readOnly ? null : <AddButtons editor={editor} />}
-        <InventoryTable character={character} store={store} readOnly={readOnly} />
-      </Section>
-
       <Section title="Currency">
         <div className="dg-currency">
           {(["pp", "gp", "ep", "sp", "cp"] as const).map((coin) => (
@@ -589,6 +583,12 @@ export function InventoryPanel({
             </label>
           ))}
         </div>
+      </Section>
+
+      <Section title="Carried">
+        <CarryMeter carried={character.carried} />
+        {readOnly ? null : <AddButtons editor={editor} />}
+        <InventoryTable character={character} store={store} readOnly={readOnly} />
       </Section>
     </>
   );

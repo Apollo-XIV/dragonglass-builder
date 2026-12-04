@@ -108,10 +108,13 @@ export function EquipmentSection({
 
   return (
     <>
+      <section className="dg-inventory-head">
+        <h4>Currency</h4>
+        <CurrencyFields store={store} />
+      </section>
       <StartingEquipment store={store} character={character} />
       <section className="dg-inventory-head">
         <h4>Inventory</h4>
-        <CurrencyFields store={store} />
       </section>
       <button className="dg-add-button" onClick={add}>
         <Icon name="plus" />

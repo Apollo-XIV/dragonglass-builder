@@ -851,10 +851,10 @@ export function InventorySection({ store, character }: { store: CharacterStore; 
   const editor = useInventoryEditor(store);
   return (
     <>
+      <CurrencyFields store={store} />
       <CarryMeter carried={character.carried} />
       <InventoryRows store={store} character={character} />
       <AddButtons editor={editor} />
-      <CurrencyFields store={store} />
     </>
   );
 }
