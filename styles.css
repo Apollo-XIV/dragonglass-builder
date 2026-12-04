@@ -3426,6 +3426,13 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 
 /* -- The two rows -------------------------------------------------------- */
 
+/* The side panel's frame, which holds the grid. It takes the height the header
+ * leaves; without it the frame sizes to its content and the grid's `flex: 1`
+ * has nothing to fill. */
+.dg-desk-body {
+  flex: 1;
+}
+
 .dg-desk-grid {
   display: grid;
   /* Two columns, each its own stack. The left one is the identity column over a
