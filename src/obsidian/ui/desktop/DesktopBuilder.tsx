@@ -35,7 +35,7 @@ import { useShell } from "../narrow/platform";
 import { SheetHost } from "../narrow/sheet";
 import { ToastHost } from "../narrow/toast";
 import { DetailPane, DesktopDetailProvider } from "./builder-detail";
-import { levelSummary } from "./header";
+import { identitySummary } from "./header";
 import { SheetDock } from "./sheet-dock";
 import { SidePanel } from "./side-panel";
 import { TabBar, type TabSpec } from "./tabs";
@@ -242,7 +242,7 @@ function BuilderHeader({
           ) : null}
           {character.name}
         </h2>
-        <p className="dg-d-subline">{levelSummary(character)}</p>
+        <p className="dg-d-subline">{identitySummary(character)}</p>
       </div>
       <div className="dg-d-header-actions">
         {session?.dirty ? (

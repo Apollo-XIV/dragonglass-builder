@@ -47,13 +47,7 @@ const CONDITIONS = [
   "unconscious",
 ];
 
-/** "Level 5 · Fighter 3 / Wizard 2": the builder's header, and the narrow Overview's. */
-export function levelSummary(character: ResolvedCharacter): string {
-  const classLine = character.classes.map((c) => `${c.name} ${c.level}`).join(" / ");
-  return [`Level ${character.level}`, classLine].filter(Boolean).join(" · ");
-}
-
-/** "Tiefling Fighter 3 / Wizard 2": the narrow Overview's header. */
+/** "Tiefling Fighter 3 / Wizard 2": the builder's header, and the narrow Overview's. */
 export function identitySummary(character: ResolvedCharacter): string {
   const classLine = character.classes.map((c) => `${c.name} ${c.level}`).join(" / ");
   return [character.species?.name, classLine].filter(Boolean).join(" ") || `Level ${character.level}`;
