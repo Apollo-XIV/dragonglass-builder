@@ -35,6 +35,7 @@ import { useShell } from "../narrow/platform";
 import { SheetHost } from "../narrow/sheet";
 import { ToastHost } from "../narrow/toast";
 import { DetailPane, DesktopDetailProvider } from "./builder-detail";
+import { levelSummary } from "./header";
 import { SheetDock } from "./sheet-dock";
 import { SidePanel } from "./side-panel";
 import { TabBar, type TabSpec } from "./tabs";
@@ -223,9 +224,6 @@ function BuilderHeader({
   onSheet: () => void;
 }): ReactNode {
   const session = useBuilderSession();
-  const classLine = character.classes
-    .map((c) => `${c.name} ${c.level}`)
-    .join(" / ");
   const open = character.pendingChoices.filter((c) => !c.complete).length;
 
   const finish = useCallback(() => {
@@ -244,9 +242,7 @@ function BuilderHeader({
           ) : null}
           {character.name}
         </h2>
-        <p className="dg-d-subline">
-          {[`Level ${character.level}`, classLine].filter(Boolean).join(" · ")}
-        </p>
+        <p className="dg-d-subline">{levelSummary(character)}</p>
       </div>
       <div className="dg-d-header-actions">
         {session?.dirty ? (

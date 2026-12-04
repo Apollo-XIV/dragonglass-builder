@@ -47,6 +47,23 @@ const CONDITIONS = [
   "unconscious",
 ];
 
+/** "Level 5 · Fighter 3 / Wizard 2": the builder's header, and the narrow Overview's. */
+export function levelSummary(character: ResolvedCharacter): string {
+  const classLine = character.classes.map((c) => `${c.name} ${c.level}`).join(" / ");
+  return [`Level ${character.level}`, classLine].filter(Boolean).join(" · ");
+}
+
+/**
+ * "Level 5 · Human Fighter": the level summary when the full one won't fit. The
+ * class is the highest-level one; `classes` is in build order, so a stable sort
+ * leaves the first picked ahead on a tie.
+ */
+export function shortLevelSummary(character: ResolvedCharacter): string {
+  const main = [...character.classes].sort((a, b) => b.level - a.level)[0];
+  const identity = [character.species?.name, main?.name].filter(Boolean).join(" ");
+  return [`Level ${character.level}`, identity].filter(Boolean).join(" · ");
+}
+
 export function DeskHeader({
   store,
   character,

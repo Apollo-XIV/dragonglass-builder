@@ -1306,6 +1306,7 @@
 }
 
 .dg-sticky-head h3 {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
@@ -1316,8 +1317,27 @@
 }
 
 .dg-sticky-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-muted);
   font-size: 12px;
+  white-space: nowrap;
+}
+
+/* FitText: the full text is measured in an invisible copy taken out of flow. */
+.dg-fit-text {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dg-fit-text-measure {
+  position: absolute;
+  visibility: hidden;
   white-space: nowrap;
 }
 
