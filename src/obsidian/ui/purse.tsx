@@ -313,13 +313,21 @@ function CoinPill({
   const labelId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const reverting = useRef(false);
-  const shown = useRolling(count, denomination.value, duration);
+  // A count typed here is already showing where it lands, so it doesn't roll there.
+  const typed = useRef(false);
+  const shown = useRolling(count, denomination.value, typed.current ? 0 : duration);
+  useEffect(() => {
+    typed.current = false;
+  }, [count]);
 
   const commit = (): void => {
     if (draft === null) return;
     const clean = draft.replace(/[,\s]/g, "");
     // Anything but a whole number of coins puts the old count back.
-    if (!reverting.current && /^\d+$/.test(clean) && Number(clean) !== count) onCommit(count, Number(clean));
+    if (!reverting.current && /^\d+$/.test(clean) && Number(clean) !== count) {
+      typed.current = true;
+      onCommit(count, Number(clean));
+    }
     reverting.current = false;
     setDraft(null);
   };
