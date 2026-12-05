@@ -47,6 +47,19 @@ function isFileKind(value: string): value is FileKind {
   return value in DEFAULT_FILE_NAMES;
 }
 
+/** What the narrow layout's view header calls each kind of file. */
+const KIND_TITLES: Record<FileKind, string> = {
+  sheet: "Sheet",
+  build: "Builder",
+  state: "Event log",
+  details: "Details",
+  spells: "Spells",
+  inventory: "Inventory",
+  sources: "Sources",
+  layout: "Layout",
+  gallery: "Gallery",
+};
+
 export class DragonglassFileView extends FileView {
   allowNoFile = false;
   private root?: Root;
@@ -55,6 +68,8 @@ export class DragonglassFileView extends FileView {
   private kind: FileKind = "sheet";
   /** The HUD the narrow layout writes into the title (spec 2.2). */
   private hud?: string;
+  /** The layout the UI last reported, which decides what the view header names. */
+  private layout?: "narrow" | "desktop";
   /** What the mounted UI has asked to put in the ⋮ menu, in the order it asked. */
   private menuItems = new Set<MenuItem>();
   private shell: Shell = {
@@ -82,6 +97,8 @@ export class DragonglassFileView extends FileView {
       // means the view's own element must stop scrolling (spec 5).
       this.contentEl.toggleClass("is-narrow", mode === "narrow");
       this.contentEl.toggleClass("is-desktop", mode === "desktop");
+      this.layout = mode;
+      this.updateHeading();
     },
     // Only a phone or tablet has a back gesture to claim.
     claimBack: (onBack) => (Platform.isMobileApp ? claimBack(this.app, onBack) : () => {}),
@@ -110,6 +127,23 @@ export class DragonglassFileView extends FileView {
     const name = this.store?.data.sheet?.name ?? this.store?.data.build?.name;
     const label = this.kind === "sheet" ? "" : ` · ${this.kind}`;
     return name ? `${name}${label}` : this.file.basename;
+  }
+
+  /**
+   * The view header reads "folder / title", and the folder is the character, so
+   * in the narrow layout the title names the view instead of repeating the name.
+   * Obsidian only writes it when a file loads, which is before the HUD exists, so
+   * this is also what keeps it from showing a stale name elsewhere.
+   */
+  private updateHeading(): void {
+    const titleEl = (this as unknown as { titleEl?: HTMLElement }).titleEl;
+    if (!titleEl) return;
+    titleEl.setText(this.layout === "narrow" ? KIND_TITLES[this.kind] : this.getDisplayText());
+  }
+
+  async onRename(file: TFile): Promise<void> {
+    await super.onRename(file);
+    this.updateHeading();
   }
 
   /**
@@ -195,6 +229,7 @@ export class DragonglassFileView extends FileView {
     this.root?.unmount();
     this.root = undefined;
     this.hud = undefined;
+    this.layout = undefined;
     this.contentEl.empty();
     if (this.store) await this.store.flush();
     if (this.storeFolder) this.plugin.releaseStore(this.storeFolder);
