@@ -9,8 +9,8 @@
  *
  * Opening and closing are one choreography played either way, and the CSS plays it from the
  * field's `is-open` class (`styles.css`, "The purse"): the field grows from the transaction
- * button over the coin fields, then its fill darkens to show the close button while the
- * details button becomes confirm. Closing reverses it. The numbers that change roll on
+ * button over the coin fields while its fill darkens to show the close button and the details
+ * button becomes confirm, all over the same time. Closing reverses it. The numbers that change roll on
  * `Reel`, one per digit, for as long as `purse-motion.ts` says.
  */
 

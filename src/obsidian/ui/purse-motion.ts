@@ -4,10 +4,8 @@
  * field's edge uncovers each coin pill so that pill can stop just after.
  */
 
-/** The field growing over the coin pills, and shrinking back. Matches `--dg-purse-grow`. */
+/** The field growing over the coin pills and shrinking back, its fill changing over the same time. Matches `--dg-purse-grow`. */
 export const GROW_MS = 220;
-/** The field's fill darkening once it is open, and returning before it shrinks. Matches `--dg-purse-fill`. */
-export const FILL_MS = 140;
 /** How long a pill keeps rolling after the closing edge has uncovered it. */
 export const SETTLE_MS = 150;
 /** The RESULT value rolling back to ON HAND's after a cancel. */
@@ -44,11 +42,11 @@ export function rollEase(t: number): number {
 /**
  * When the closing field's left edge passes a pill's right edge, so the pill is wholly in view.
  * `pillRight` is measured from the field's left; `travel` is how far the edge moves, from the
- * field's left to the transaction button's. The fill returns first, then the edge moves.
+ * field's left to the transaction button's. The edge starts moving the moment the field closes.
  */
 export function edgePassesAt(pillRight: number, travel: number): number {
-  if (travel <= 0) return FILL_MS;
-  return FILL_MS + GROW_MS * easeOutInverse(pillRight / travel);
+  if (travel <= 0) return 0;
+  return GROW_MS * easeOutInverse(pillRight / travel);
 }
 
 /**
