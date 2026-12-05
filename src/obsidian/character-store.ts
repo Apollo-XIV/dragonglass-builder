@@ -23,6 +23,8 @@ import type {
   StateFile,
 } from "../core/types";
 import { appendEvent, takeCheckpoint, undoLast, type FoldRules } from "../core/state/fold";
+import { coinsEvent, type CoinsEntry } from "../core/currency/ledger";
+import { isEmptyCoins } from "../core/currency/denominations";
 import type { RestEvent } from "../core/state/rest";
 import {
   blankState,
@@ -448,6 +450,15 @@ export class CharacterStore {
     let state = this.data.state ?? blankState();
     for (const event of events) state = appendEvent(state, event);
     this.update("state", state);
+  }
+
+  /**
+   * The one way coins move: a transaction from the field or a coin field's adjustment, as one
+   * event in the log, so it is one entry and one undo. A change of nothing writes nothing.
+   */
+  moveCoins(entry: CoinsEntry): void {
+    if (isEmptyCoins(entry.change)) return;
+    this.appendEvents(coinsEvent(entry));
   }
 
   undoLastEvent(): StateEvent | undefined {

@@ -46,6 +46,8 @@ src/core/            the rules engine, no Obsidian imports
   content/           validator, ContentIndex, requirements, source bundles
   resolver/          collect → stats → resolve; resolved.ts is the output shape
   state/fold.ts      folding the live-state event log
+  currency/          coins as data, the transaction field's grammar, change-making, the
+                     notation (4 significant figures for a total), accounts and their totals
   roller/            typed dice for the message log: parser (swappable), evaluator, @variables
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
@@ -56,6 +58,8 @@ src/obsidian/        the plugin
   ui/                React
   ui/hp-panel.tsx    the HP vial, register and calc; belongs to neither layout
   ui/rest-pane.tsx   the rest pane, opened as a sheet; its rules are core/state/rest.ts
+  ui/purse.tsx       the inventory's currency display: totals, coin fields, the transaction
+                     field; its timings are ui/purse-motion.ts
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position
@@ -350,6 +354,14 @@ slot in its `cost`: casting spends it, and the detail sheet's `SlotStepper` choo
 into the lines a roll sheet prints, and `resolver/attacks.ts` assembles weapon attacks
 from equipped items — the one reading the resolver doesn't do itself. Both are in core
 so the wording is testable without a view.
+
+**Money is an opening balance plus the log** (`core/currency/ledger.ts`). `inventory.currency`
+(and each of `inventory.accounts`) is what an account opened with, which is where the builder's
+starting gold goes; every change after that is a `coins` event in `state.5e`, carrying the coins
+as actually applied after change was made and the amounts as typed. So the event log is the
+transaction log and its undo is the purse's, and a balance is never stored to drift. Every change
+goes through `store.moveCoins`. Denominations are a table (`currency/denominations.ts`), not
+code: nothing else knows a gold piece is a hundred copper.
 
 **Resource and pool keys.** A resource id containing `:` is used as-is; otherwise it is
 namespaced by its owning element (`srd:barbarian:rage:rages`). Pool targets in the event

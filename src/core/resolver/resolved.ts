@@ -1,5 +1,6 @@
 /** The resolver's output. Every view and exporter reads this and nothing else. */
 
+import type { Account } from "../currency/ledger";
 import type { ClassSpellLimits } from "./spell-limits";
 import type { LearnStep } from "./spell-reach";
 import type {
@@ -491,7 +492,10 @@ export interface ResolvedCharacter {
   effects: ResolvedEffect[];
   spellcasting?: ResolvedSpellcasting;
   inventory: ResolvedItem[];
+  /** The on-hand account's coins, by denomination key: the purse on the character's person. */
   currency: Record<string, number>;
+  /** Every account, the on-hand one first. See `core/currency/ledger.ts`. */
+  accounts: Account[];
   /** Encumbrance-relevant totals. */
   carried: { weight: number; capacity: number };
   /** Everything collected, grouped by kind for data-driven tabs. */

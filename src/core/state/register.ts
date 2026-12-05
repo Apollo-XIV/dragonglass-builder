@@ -120,5 +120,6 @@ function cloneForReplay(state: StateFile | undefined): LiveState {
     deathSaves: { ...(cp.deathSaves ?? { successes: 0, failures: 0 }) },
     concentration: cp.concentration ? { ...cp.concentration } : null,
     inspiration: cp.inspiration ?? false,
+    coins: Object.fromEntries(Object.entries(cp.coins ?? {}).map(([id, c]) => [id, { ...c }])),
   };
 }

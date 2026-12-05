@@ -46,6 +46,7 @@ import type { ResolvedRecharge } from "../state/recharge";
 import { checkRequirement, describeRequirement, type RequirementContext } from "../content/requirements";
 import { mentionsSpent, resolveDice, SPENT_REF, tryEvaluate } from "../expr/evaluate";
 import type { ExprContext } from "../expr/evaluate";
+import { accountsOf } from "../currency/ledger";
 import {
   canonicalPoolKey,
   foldState,
@@ -217,6 +218,9 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
     hitDice = resolveHitDice(collected, live.spent.hitDice);
   }
 
+  // The purse: what each account opened with in the inventory file, plus the log's changes.
+  const accounts = accountsOf(inventory, live?.coins);
+
   // --- stats ----------------------------------------------------------------
   const proficiencyBonus = engine.get("proficiencyBonus");
   const abilities = {} as Record<Ability, AbilityBlock>;
@@ -366,7 +370,8 @@ export function resolve(input: ResolveInput): ResolvedCharacter {
     effects,
     spellcasting,
     inventory: items,
-    currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...(inventory?.currency ?? {}) },
+    currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...accounts.find((a) => a.default)!.coins } as Record<string, number>,
+    accounts,
     carried: { weight: round2(carriedWeight), capacity: strScore * 15 },
     features,
     elements,

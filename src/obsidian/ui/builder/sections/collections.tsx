@@ -19,7 +19,8 @@ import { useBuilderFeatures } from "../features";
 import { characterFilterOf } from "../model";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
-import { CurrencyFields, InventoryRows, ItemDetail } from "../../inventory-editor";
+import { InventoryRows, ItemDetail } from "../../inventory-editor";
+import { CoinFields } from "../../purse";
 import { InventoryTable } from "../../sheet-panels";
 
 /** The facet picker over every item. Each row stages a quantity and an Add button writes it. */
@@ -110,7 +111,7 @@ export function EquipmentSection({
     <>
       <section className="dg-inventory-head">
         <h4>Currency</h4>
-        <CurrencyFields store={store} />
+        <CoinFields store={store} character={character} />
       </section>
       <StartingEquipment store={store} character={character} />
       <section className="dg-inventory-head">

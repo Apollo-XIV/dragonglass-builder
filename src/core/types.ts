@@ -907,6 +907,8 @@ export interface Checkpoint {
   deathSaves?: { successes: number; failures: number };
   concentration?: { on: string; since?: string } | null;
   inspiration?: boolean;
+  /** Each account's change in coins since it opened, by account id: the `coins` events folded. */
+  coins?: Record<string, Record<string, number>>;
   /** When this checkpoint was taken. */
   t?: string;
 }
@@ -939,7 +941,23 @@ export type StateEvent =
    * A long rest. `hitDice` is how many of each die come back, the player's choice within the
    * allowance; without it the fold regains the allowance largest die first.
    */
-  | { t: string; type: "rest.long"; hitDice?: Record<string, number>; record?: RestRecord };
+  | { t: string; type: "rest.long"; hitDice?: Record<string, number>; record?: RestRecord }
+  /**
+   * Coins moving in or out of an account: a transaction typed in the transaction field, or an
+   * adjustment made by editing a coin field. `change` is signed, by denomination key, as
+   * actually applied after change was made; `typed` is the amounts as the player wrote them,
+   * so the log can say "−7S" while the purse lost a gold piece and gained three silver.
+   */
+  | {
+      t: string;
+      type: "coins";
+      id: string;
+      account: string;
+      change: Record<string, number>;
+      kind: "transaction" | "adjustment";
+      typed?: string;
+      note?: string;
+    };
 
 /**
  * What a rest did, written when it was taken, for the log. It is a record, not an input:
@@ -1017,7 +1035,19 @@ export interface InventoryEntry {
 export interface InventoryFile extends CharacterFile {
   kind: "inventory";
   items: InventoryEntry[];
+  /**
+   * What the on-hand account opened with: starting gold. Every change since is a `coins`
+   * event in state.5e, so this is not the purse; see `core/currency/ledger.ts`.
+   */
   currency?: { cp?: number; sp?: number; ep?: number; gp?: number; pp?: number };
+  /** Accounts other than the coins on the character's person, each with what it opened with. */
+  accounts?: InventoryAccount[];
+}
+
+export interface InventoryAccount {
+  id: string;
+  name: string;
+  currency?: Record<string, number>;
 }
 
 /**

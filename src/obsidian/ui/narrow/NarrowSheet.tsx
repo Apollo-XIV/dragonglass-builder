@@ -36,7 +36,8 @@ import { CastBox, HoldReadTarget, HoldRollTarget, ReadRow, ResourcePill, RollBox
 import { actionAt } from "../../../core/resolver/scaling";
 import { castSpell, SlotStepper, slotSteps } from "../slot-stepper";
 import { UseAction } from "../use-action";
-import { AddButtons, CarryMeter, CurrencyFields, InventoryRows, useInventoryEditor } from "../inventory-editor";
+import { AddButtons, CarryMeter, InventoryRows, useInventoryEditor } from "../inventory-editor";
+import { Purse } from "../purse";
 import { identitySummary, shortIdentitySummary, StatusChips } from "../desktop/header";
 import { FitText } from "./fit-text";
 import { ALL_SOURCES, spellsView } from "../../../core/resolver/spell-sources";
@@ -851,7 +852,7 @@ export function InventorySection({ store, character }: { store: CharacterStore; 
   const editor = useInventoryEditor(store);
   return (
     <>
-      <CurrencyFields store={store} />
+      <Purse store={store} character={character} />
       <CarryMeter carried={character.carried} />
       <InventoryRows store={store} character={character} />
       <AddButtons editor={editor} />

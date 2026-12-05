@@ -29,7 +29,6 @@ import { useStoreVersion } from "./context";
 import { useSheet } from "./narrow/sheet";
 import { ReadRow } from "./narrow/targets";
 
-export const COINS = ["pp", "gp", "ep", "sp", "cp"] as const;
 
 const emptyFile = (): InventoryFile => ({
   kind: "inventory",
@@ -70,7 +69,6 @@ export interface InventoryEditor {
   remove: (index: number) => void;
   put: (index: number, container: string | undefined) => void;
   useOne: (index: number) => void;
-  setCurrency: (coin: string, value: number) => void;
   openPicker: () => void;
   /** Opens the detail view of one entry, by uid. */
   openDetail: (uid: string) => void;
@@ -91,14 +89,6 @@ export function useInventoryEditor(store: CharacterStore): InventoryEditor {
     remove: (index) => write(removeInventoryEntry(file(), index)),
     put: (index, container) => write(setContainer(file(), index, container)),
     useOne: (index) => write(spendOneInventoryItem(file(), index)),
-    setCurrency: (coin, value) =>
-      write({
-        ...file(),
-        currency: {
-          ...file().currency,
-          [coin]: Math.max(0, Math.floor(value) || 0),
-        },
-      }),
     openPicker: () =>
       sheet.open({
         title: "Add items",
@@ -390,40 +380,6 @@ export function CarryMeter({ carried }: { carried: ResolvedCharacter["carried"] 
       >
         <div className="dg-carry-fill" style={{ width: `${Math.min(100, share * 100)}%` }} />
       </div>
-    </div>
-  );
-}
-
-/** The five coin fields, for the narrow sheet; the desktop panel has its own. */
-export function CurrencyFields({
-  store,
-}: {
-  store: CharacterStore;
-}): ReactNode {
-  useStoreVersion(store);
-  const editor = useInventoryEditor(store);
-  const currency = store.data.inventory?.currency ?? {};
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  return (
-    <div className="dg-currency">
-      {COINS.map((coin) => (
-        <label key={coin}>
-          <span>{coin.toUpperCase()}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            value={draft[coin] ?? String(currency[coin] ?? 0)}
-            onChange={(e) =>
-              setDraft({ ...draft, [coin]: e.currentTarget.value })
-            }
-            onBlur={(e) => {
-              editor.setCurrency(coin, Number(e.currentTarget.value));
-              setDraft(({ [coin]: _gone, ...rest }) => rest);
-            }}
-          />
-        </label>
-      ))}
     </div>
   );
 }

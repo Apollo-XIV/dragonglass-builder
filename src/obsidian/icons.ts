@@ -76,6 +76,19 @@ const TOMBSTONE = `
   <path d="M9 14h6" />
 `;
 
+/**
+ * Lucide `circle-letter-p`, `-g`, `-e`, `-s` and `-c`, added in Lucide 1.64.0: the coins,
+ * by denomination key, so `dg-coin-${key}` needs no lookup table.
+ */
+const COIN_RING = `<circle cx="12" cy="12" r="10" />`;
+const COINS: Record<string, string> = {
+  "dg-coin-pp": `<path d="M9 12h4a2 2 0 0 0 0-4H9.5a.5.5 0 0 0-.5.5V16" />${COIN_RING}`,
+  "dg-coin-gp": `<path d="M12.5 12H15v2.268a.88.88 0 01-.263.65A4 4 0 1112 8h2.5" />${COIN_RING}`,
+  "dg-coin-ep": `<path d="M15 8H9.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H15" /><path d="M9 12h4" />${COIN_RING}`,
+  "dg-coin-sp": `<path d="M14.5 8H11a2 2 0 100 4h2a2 2 0 110 4H9" />${COIN_RING}`,
+  "dg-coin-cp": `<path d="M15 9.354a4 4 0 1 0 0 5.292" />${COIN_RING}`,
+};
+
 /** Icons drawn here, by name. */
 const DRAWN: Record<string, string> = {
   "dg-d20": D20,
@@ -88,6 +101,7 @@ const DRAWN: Record<string, string> = {
   "dg-material": LETTER_M,
   "dg-area-line": LINE_DOT_LEFT,
   "dg-school-necromancy": TOMBSTONE,
+  ...COINS,
 };
 
 /** Icons that are a Lucide icon Obsidian ships, by name. */
@@ -178,6 +192,15 @@ const ALIASES: Record<string, string> = {
   "dg-always-prepared": "pin",
   "dg-spellbook": "book-open",
   "dg-swap": "arrow-left-right",
+
+  // The purse: the transaction field's button, the details button, and what the
+  // details button becomes while a transaction is open.
+  "dg-transaction": "arrow-right-left",
+  "dg-details-view": "square-arrow-out-up-right",
+  "dg-transaction-confirm": "corner-down-left",
+  "dg-transaction-cancel": "circle-x",
+  "dg-purse-up": "arrow-up",
+  "dg-purse-down": "arrow-down",
 };
 
 /** Aliases drawn turned, so no view has to remember to turn them. */

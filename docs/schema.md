@@ -329,7 +329,9 @@ for what the player picks:
   records what has been applied (`items` by `element|choice`, `gold` the X typed or rolled by option
   id, `currency` by element id), so a change touches only the difference and an item the player
   removed by hand is not added back. Gold and currency are applied to `inventory.currency` as a
-  difference, never below zero. `startingPlan` and `reconcileStarting` in
+  difference, never below zero. That field is what the on-hand account *opened* with: every coin
+  that moves after it (a transaction, a coin field's edit) is a `coins` event in `state.5e`, and
+  the purse is the two added (`src/core/currency/ledger.ts`). `startingPlan` and `reconcileStarting` in
   `src/core/starting-equipment.ts` are the whole of it.
 - **Removal.** When an answer is cleared or changed, or the class or background stops applying,
   the entries carrying that origin go, except those the player is using: equipped, attuned, or

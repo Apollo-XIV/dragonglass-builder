@@ -36,6 +36,7 @@ import {
 } from "./components";
 import { UseAction } from "./use-action";
 import { AddButtons, CarryMeter, canEquip, ItemDetail, useInventoryEditor } from "./inventory-editor";
+import { Purse } from "./purse";
 
 const ACTIVATION_ORDER = ["action", "bonus-action", "reaction", "free", "special", "minute", "hour", "passive"];
 
@@ -560,30 +561,10 @@ export function InventoryPanel({
   store: CharacterStore;
   readOnly?: boolean;
 }): ReactNode {
-  const file = store.data.inventory;
-  const setCurrency = (coin: string, value: number): void => {
-    if (!file) return;
-    store.update("inventory", { ...file, currency: { ...file.currency, [coin]: Math.max(0, value) } });
-  };
   const editor = useInventoryEditor(store);
   return (
     <>
-      <Section title="Currency">
-        <div className="dg-currency">
-          {(["pp", "gp", "ep", "sp", "cp"] as const).map((coin) => (
-            <label key={coin}>
-              <span>{coin.toUpperCase()}</span>
-              <input
-                type="number"
-                min={0}
-                value={character.currency[coin] ?? 0}
-                disabled={readOnly}
-                onChange={(e) => setCurrency(coin, Number(e.currentTarget.value))}
-              />
-            </label>
-          ))}
-        </div>
-      </Section>
+      <Purse store={store} character={character} />
 
       <Section title="Carried">
         <CarryMeter carried={character.carried} />

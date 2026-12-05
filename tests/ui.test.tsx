@@ -385,7 +385,32 @@ describe("panel dispatch by file kind", () => {
     const html = render(createElement(CharacterApp, { store, kind: "inventory", path: "x" }), store);
     expect(html).toContain("Chain Mail");
     expect(html).toContain("Potion of Healing");
-    expect(html).toContain("GP");
+    // The purse: two readouts with no other accounts, their plain text for a screen reader.
+    expect(html).toContain("On hand");
+    expect(html).toContain("Net worth");
+    expect(html).not.toContain("All accts.");
+    expect(html).toContain("15 gp, 4 sp");
+    expect(html).toContain("215 gp, 4 sp");
+    expect(html).toContain("Gold pieces");
+    // Electrum isn't shown while none is held.
+    expect(html).not.toContain("Electrum pieces");
+  });
+
+  it("renders the purse's third readout when there are other accounts, folding the log", () => {
+    const banked = makeStore({
+      inventory: { ...inventory, accounts: [{ id: "bank", name: "Bank", currency: { gp: 100, ep: 2 } }] },
+      state: {
+        ...state,
+        events: [...state.events, { t: "2026-12-05T12:00:00Z", type: "coins", id: "c1", account: "on-hand", change: { gp: -1, sp: 3, ep: 1 }, kind: "transaction", typed: "\u22127S" }],
+      },
+    });
+    const html = render(createElement(CharacterApp, { store: banked, kind: "inventory", path: "x" }), banked);
+    expect(html).toContain("All accts.");
+    // 14 gp, 7 sp and an electrum piece on hand, a total written without electrum; the bank's
+    // 100 gp and 2 ep on top.
+    expect(html).toContain("15 gp, 2 sp");
+    expect(html).toContain("116 gp, 2 sp");
+    expect(html).toContain("Electrum pieces");
   });
 
   it("renders spell slots and the spellbook", () => {

@@ -11,6 +11,8 @@
 
 import type { Checkpoint, StateEvent, StateFile } from "../types";
 import { restoredOn, type ResolvedRecharge } from "./recharge";
+import { addCoins, type Coins } from "../currency/denominations";
+import { describeChange } from "../currency/format";
 
 /** A spendable pool, addressed by its canonical key. */
 export interface PoolRule {
@@ -51,6 +53,8 @@ export type LiveState = Required<
 > & {
   spent: { slots: Record<string, number>; hitDice: Record<string, number>; resources: Record<string, number> };
   concentration: { on: string; since?: string } | null;
+  /** Each account's change in coins since it opened, by account id. */
+  coins: Record<string, Coins>;
   /** Timestamp of the last folded event, for display. */
   lastEvent?: string;
 };
@@ -107,6 +111,7 @@ function cloneLive(cp: Checkpoint): LiveState {
     deathSaves: { ...(cp.deathSaves ?? { successes: 0, failures: 0 }) },
     concentration: cp.concentration ? { ...cp.concentration } : null,
     inspiration: cp.inspiration ?? false,
+    coins: Object.fromEntries(Object.entries(cp.coins ?? {}).map(([id, c]) => [id, { ...c }])),
   };
 }
 
@@ -288,6 +293,9 @@ export function applyEvent(live: LiveState, ev: StateEvent, rules: FoldRules): v
     case "rest.long":
       applyRest(live, "long", rules, ev.hitDice);
       break;
+    case "coins":
+      live.coins[ev.account] = addCoins(live.coins[ev.account] ?? {}, ev.change);
+      break;
     default: {
       // An unrecognised event is kept in the log and ignored here, so a file written
       // by a newer version still folds.
@@ -326,6 +334,7 @@ export function takeCheckpoint(state: StateFile, rules: FoldRules, at = new Date
     deathSaves: live.deathSaves,
     concentration: live.concentration,
     inspiration: live.inspiration,
+    ...(Object.keys(live.coins).length ? { coins: live.coins as Record<string, Record<string, number>> } : {}),
     t: at,
   };
   const archive = [...(state.archive ?? [])];
@@ -406,6 +415,10 @@ export function describeEvent(ev: StateEvent, nameOf?: (id: string) => string): 
       return ev.hitDice && Object.keys(ev.hitDice).length ? `Short rest, spent ${describeDice(ev.hitDice)}` : "Short rest";
     case "rest.long":
       return ev.hitDice && Object.keys(ev.hitDice).length ? `Long rest, regained ${describeDice(ev.hitDice)}` : "Long rest";
+    case "coins":
+      return ev.kind === "transaction"
+        ? `Coins ${ev.typed ?? describeChange(ev.change)}${ev.note ? `: ${ev.note}` : ""}`
+        : `Coins adjusted, ${describeChange(ev.change)}`;
     default:
       return (ev as StateEvent).type;
   }

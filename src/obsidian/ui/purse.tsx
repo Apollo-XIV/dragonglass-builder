@@ -1,0 +1,500 @@
+/**
+ * The purse, at the head of the sheet's inventory in both layouts: rolled-up totals over a row
+ * of coin fields, and a one-line transaction field that grows over the coin fields.
+ *
+ * The surface stays quiet and core carries the rules. What a line of text means, what it does
+ * to the purse and how an amount is written are `core/currency/`; what is held is the resolved
+ * character's accounts, folded from the event log; and every change is one `store.moveCoins`,
+ * so a transaction or a coin field's edit is one log entry and one undo.
+ *
+ * Opening and closing are one choreography played either way, and the CSS plays it from the
+ * field's `is-open` class (`styles.css`, "The purse"): the field grows from the transaction
+ * button over the coin fields, then its fill darkens to show the close button while the
+ * details button becomes confirm. Closing reverses it. The numbers that change roll on
+ * `Reel`, one per digit, for as long as `purse-motion.ts` says.
+ */
+
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import type { ResolvedCharacter } from "../../core/resolver/resolved";
+import { denominations, type Coins, type Denomination } from "../../core/currency/denominations";
+import { formatTotal, groupDigits, MINUS, type FormattedAmount } from "../../core/currency/format";
+import { parseTransaction, previewTransaction, type TxParse } from "../../core/currency/transaction";
+import { currencyTotals } from "../../core/currency/ledger";
+import type { CharacterStore } from "../character-store";
+import { Icon } from "./components";
+import { Reel } from "./reel";
+import { prefersReducedMotion } from "./builder/glide";
+import { CANCEL_ROLL_MS, TYPING_ROLL_MS, confirmPlan, reelDuration, rollEase } from "./purse-motion";
+
+/**
+ * The details view isn't built yet. This is where the details button will open it; until then
+ * it does nothing, and it is never called while the button is acting as confirm.
+ */
+function openPurseDetails(): void {}
+
+/** How long the numbers about to change should roll: set by a confirm or a cancel, for one render. */
+interface RollPlan {
+  pills?: Record<string, number>;
+  totals?: number;
+  onHand?: number;
+}
+
+export function Purse({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [plan, setPlan] = useState<RollPlan | undefined>();
+  // A plan is for the render that changed the numbers; the children's effects have read it by now.
+  useEffect(() => {
+    if (plan) setPlan(undefined);
+  }, [plan]);
+
+  const purse = character.currency as Coins;
+  const totals = currencyTotals(character.accounts, character.inventory);
+  const parse: TxParse = parseTransaction(text);
+  const { outcome, valid } = previewTransaction(purse, parse);
+  // RESULT reads the purse after what is typed, once anything typed can be read.
+  const reading = open && parse.amounts.length > 0 && !parse.error ? outcome : undefined;
+  const onHand = reading ? reading.total : totals.onHand;
+  const direction = reading ? Math.sign(reading.net) : 0;
+
+  // Electrum shows while some is held, or while the typed transaction would bring some in, so
+  // it is already laid out under the field when the field shrinks off it.
+  const shown = denominations().filter(
+    (d) => !d.optional || (purse[d.key] ?? 0) > 0 || (open && (outcome?.after[d.key] ?? 0) > 0),
+  );
+
+  const field = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const pills = useRef(new Map<string, HTMLElement>());
+
+  const begin = (): void => {
+    // The field is inert until it is open, and it is focused in the press itself, which is
+    // what lets a phone raise its keyboard: so it opens now, not on the next render.
+    flushSync(() => setOpen(true));
+    input.current?.focus();
+  };
+
+  const finish = (next: RollPlan): void => {
+    setPlan(next);
+    setOpen(false);
+    setText("");
+    button.current?.focus();
+  };
+
+  const cancel = (): void => finish({ onHand: CANCEL_ROLL_MS });
+
+  const confirm = (): void => {
+    if (!valid || !outcome) return;
+    // When the closing edge uncovers each pill, from where they are laid out now.
+    const box = field.current?.getBoundingClientRect();
+    const travel = box && button.current ? button.current.getBoundingClientRect().left - box.left : 0;
+    const timing = confirmPlan(
+      shown.map((d) => ({
+        key: d.key,
+        change: Math.abs(outcome.change[d.key] ?? 0) * d.value,
+        right: box ? (pills.current.get(d.key)?.getBoundingClientRect().right ?? 0) - box.left : 0,
+      })),
+      travel,
+      outcome.net,
+    );
+    store.moveCoins({ kind: "transaction", change: outcome.change, typed: parse.typed, note: parse.note });
+    finish(timing);
+  };
+
+  const readouts: { id: string; label: ReactNode; value: number; duration?: number; tone?: string; arrow?: number }[] = [
+    {
+      id: "on-hand",
+      label: <PushLabel text={open ? "Result" : "On hand"} />,
+      value: onHand,
+      duration: plan?.onHand ?? (open ? TYPING_ROLL_MS : undefined),
+      tone: onHand < 0 ? "danger" : undefined,
+      arrow: open ? direction : 0,
+    },
+    ...(totals.hasAccounts ? [{ id: "accounts", label: "All accts.", value: totals.allAccounts, duration: plan?.totals }] : []),
+    { id: "worth", label: "Net worth", value: totals.netWorth, duration: plan?.totals },
+  ];
+
+  return (
+    <section className="dg-purse" aria-label="Currency">
+      <div className="dg-purse-head" data-count={readouts.length}>
+        {readouts.map((r) => (
+          <div key={r.id} className="dg-purse-readout" data-tone={r.tone}>
+            <span className="dg-purse-value">
+              <RollingTotal value={r.value} duration={r.duration} />
+              <span className="dg-purse-arrow" data-direction={r.arrow ? (r.arrow > 0 ? "up" : "down") : undefined} aria-hidden="true">
+                {r.arrow ? <Icon name={r.arrow > 0 ? "dg-purse-up" : "dg-purse-down"} /> : null}
+              </span>
+            </span>
+            <span className="dg-purse-label">{r.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className={open ? "dg-purse-controls is-open" : "dg-purse-controls"}>
+        <div className="dg-purse-coins" inert={open}>
+          {shown.map((d) => (
+            <CoinPill
+              key={d.key}
+              denomination={d}
+              count={purse[d.key] ?? 0}
+              duration={plan?.pills?.[d.key]}
+              pillRef={(el) => {
+                if (el) pills.current.set(d.key, el);
+                else pills.current.delete(d.key);
+              }}
+              onCommit={(from, to) => store.moveCoins({ kind: "adjustment", change: { [d.key]: to - from } })}
+            />
+          ))}
+        </div>
+
+        <TransactionField
+          fieldRef={field}
+          inputRef={input}
+          open={open}
+          text={text}
+          parse={parse}
+          onText={setText}
+          onCommit={confirm}
+          onCancel={cancel}
+        />
+        <button
+          ref={button}
+          type="button"
+          className="dg-purse-tx-button"
+          tabIndex={open ? -1 : undefined}
+          aria-hidden={open || undefined}
+          onClick={begin}
+        >
+          <Icon name="dg-transaction" />
+          <span className="dg-sr-only">New transaction</span>
+        </button>
+
+        {/* One element in two roles: the details button, and confirm while the field is open. */}
+        <button
+          type="button"
+          className={open ? "dg-purse-details is-confirm" : "dg-purse-details"}
+          aria-disabled={open && !valid ? true : undefined}
+          onClick={() => (open ? confirm() : openPurseDetails())}
+        >
+          <Icon name="dg-details-view" className="dg-purse-details-icon" />
+          <Icon name="dg-transaction-confirm" className="dg-purse-confirm-icon" />
+          <span className="dg-sr-only">{open ? "Confirm transaction" : "Details"}</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The transaction field
+// ---------------------------------------------------------------------------
+
+function TransactionField({
+  fieldRef,
+  inputRef,
+  open,
+  text,
+  parse,
+  onText,
+  onCommit,
+  onCancel,
+}: {
+  fieldRef: RefObject<HTMLDivElement | null>;
+  inputRef: RefObject<HTMLInputElement | null>;
+  open: boolean;
+  text: string;
+  parse: TxParse;
+  onText: (text: string) => void;
+  onCommit: () => void;
+  onCancel: () => void;
+}): ReactNode {
+  const labelId = useId();
+  // Where the caret goes once the leading `+` has been put in front of what was typed.
+  const caret = useRef<number | undefined>(undefined);
+  const ink = useRef<HTMLSpanElement>(null);
+  // A line longer than the field scrolls the input, and the ink under it has to follow.
+  const follow = (): void => {
+    if (ink.current && inputRef.current) ink.current.scrollLeft = inputRef.current.scrollLeft;
+  };
+  useLayoutEffect(() => {
+    if (caret.current !== undefined && inputRef.current) {
+      inputRef.current.setSelectionRange(caret.current, caret.current);
+      caret.current = undefined;
+    }
+    follow();
+  });
+
+  return (
+    <div ref={fieldRef} className="dg-purse-field" inert={!open}>
+      <span id={labelId} className="dg-sr-only">
+        Transaction: amounts, then a note
+      </span>
+      <span className="dg-purse-field-well">
+        {/* The coloured copy under a transparent input, as the HP calc does. */}
+        <span ref={ink} className="dg-purse-ink" aria-hidden="true">
+          <span>{inkOf(text, parse)}</span>
+        </span>
+        <input
+          ref={inputRef}
+          className="dg-purse-input"
+          type="text"
+          value={text}
+          aria-labelledby={labelId}
+          enterKeyHint="done"
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          onScroll={follow}
+          onSelect={follow}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            // A first amount with no sign is a gain, and the field says so as it is typed.
+            if (/^\s*[\d.]/.test(value)) {
+              caret.current = (e.currentTarget.selectionStart ?? value.length) + 1;
+              onText(`+${value.trimStart()}`);
+            } else onText(value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onCommit();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              onCancel();
+            }
+          }}
+        />
+      </span>
+      <button type="button" className="dg-purse-cancel" tabIndex={open ? undefined : -1} onClick={onCancel}>
+        <Icon name="dg-transaction-cancel" />
+        <span className="dg-sr-only">Cancel transaction</span>
+      </button>
+    </div>
+  );
+}
+
+/** The typed text, coloured by what each stretch of it was read as, character for character. */
+function inkOf(text: string, parse: TxParse): ReactNode[] {
+  const out: ReactNode[] = [];
+  let at = 0;
+  for (const [i, token] of parse.tokens.entries()) {
+    if (token.at > at) out.push(<span key={`gap-${i}`}>{text.slice(at, token.at)}</span>);
+    out.push(
+      <span key={i} className={`dg-purse-token is-${token.role}`} data-coin={token.denomination}>
+        {token.text}
+      </span>,
+    );
+    at = token.at + token.text.length;
+  }
+  if (at < text.length) out.push(<span key="tail">{text.slice(at)}</span>);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Coin pills
+// ---------------------------------------------------------------------------
+
+function CoinPill({
+  denomination,
+  count,
+  duration,
+  pillRef,
+  onCommit,
+}: {
+  denomination: Denomination;
+  count: number;
+  duration?: number;
+  pillRef: (el: HTMLElement | null) => void;
+  onCommit: (from: number, to: number) => void;
+}): ReactNode {
+  const labelId = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const reverting = useRef(false);
+  const shown = useRolling(count, denomination.value, duration);
+
+  const commit = (): void => {
+    if (draft === null) return;
+    const clean = draft.replace(/[,\s]/g, "");
+    // Anything but a whole number of coins puts the old count back.
+    if (!reverting.current && /^\d+$/.test(clean) && Number(clean) !== count) onCommit(count, Number(clean));
+    reverting.current = false;
+    setDraft(null);
+  };
+
+  return (
+    <label ref={pillRef} className={draft === null ? "dg-purse-pill" : "dg-purse-pill is-editing"} data-coin={denomination.key}>
+      <span id={labelId} className="dg-sr-only">
+        {denomination.name} pieces
+      </span>
+      <span className="dg-purse-pill-well">
+        <input
+          className="dg-purse-pill-input"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-labelledby={labelId}
+          enterKeyHint="done"
+          value={draft ?? String(count)}
+          onFocus={(e) => {
+            setDraft(String(count));
+            const el = e.currentTarget;
+            requestAnimationFrame(() => el.select());
+          }}
+          onChange={(e) => setDraft(e.currentTarget.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              reverting.current = true;
+              e.currentTarget.blur();
+            }
+          }}
+        />
+        {draft === null ? (
+          <span className="dg-purse-pill-value" aria-hidden="true">
+            <Digits value={shown} />
+          </span>
+        ) : null}
+      </span>
+      <Icon name={`dg-coin-${denomination.key}`} className="dg-purse-coin" />
+    </label>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rolling numbers
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a number stands while it rolls to `target`: from wherever it had got to, for
+ * `duration` or a time grown from the size of the change (`unit` is one step's worth in the
+ * smallest coin). Without motion it is the target at once.
+ */
+function useRolling(target: number, unit = 1, duration?: number): number {
+  const [shown, setShown] = useState(target);
+  const at = useRef(target);
+  at.current = shown;
+  const asked = useRef(duration);
+  asked.current = duration;
+
+  useEffect(() => {
+    const from = at.current;
+    if (from === target) return;
+    const ms = asked.current ?? reelDuration((target - from) * unit);
+    if (!ms || prefersReducedMotion()) {
+      setShown(target);
+      return;
+    }
+    const start = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - start) / ms);
+      setShown(Math.round(from + (target - from) * rollEase(t)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+    // `unit` is a denomination's, which doesn't change under a pill.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target]);
+
+  return shown;
+}
+
+/** A total, rolling: written by the notation rules at every step, its digits on reels. */
+function RollingTotal({ value, duration }: { value: number; duration?: number }): ReactNode {
+  const shown = useRolling(value, 1, duration);
+  return <Amount amount={formatTotal(shown)} plain={formatTotal(value).plain} fade={prefersReducedMotion() ? value : undefined} />;
+}
+
+/**
+ * An amount in the sheet's notation: one denomination as digits and a coin icon, two or more
+ * as digits with subscript letters. The plain text is what a screen reader hears.
+ */
+export function Amount({ amount, plain, fade }: { amount: FormattedAmount; plain?: string; fade?: number }): ReactNode {
+  return (
+    <span className="dg-amount" data-compound={amount.compound || undefined}>
+      <span key={fade} className={fade === undefined ? "dg-amount-text" : "dg-amount-text is-fading"} aria-hidden="true">
+        {amount.approx ? <span className="dg-amount-tilde">~</span> : null}
+        {amount.negative ? <span className="dg-amount-minus">{MINUS}</span> : null}
+        {amount.parts.map((part) => (
+          <span key={part.denomination.key} className="dg-amount-part" data-coin={part.denomination.key}>
+            <Digits value={part.amount} />
+            {amount.compound ? (
+              <span className="dg-amount-letter">{part.denomination.letter}</span>
+            ) : (
+              <Icon name={`dg-coin-${part.denomination.key}`} className="dg-amount-coin" />
+            )}
+          </span>
+        ))}
+      </span>
+      <span className="dg-sr-only">{plain ?? amount.plain}</span>
+    </span>
+  );
+}
+
+const tenth = (n: number): number => ((n % 10) + 10) % 10;
+
+/**
+ * A whole number as a row of digit wheels, grouped as the notation groups it. Each column is
+ * `Reel` turned to the number above it, so a roll turns the high columns a step at a time while
+ * the low ones spin.
+ */
+function Digits({ value }: { value: number }): ReactNode {
+  const written = groupDigits(value);
+  const columns: ReactNode[] = [];
+  let power = 0;
+  for (let i = written.length - 1; i >= 0; i--) {
+    const ch = written[i];
+    if (ch >= "0" && ch <= "9") {
+      columns.unshift(<Reel key={`d${power}`} className="dg-digit" value={Math.floor(Math.abs(value) / 10 ** power)} label={tenth} />);
+      power += 1;
+    } else columns.unshift(<span key={`g${power}`}>{ch}</span>);
+  }
+  return <span className="dg-digits">{columns}</span>;
+}
+
+/**
+ * A label that changes by pushing the new text in from above and the old one out below:
+ * ON HAND becoming RESULT and back.
+ */
+function PushLabel({ text }: { text: string }): ReactNode {
+  const [labels, setLabels] = useState({ now: text, was: undefined as string | undefined, n: 0 });
+  if (labels.now !== text) setLabels({ now: text, was: labels.now, n: labels.n + 1 });
+  return (
+    <span className="dg-push">
+      <span key={`now${labels.n}`} className={labels.n ? "dg-push-in" : undefined}>
+        {labels.now}
+      </span>
+      {labels.was !== undefined ? (
+        <span key={`was${labels.n}`} className="dg-push-out" aria-hidden="true">
+          {labels.was}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** The coin fields alone, for the builder's inventory: the same pills, each edit an adjustment. */
+export function CoinFields({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
+  const purse = character.currency as Coins;
+  return (
+    <div className="dg-purse dg-purse-coins is-bare">
+      {denominations()
+        .filter((d) => !d.optional || (purse[d.key] ?? 0) > 0)
+        .map((d) => (
+          <CoinPill
+            key={d.key}
+            denomination={d}
+            count={purse[d.key] ?? 0}
+            pillRef={() => {}}
+            onCommit={(from, to) => store.moveCoins({ kind: "adjustment", change: { [d.key]: to - from } })}
+          />
+        ))}
+    </div>
+  );
+}

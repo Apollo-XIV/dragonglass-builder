@@ -932,22 +932,6 @@
   background: var(--background-primary);
 }
 
-.dg-currency {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--dg-gap);
-}
-
-.dg-currency label {
-  display: flex;
-  flex-direction: column;
-  font-size: var(--font-ui-smaller);
-}
-
-.dg-currency input {
-  width: 5.5rem;
-}
-
 /* --- pills, tags, diagnostics --------------------------------------------- */
 
 .dg-pill {
@@ -3373,6 +3357,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 /* The design scale. The narrow sheet's ability block and stat cluster borrow it,
  * so their tiles and save pills are the desktop's own rather than a second copy. */
 .dg-desk,
+.dg-purse,
 .dg-n-ability-block,
 .dg-n-stat-cluster,
 .dg-n-chips,
@@ -4615,6 +4600,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 .dg-d-tab-body > .dg-n-banner,
 .dg-d-tab-body > .dg-muted,
 .dg-d-tab-body > .dg-section,
+.dg-d-tab-body > .dg-purse,
 .dg-d-tab-body > .dg-markdown,
 .dg-d-tab-body > .dg-empty,
 .dg-d-tab-body > .dg-n-effects {
@@ -10167,4 +10153,666 @@ body.dg-pane-resizing * {
 .dg-read-row.dg-spell-row.is-unprepared .dg-read-main,
 .dg-read-row.dg-spell-row.is-unprepared .dg-read-icon {
   opacity: 0.6;
+}
+
+/* -- The purse ------------------------------------------------------------ */
+
+/* The metal tints are the purse's only fixed colours, named so they are easy to tune. A light
+ * theme gets deeper metals, so a subscript letter stays readable on a pale surface. Everything
+ * else is the design scale's, so the purse follows the theme. The timings match
+ * `ui/purse-motion.ts`, which works out the rolls from them. */
+.dg-purse {
+  --dg-coin-pp: #a3c4d3;
+  --dg-coin-gp: #f0c02e;
+  --dg-coin-ep: #cfc58c;
+  --dg-coin-sp: #b9bec6;
+  --dg-coin-cp: #df9474;
+
+  --dg-purse-grow: 220ms;
+  --dg-purse-fill: 140ms;
+  --dg-purse-ease: cubic-bezier(0.33, 1, 0.68, 1);
+  --dg-purse-push: 200ms;
+
+  /* A control's height, the transaction button's width and the details button's. */
+  --dg-purse-h: 2.25rem;
+  --dg-purse-tx-w: 6rem;
+  --dg-purse-details-w: 3.5rem;
+  /* The controls row is a rung above the readouts, and the open field sinks to a well. */
+  --dg-purse-band: var(--d-tile);
+  --dg-purse-well: var(--d-surface-sunken);
+}
+
+.theme-light .dg-purse {
+  --dg-coin-pp: #2c5f76;
+  --dg-coin-gp: #7a5600;
+  --dg-coin-ep: #5f5a2a;
+  --dg-coin-sp: #50565e;
+  --dg-coin-cp: #8c3f1f;
+}
+
+.dg-purse [data-coin="pp"] {
+  --coin: var(--dg-coin-pp);
+}
+
+.dg-purse [data-coin="gp"] {
+  --coin: var(--dg-coin-gp);
+}
+
+.dg-purse [data-coin="ep"] {
+  --coin: var(--dg-coin-ep);
+}
+
+.dg-purse [data-coin="sp"] {
+  --coin: var(--dg-coin-sp);
+}
+
+.dg-purse [data-coin="cp"] {
+  --coin: var(--dg-coin-cp);
+}
+
+.dg-purse {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin-bottom: var(--d-gap);
+  border-radius: var(--d-radius-box);
+  background: var(--d-surface);
+  container-type: inline-size;
+  /* Not clipped to its corners: a grid sizes an overflow container's row down to nothing, which
+   * is what a desktop tab is. The controls row rounds its own. */
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-purse .dg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The readouts share the width evenly, two or three of them. */
+.dg-purse-head {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--d-gap);
+  padding: var(--d-pad) var(--d-pad) calc(var(--d-pad) * 0.75);
+}
+
+.dg-purse-head[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dg-purse-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.dg-purse-value {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  font-size: 1.625rem;
+  font-weight: var(--font-medium, 500);
+  line-height: 1.2;
+  color: var(--text-normal);
+  transition: color var(--dg-purse-fill) ease;
+}
+
+.dg-purse-readout[data-tone="danger"] .dg-purse-value {
+  color: var(--d-hp);
+}
+
+/* Beside the value without moving it: the value stays centred whether or not there is an arrow. */
+.dg-purse-arrow {
+  position: absolute;
+  left: 100%;
+  display: flex;
+  align-items: center;
+  padding-left: 0.15rem;
+  --icon-size: 1.125rem;
+}
+
+.dg-purse-arrow[data-direction="up"] {
+  color: var(--d-heal);
+}
+
+.dg-purse-arrow[data-direction="down"] {
+  color: var(--d-hp);
+}
+
+.dg-purse-label {
+  font-size: var(--d-label);
+  font-weight: var(--font-bold, 700);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* -- An amount: digits, then a coin icon or subscript letters -- */
+
+.dg-amount-text {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.dg-amount-part {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.dg-amount-tilde {
+  margin-right: 0.04em;
+  color: var(--text-muted);
+}
+
+.dg-amount-letter {
+  margin-left: 0.02em;
+  margin-right: 0.08em;
+  font-size: 0.55em;
+  font-weight: var(--font-bold, 700);
+  color: var(--coin);
+  transform: translateY(0.35em);
+}
+
+.dg-amount-part:last-child .dg-amount-letter {
+  margin-right: 0;
+}
+
+.dg-amount-coin {
+  align-self: center;
+  display: inline-flex;
+  margin-left: 0.08em;
+  color: var(--coin);
+  --icon-size: 0.75em;
+}
+
+.dg-digits {
+  display: inline-flex;
+}
+
+/* A digit wheel is one digit wide, and padded so the reel's faded edges fall clear of the digit. */
+.dg-purse .dg-reel.dg-digit {
+  min-width: 0;
+  padding-block: 0.2em;
+  margin-block: -0.2em;
+}
+
+.dg-purse .dg-reel.dg-digit .dg-reel-slot {
+  justify-content: center;
+}
+
+/* -- The controls row -- */
+
+/* The coin fields, the transaction button and the details button. The field shares the first
+ * two columns' row, so it lies over the coin fields and the button without a measurement. */
+.dg-purse-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--dg-purse-tx-w) var(--dg-purse-details-w);
+  gap: var(--d-gap-tight);
+  padding: var(--d-gap) var(--d-pad);
+  border-radius: 0 0 var(--d-radius-box) var(--d-radius-box);
+  background: var(--dg-purse-band);
+}
+
+.dg-purse-coins {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+}
+
+/* Covered once the field is over them, and back in view the moment it starts to leave. */
+.dg-purse-controls.is-open .dg-purse-coins {
+  visibility: hidden;
+  transition: visibility 0s linear var(--dg-purse-grow);
+}
+
+.dg-purse-pill {
+  flex: 1 1 4.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  height: var(--dg-purse-h);
+  padding: 0 0.55rem 0 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--coin) 60%, transparent);
+  border-radius: var(--d-radius-pill);
+  cursor: text;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.dg-purse-pill:hover {
+  border-color: var(--coin);
+}
+
+.dg-purse-pill:focus-within {
+  border-color: var(--coin);
+  box-shadow: 0 0 0 1px var(--coin);
+}
+
+.dg-purse-pill-well {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+}
+
+.dg-purse .dg-purse-pill-input {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-normal);
+}
+
+.dg-purse .dg-purse-pill-input:focus,
+.dg-purse .dg-purse-pill-input:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+/* At rest the count is drawn on reels over the input, which keeps the caret and the selection. */
+.dg-purse .dg-purse-pill:not(.is-editing) .dg-purse-pill-input {
+  color: transparent;
+}
+
+.dg-purse-pill-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: var(--font-ui-medium);
+  pointer-events: none;
+}
+
+.dg-purse-coin {
+  display: flex;
+  color: var(--coin);
+  --icon-size: 1.05rem;
+}
+
+/* -- The transaction button and field -- */
+
+/* The button is the field's closed shape, drawn by the field under it: transparent itself, it
+ * only holds the arrows and takes the press. */
+.dg-purse .dg-purse-tx-button {
+  grid-column: 2;
+  grid-row: 1;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  height: var(--dg-purse-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-on-accent);
+  cursor: pointer;
+  transition: opacity 120ms ease;
+  --icon-size: 1.25rem;
+}
+
+.dg-purse .dg-purse-tx-button:hover {
+  background: color-mix(in srgb, var(--text-on-accent) 12%, transparent);
+}
+
+.dg-purse .dg-purse-tx-button:active {
+  background: color-mix(in srgb, #000 12%, transparent);
+}
+
+.dg-purse .dg-purse-tx-button:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
+}
+
+.dg-purse-controls.is-open .dg-purse-tx-button {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Closed, the field is clipped to the button's shape. Opening grows the clip leftwards over the
+ * coin fields, then darkens the fill, which uncovers the close button drawn in the fill's own
+ * colour. Closing plays it back: the fill returns, then the field shrinks off the coins. Only
+ * the clip and the colour move, so nothing is laid out again on the way. */
+.dg-purse-field {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  height: var(--dg-purse-h);
+  /* On the first line with the buttons when the coin fields wrap onto a second. */
+  align-self: start;
+  padding: 0 0.25rem 0 1rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-accent);
+  box-shadow: inset 0 0 0 1.5px var(--d-accent);
+  clip-path: inset(0 0 0 calc(100% - var(--dg-purse-tx-w)) round var(--d-radius-pill));
+  transition:
+    background-color var(--dg-purse-fill) ease,
+    clip-path var(--dg-purse-grow) var(--dg-purse-ease) var(--dg-purse-fill);
+}
+
+.dg-purse-controls.is-open .dg-purse-field {
+  background: var(--dg-purse-well);
+  clip-path: inset(0 0 0 0 round var(--d-radius-pill));
+  transition:
+    clip-path var(--dg-purse-grow) var(--dg-purse-ease),
+    background-color var(--dg-purse-fill) ease var(--dg-purse-grow);
+}
+
+.dg-purse-field-well {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+}
+
+/* The coloured copy and the input lie exactly over each other, character for character. */
+.dg-purse-ink,
+.dg-purse .dg-purse-input {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  letter-spacing: 0;
+  text-align: left;
+}
+
+.dg-purse-ink {
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--text-normal);
+}
+
+.dg-purse .dg-purse-input {
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  caret-color: var(--text-normal);
+}
+
+.dg-purse .dg-purse-input:focus,
+.dg-purse .dg-purse-input:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+.dg-purse-token.is-gain {
+  color: var(--d-heal);
+}
+
+.dg-purse-token.is-spend {
+  color: var(--d-hp);
+}
+
+.dg-purse-token.is-amount {
+  color: var(--coin);
+}
+
+.dg-purse-token.is-note {
+  color: var(--text-muted);
+}
+
+.dg-purse-token.is-invalid {
+  text-decoration: underline wavy var(--d-hp);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.dg-purse .dg-purse-cancel {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--d-accent);
+  cursor: pointer;
+  --icon-size: 1.25rem;
+}
+
+.dg-purse .dg-purse-cancel:hover {
+  background: color-mix(in srgb, var(--d-accent) 16%, transparent);
+}
+
+.dg-purse .dg-purse-cancel:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 1px;
+}
+
+/* -- The details button, which is confirm while the field is open -- */
+
+.dg-purse .dg-purse-details {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: var(--dg-purse-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: color-mix(in srgb, var(--d-accent) 28%, var(--dg-purse-band));
+  box-shadow: none;
+  color: color-mix(in srgb, var(--d-accent) 70%, var(--text-normal));
+  cursor: pointer;
+  transition:
+    background-color var(--dg-purse-fill) ease,
+    color var(--dg-purse-fill) ease,
+    opacity var(--dg-purse-fill) ease,
+    transform 80ms ease;
+  --icon-size: 1.25rem;
+}
+
+.dg-purse .dg-purse-details:hover {
+  background: color-mix(in srgb, var(--d-accent) 40%, var(--dg-purse-band));
+}
+
+.dg-purse .dg-purse-details:active {
+  transform: scale(0.96);
+}
+
+.dg-purse .dg-purse-details:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
+}
+
+.dg-purse-details > .dg-icon {
+  grid-area: 1 / 1;
+  display: flex;
+  transition:
+    opacity var(--dg-purse-fill) ease,
+    transform var(--dg-purse-fill) ease;
+}
+
+.dg-purse-confirm-icon,
+.dg-purse-details.is-confirm .dg-purse-details-icon {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.dg-purse-details.is-confirm .dg-purse-confirm-icon {
+  opacity: 1;
+  transform: none;
+}
+
+/* Saturating in step with the field's fill darkening. */
+.dg-purse .dg-purse-details.is-confirm {
+  background: var(--d-accent);
+  color: var(--text-on-accent);
+  transition-delay: var(--dg-purse-grow);
+}
+
+.dg-purse .dg-purse-details.is-confirm > .dg-icon {
+  transition-delay: var(--dg-purse-grow);
+}
+
+.dg-purse .dg-purse-details.is-confirm:hover {
+  background: color-mix(in srgb, var(--d-accent) 88%, var(--text-normal));
+}
+
+.dg-purse .dg-purse-details.is-confirm[aria-disabled="true"] {
+  background: color-mix(in srgb, var(--d-accent) 22%, var(--dg-purse-band));
+  color: color-mix(in srgb, var(--text-on-accent) 45%, transparent);
+  cursor: default;
+}
+
+.dg-purse .dg-purse-details.is-confirm[aria-disabled="true"]:active {
+  transform: none;
+}
+
+/* -- ON HAND becoming RESULT: the new label pushed in from above -- */
+
+.dg-push {
+  display: inline-grid;
+  justify-items: center;
+  overflow: hidden;
+}
+
+.dg-push > * {
+  grid-area: 1 / 1;
+}
+
+.dg-push-in {
+  animation: dg-push-in var(--dg-purse-push) ease-out both;
+}
+
+.dg-push-out {
+  animation: dg-push-out var(--dg-purse-push) ease-in both;
+}
+
+@keyframes dg-push-in {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+
+@keyframes dg-push-out {
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes dg-purse-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dg-purse-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A narrow purse: smaller figures, so three still fit side by side, and narrower buttons. */
+@container (max-width: 34rem) {
+  .dg-purse-value {
+    font-size: 1.25rem;
+  }
+
+  .dg-purse-controls {
+    --dg-purse-tx-w: 4rem;
+    --dg-purse-details-w: 2.75rem;
+  }
+}
+
+/* In a tab, the purse sits on a box, so it is a tile and its controls a rung above that. */
+.dg-d-tab-body > .dg-purse {
+  background: var(--d-tile);
+  --dg-purse-band: color-mix(in srgb, var(--background-secondary) 80%, var(--text-normal));
+}
+
+/* The builder's coin fields: the pills alone, on whatever they sit on. */
+.dg-purse.is-bare {
+  flex-direction: row;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.dg-purse.is-bare .dg-purse-pill {
+  max-width: 9rem;
+}
+
+/* No grow, push or roll for those who ask for less motion: a quick crossfade, the numbers swapped. */
+@media (prefers-reduced-motion: reduce) {
+  .dg-purse-field,
+  .dg-purse-controls.is-open .dg-purse-field {
+    transition: none;
+  }
+
+  .dg-purse-controls.is-open .dg-purse-field {
+    animation: dg-purse-fade-in 100ms linear both;
+  }
+
+  .dg-purse .dg-purse-details,
+  .dg-purse .dg-purse-details.is-confirm,
+  .dg-purse-details > .dg-icon,
+  .dg-purse .dg-purse-details.is-confirm > .dg-icon {
+    transition-duration: 100ms;
+    transition-delay: 0s;
+  }
+
+  .dg-purse-confirm-icon,
+  .dg-purse-details.is-confirm .dg-purse-details-icon {
+    transform: none;
+  }
+
+  .dg-push-in {
+    animation: dg-purse-fade-in 100ms linear both;
+  }
+
+  .dg-push-out {
+    animation: dg-purse-fade-out 100ms linear both;
+  }
+
+  .dg-amount-text.is-fading {
+    animation: dg-purse-fade-in 100ms linear both;
+  }
 }
