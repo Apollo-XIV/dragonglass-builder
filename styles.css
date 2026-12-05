@@ -5672,23 +5672,22 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 /* Beside the filter bar it is the bar's own size, not the row's: a theme's button height or
    margin would otherwise make the row taller and leave the chips hanging at its top. */
 .dg-layout .dg-fp-filterbar ~ .dg-fp-custom {
+  --dg-fp-custom-icon: calc(var(--dg-fp-bar) - 8px);
   align-self: center;
   width: var(--dg-fp-bar);
   height: var(--dg-fp-bar);
 }
 .dg-layout .dg-fp-custom > span:not(.dg-sr-only) {
   display: flex;
-  width: 100%;
-  height: 100%;
-  padding: 4px;
 }
-/* Themes size icons through --icon-size, some with !important, so the size is set there too.
+/* Themes size icons through --icon-size, some with !important, so the size is set there too,
+   as a length: a theme may do arithmetic with it, where a percentage means something else.
    Icon themes redraw a Lucide icon as a mask over its svg; at a size of their own it tiles
    across one this large unless the mask is held to the box. */
 .dg-layout .dg-fp-custom svg {
-  --icon-size: 100%;
-  width: 100%;
-  height: 100%;
+  --icon-size: var(--dg-fp-custom-icon, var(--icon-l));
+  width: var(--icon-size);
+  height: var(--icon-size);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-size: contain;
