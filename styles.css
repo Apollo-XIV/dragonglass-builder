@@ -5643,6 +5643,7 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 }
 
 .dg-fp-searchrow {
+  --dg-fp-bar: 40px;
   display: flex;
   align-items: stretch;
   gap: 8px;
@@ -5660,31 +5661,40 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   justify-content: center;
   aspect-ratio: 1;
   height: auto;
+  min-height: 0;
+  margin: 0;
   padding: 0;
   border: none;
   background: transparent;
   box-shadow: none;
   color: var(--text-accent);
 }
+/* Beside the filter bar it is the bar's own size, not the row's: a theme's button height or
+   margin would otherwise make the row taller and leave the chips hanging at its top. */
+.dg-layout .dg-fp-filterbar ~ .dg-fp-custom {
+  align-self: center;
+  width: var(--dg-fp-bar);
+  height: var(--dg-fp-bar);
+}
 .dg-layout .dg-fp-custom > span:not(.dg-sr-only) {
   display: flex;
   width: 100%;
   height: 100%;
+  padding: 4px;
 }
-/* Icon themes redraw a Lucide icon as a mask over its svg; at a size of their own it tiles
+/* Themes size icons through --icon-size, some with !important, so the size is set there too.
+   Icon themes redraw a Lucide icon as a mask over its svg; at a size of their own it tiles
    across one this large unless the mask is held to the box. */
 .dg-layout .dg-fp-custom svg {
+  --icon-size: 100%;
   width: 100%;
   height: 100%;
-  padding: 6px;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-position: center;
   mask-position: center;
-  -webkit-mask-origin: content-box;
-  mask-origin: content-box;
 }
 .dg-inventory-head h4 {
   margin: 0 0 6px;
@@ -7115,7 +7125,6 @@ body.is-mobile .dg-ability-stepbar {
  * leftwards over the chips into the field when tapped. The chips scroll under it, faded by
  * its shadow, with room at the end so the last one can come out from behind it. */
 .dg-layout .dg-fp-filterbar {
-  --dg-fp-bar: 40px;
   position: relative;
   flex: 1;
   min-width: 0;
