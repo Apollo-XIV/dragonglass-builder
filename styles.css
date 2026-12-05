@@ -10425,8 +10425,11 @@ body.dg-pane-resizing * {
   color: var(--text-normal);
 }
 
-.dg-purse .dg-purse-pill-input:focus,
-.dg-purse .dg-purse-pill-input:focus-visible {
+/* Obsidian fills a text input on hover and outlines it on focus, at (0,2,1): the pill is the
+ * field here, so every state is restated over that. */
+.dg-purse .dg-purse-pill-input:is(:hover, :focus, :focus-visible, :active) {
+  border: none;
+  background: transparent;
   box-shadow: none;
   outline: none;
 }
@@ -10568,8 +10571,11 @@ body.dg-pane-resizing * {
   caret-color: var(--text-normal);
 }
 
-.dg-purse .dg-purse-input:focus,
-.dg-purse .dg-purse-input:focus-visible {
+/* As for the pills, and more so here: the input's own text is transparent, so a hover fill
+ * would hide the coloured copy under it and with it everything typed. */
+.dg-purse .dg-purse-input:is(:hover, :focus, :focus-visible, :active) {
+  border: none;
+  background: transparent;
   box-shadow: none;
   outline: none;
 }
