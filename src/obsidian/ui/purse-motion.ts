@@ -17,10 +17,15 @@ export const TYPING_ROLL_MS = 160;
  * How long a number rolls for a change of `change` in the smallest coin: longer for more, but
  * by its logarithm, so 10,000G takes noticeably longer than 100G and not a hundred times as long.
  */
+export const REEL_MIN_MS = 400;
+/** What each tenfold change adds: 1G rolls for 0.84s, 100G for 1.28s, 1000G for 1.5s. */
+export const REEL_PER_DECADE_MS = 220;
+export const REEL_MAX_MS = 1600;
+
 export function reelDuration(change: number): number {
   const size = Math.abs(change);
   if (!size) return 0;
-  return Math.min(2500, Math.max(500, 500 + 350 * Math.log10(size)));
+  return Math.min(REEL_MAX_MS, Math.max(REEL_MIN_MS, REEL_MIN_MS + REEL_PER_DECADE_MS * Math.log10(size)));
 }
 
 /** The grow and shrink's easing, ease-out cubic: `cubic-bezier(0.33, 1, 0.68, 1)` in the CSS. */

@@ -3,10 +3,11 @@ import { GROW_MS, SETTLE_MS, confirmPlan, easeOut, easeOutInverse, edgePassesAt,
 
 describe("the purse's timings", () => {
   it("rolls for longer by the logarithm of the change, within bounds", () => {
-    expect(reelDuration(1)).toBe(500);
-    expect(reelDuration(10_000)).toBe(1900);
-    expect(reelDuration(1_000_000)).toBe(2500);
-    expect(reelDuration(-10_000)).toBe(1900);
+    expect(reelDuration(1)).toBe(400);
+    expect(reelDuration(10_000)).toBe(1280);
+    expect(reelDuration(100_000)).toBe(1500);
+    expect(reelDuration(1_000_000)).toBe(1600);
+    expect(reelDuration(-10_000)).toBe(1280);
     expect(reelDuration(0)).toBe(0);
   });
 
