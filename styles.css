@@ -10178,8 +10178,9 @@ body.dg-pane-resizing * {
   --dg-purse-h: 2.25rem;
   --dg-purse-tx-w: 6rem;
   --dg-purse-details-w: 3.5rem;
-  /* The controls row is a rung above the readouts, and the open field sinks to a well. */
-  --dg-purse-band: var(--d-tile);
+  /* The readouts sit on the fill the inventory's own boxes use; the controls row is a rung
+   * above them, and the open field sinks to a well. */
+  --dg-purse-band: var(--d-surface);
   --dg-purse-well: var(--d-surface-sunken);
 }
 
@@ -10217,7 +10218,7 @@ body.dg-pane-resizing * {
   flex-direction: column;
   margin-bottom: var(--d-gap);
   border-radius: var(--d-radius-box);
-  background: var(--d-surface);
+  background: var(--background-secondary);
   container-type: inline-size;
   /* Not clipped to its corners: a grid sizes an overflow container's row down to nothing, which
    * is what a desktop tab is. The controls row rounds its own. */
@@ -10773,10 +10774,9 @@ body.dg-pane-resizing * {
   }
 }
 
-/* In a tab, the purse sits on a box, so it is a tile and its controls a rung above that. */
+/* In a tab, the purse sits on a box, so its controls are a tile. */
 .dg-d-tab-body > .dg-purse {
-  background: var(--d-tile);
-  --dg-purse-band: color-mix(in srgb, var(--background-secondary) 80%, var(--text-normal));
+  --dg-purse-band: var(--d-tile);
 }
 
 /* The builder's coin fields: the pills alone, on whatever they sit on. */
