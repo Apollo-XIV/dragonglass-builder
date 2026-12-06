@@ -10383,7 +10383,8 @@ body.dg-pane-resizing * {
 }
 
 .dg-purse-pill {
-  flex: 1 1 4.25rem;
+  /* Sized from its count, then any spare room shared out evenly. */
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -10408,9 +10409,12 @@ body.dg-pane-resizing * {
 .dg-purse-pill-well {
   position: relative;
   display: flex;
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  /* The count is drawn over the input, so it gives the pill no width of its own: this does,
+   * from how many characters it shows. */
+  width: calc(var(--dg-pill-chars, 1) * 1ch + 0.25ch);
   align-self: stretch;
+  font-size: var(--font-ui-medium);
 }
 
 .dg-purse .dg-purse-pill-input {

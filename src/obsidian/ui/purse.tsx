@@ -14,7 +14,7 @@
  * `Reel`, one per digit, for as long as `purse-motion.ts` says.
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { ResolvedCharacter } from "../../core/resolver/resolved";
 import { denominations, type Coins, type Denomination } from "../../core/currency/denominations";
@@ -332,8 +332,16 @@ function CoinPill({
     setDraft(null);
   };
 
+  // A pill is as wide as what it shows, so a long count takes room a short one doesn't need.
+  const chars = Math.max(1, (draft ?? groupDigits(count)).length);
+
   return (
-    <label ref={pillRef} className={draft === null ? "dg-purse-pill" : "dg-purse-pill is-editing"} data-coin={denomination.key}>
+    <label
+      ref={pillRef}
+      className={draft === null ? "dg-purse-pill" : "dg-purse-pill is-editing"}
+      data-coin={denomination.key}
+      style={{ "--dg-pill-chars": chars } as CSSProperties}
+    >
       <span id={labelId} className="dg-sr-only">
         {denomination.name} pieces
       </span>
