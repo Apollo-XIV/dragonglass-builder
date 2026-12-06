@@ -21,6 +21,7 @@ import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
 import { AddButtons, InventoryRows, ItemDetail, useInventoryEditor } from "../../inventory-editor";
 import { Purse } from "../../purse";
+import { openWith } from "../../../../core/currency/ledger";
 import { InventoryTable } from "../../sheet-panels";
 
 /** The facet picker over every item. Each row stages a quantity and an Add button writes it. */
@@ -98,14 +99,19 @@ export function EquipmentSection({
   const editor = useInventoryEditor(store);
   if (!store.index) return null;
 
-  // The sheet's own purse and add button, in the sheet's order: purse, list, then add.
+  // The sheet's own purse and add button, in the sheet's order: purse, list, then add. Coins
+  // change the opening balance, which the session holds with the rest of the inventory.
   return (
     <>
       <StartingEquipment store={store} character={character} />
       <section className="dg-inventory-head">
         <h4>Inventory</h4>
       </section>
-      <Purse store={store} character={character} />
+      <Purse
+        store={store}
+        character={character}
+        move={(entry) => store.update("inventory", openWith(store.data.inventory, entry))}
+      />
       {detail.mode === "pane" ? (
         <InventoryTable character={character} store={store} />
       ) : (

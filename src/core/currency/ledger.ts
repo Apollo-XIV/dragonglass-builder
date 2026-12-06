@@ -59,6 +59,26 @@ export function coinsEvent(entry: CoinsEntry, at = nowIso()): CoinsEvent {
   };
 }
 
+/**
+ * A change made to what an account opened with instead of logged: the builder's purse, whose
+ * edits are held with the rest of the inventory until the session saves. The balance moves by
+ * the same amount, since it is the opening pile plus the log. A coin's opening count can go
+ * below none when the log brought that coin in, which is what keeps the balance right.
+ */
+export function openWith(inventory: InventoryFile | undefined, entry: CoinsEntry): InventoryFile {
+  const file: InventoryFile = inventory ?? { kind: "inventory", schemaVersion: 1, items: [] };
+  const account = entry.account ?? ON_HAND;
+  if (account === ON_HAND) return { ...file, currency: addCoins((file.currency ?? {}) as Coins, entry.change) as Record<string, number> };
+  const accounts = file.accounts ?? [];
+  const opened = accounts.some((a) => a.id === account) ? accounts : [...accounts, { id: account, name: account }];
+  return {
+    ...file,
+    accounts: opened.map((a) =>
+      a.id === account ? { ...a, currency: addCoins((a.currency ?? {}) as Coins, entry.change) as Record<string, number> } : a,
+    ),
+  };
+}
+
 /** The adjustment a coin field's edit makes: the new count against the old. Undefined for no change. */
 export function adjustmentEvent(denomination: string, from: number, to: number, at?: string): CoinsEvent | undefined {
   if (from === to) return undefined;

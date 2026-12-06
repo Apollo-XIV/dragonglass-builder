@@ -5,7 +5,8 @@
  * The surface stays quiet and core carries the rules. What a line of text means, what it does
  * to the purse and how an amount is written are `core/currency/`; what is held is the resolved
  * character's accounts, folded from the event log; and every change is one `store.moveCoins`,
- * so a transaction or a coin field's edit is one log entry and one undo.
+ * so a transaction or a coin field's edit is one log entry and one undo. The builder passes
+ * `move` instead, which changes the opening balance its session holds (`openWith`).
  *
  * Opening and closing are one choreography played either way, and the CSS plays it from the
  * field's `is-open` class (`styles.css`, "The purse"): the field grows from the transaction
@@ -20,7 +21,7 @@ import type { ResolvedCharacter } from "../../core/resolver/resolved";
 import { denominations, type Coins, type Denomination } from "../../core/currency/denominations";
 import { formatTotal, groupDigits, MINUS, type FormattedAmount } from "../../core/currency/format";
 import { parseTransaction, previewTransaction, type TxParse } from "../../core/currency/transaction";
-import { currencyTotals } from "../../core/currency/ledger";
+import { currencyTotals, type CoinsEntry } from "../../core/currency/ledger";
 import type { CharacterStore } from "../character-store";
 import { Icon } from "./components";
 import { Reel } from "./reel";
@@ -40,7 +41,16 @@ interface RollPlan {
   onHand?: number;
 }
 
-export function Purse({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
+export function Purse({
+  store,
+  character,
+  move = (entry) => store.moveCoins(entry),
+}: {
+  store: CharacterStore;
+  character: ResolvedCharacter;
+  /** Where a change goes: the event log unless said otherwise. */
+  move?: (entry: CoinsEntry) => void;
+}): ReactNode {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [plan, setPlan] = useState<RollPlan | undefined>();
@@ -99,7 +109,7 @@ export function Purse({ store, character }: { store: CharacterStore; character: 
       travel,
       outcome.net,
     );
-    store.moveCoins({ kind: "transaction", change: outcome.change, typed: parse.typed, note: parse.note });
+    move({ kind: "transaction", change: outcome.change, typed: parse.typed, note: parse.note });
     finish(timing);
   };
 
@@ -144,7 +154,7 @@ export function Purse({ store, character }: { store: CharacterStore; character: 
                 if (el) pills.current.set(d.key, el);
                 else pills.current.delete(d.key);
               }}
-              onCommit={(from, to) => store.moveCoins({ kind: "adjustment", change: { [d.key]: to - from } })}
+              onCommit={(from, to) => move({ kind: "adjustment", change: { [d.key]: to - from } })}
             />
           ))}
         </div>

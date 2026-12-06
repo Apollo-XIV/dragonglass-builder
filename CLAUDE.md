@@ -360,7 +360,8 @@ so the wording is testable without a view.
 starting gold goes; every change after that is a `coins` event in `state.5e`, carrying the coins
 as actually applied after change was made and the amounts as typed. So the event log is the
 transaction log and its undo is the purse's, and a balance is never stored to drift. Every change
-goes through `store.moveCoins`. Denominations are a table (`currency/denominations.ts`), not
+goes through `store.moveCoins` — except in the builder, whose purse
+changes the opening balance (`openWith`), so its edits are held and discarded with the session. Denominations are a table (`currency/denominations.ts`), not
 code: nothing else knows a gold piece is a hundred copper.
 
 **Resource and pool keys.** A resource id containing `:` is used as-is; otherwise it is

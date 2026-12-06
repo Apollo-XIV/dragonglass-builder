@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatCoins, formatTotal, roundFigures, describeChange } from "../src/core/currency/format";
 import { parseTransaction, previewTransaction, simulateTransaction } from "../src/core/currency/transaction";
-import { accountsOf, adjustmentEvent, coinsEvent, coinsLog, currencyTotals, ON_HAND } from "../src/core/currency/ledger";
+import { accountsOf, adjustmentEvent, coinsEvent, coinsLog, currencyTotals, ON_HAND, openWith } from "../src/core/currency/ledger";
 import { STANDARD_5E, valueOf } from "../src/core/currency/denominations";
 import { appendEvent, describeEvent, emptyState, foldState, takeCheckpoint, undoLast, EMPTY_RULES } from "../src/core/state/fold";
 import type { InventoryFile } from "../src/core/types";
@@ -246,5 +246,24 @@ describe("the ledger", () => {
     ]);
     expect(totals).toEqual({ onHand: 8400, allAccounts: 108400, netWorth: 109940, hasAccounts: true });
     expect(currencyTotals(accountsOf({ ...inventory, accounts: [] }), []).hasAccounts).toBe(false);
+  });
+});
+
+describe("changing what an account opened with", () => {
+  const inventory: InventoryFile = { kind: "inventory", schemaVersion: 1, items: [], currency: { gp: 10 } };
+
+  it("moves the balance by the change, with nothing logged", () => {
+    const state = appendEvent(emptyState(), coinsEvent({ kind: "transaction", change: { gp: -8, sp: 5 } }));
+    const next = openWith(inventory, { kind: "transaction", change: { gp: 3, sp: -5 } });
+    expect(next.currency).toEqual({ gp: 13, sp: -5 });
+    // The log's 5 silver is spent, so the opening silver sits below none and the balance is right.
+    expect(accountsOf(next, foldState(state).coins)[0].coins).toEqual({ gp: 5 });
+  });
+
+  it("starts a file and names other accounts", () => {
+    expect(openWith(undefined, { kind: "adjustment", change: { cp: 4 } }).currency).toEqual({ cp: 4 });
+    const bank = openWith(inventory, { kind: "transaction", account: "bank", change: { pp: 2 } });
+    expect(bank.accounts).toEqual([{ id: "bank", name: "bank", currency: { pp: 2 } }]);
+    expect(bank.currency).toEqual({ gp: 10 });
   });
 });
