@@ -11,7 +11,7 @@ import {
   startingItems,
   sweepOrigin,
 } from "../src/core/inventory";
-import { choiceOptions, readStarting } from "../src/core/starting-equipment";
+import { choiceOptions, givenOutright, readStarting } from "../src/core/starting-equipment";
 import { diceRange } from "../src/core/dice";
 import { validateElement } from "../src/core/content/validate";
 import { resolve } from "../src/core/resolver/resolve";
@@ -340,6 +340,13 @@ describe("readStarting", () => {
       equipment: [{ item: "t:item:shield", name: "battered shield" }, { currency: { gp: 10, sp: 5 } }],
     };
     expect(readStarting(sage, [], get)).toEqual([{ text: "Battered shield" }, { text: "5 sp, 10 gp" }]);
+  });
+
+  it("says what an option hands out with nothing to pick, leaving gold on dice to its field", () => {
+    expect(givenOutright(get("t:kit")!, get)).toEqual(["Chain mail"]);
+    expect(givenOutright(get("t:kit:1b")!, get)).toEqual(["5 × Javelin"]);
+    expect(givenOutright(get("t:gold")!, get)).toEqual([]);
+    expect(givenOutright(option("t:fixed", "Gold", { equipment: [{ gold: { multiplier: 50 } }] }), get)).toEqual(["Starting gold: 50 gp"]);
   });
 
   it("keeps a picked option off the features, and a feature that also gives equipment on them", () => {

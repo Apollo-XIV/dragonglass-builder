@@ -286,6 +286,18 @@ export function readStarting(
   ];
 }
 
+/**
+ * What an element hands out with nothing left to choose, as the lines a card lists: its items
+ * and coin, and starting gold when it is a fixed amount. Gold on dice is left out, since the
+ * builder asks for it in a field of its own.
+ */
+export function givenOutright(element: Element, get: (id: string) => Element | undefined): string[] {
+  return linesOf(
+    (element.equipment ?? []).filter((line) => !line.gold?.dice),
+    get,
+  ).map((line) => line.text);
+}
+
 const itemName = (get: (id: string) => Element | undefined, id: string): string => itemDisplayName(get(id)?.name ?? id);
 
 function linesOf(lines: Element["equipment"], get: (id: string) => Element | undefined): EquipmentReading[] {

@@ -121,5 +121,5 @@ export {
   overridesOf,
 } from "./custom-item";
 export type { ItemDraft, ItemFormType, ItemForm, FormField } from "./custom-item";
-export { startingPlan, reconcileStarting, isClaimed, applyStarting, groupKey, equipmentChoices, isEquipmentChoice, equipmentRoot, readStarting } from "./starting-equipment";
+export { startingPlan, reconcileStarting, isClaimed, applyStarting, groupKey, equipmentChoices, isEquipmentChoice, equipmentRoot, readStarting, givenOutright } from "./starting-equipment";
 export type { StartingPlan, StartingResult, PlannedGroup, EquipmentReading } from "./starting-equipment";

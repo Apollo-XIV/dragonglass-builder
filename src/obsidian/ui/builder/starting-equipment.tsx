@@ -13,6 +13,7 @@ import {
   itemDisplayName,
   equipmentChoices,
   equipmentRoot,
+  givenOutright,
   goldAmount,
   isClaimed,
   startingPlan,
@@ -78,12 +79,11 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
         const el = index.get(root.id);
         const top = root.choices.filter((c) => c.origin.length === 0);
         const nested = root.choices.filter((c) => c.origin.length > 0);
-        const fixed = (el?.equipment ?? []).flatMap((l) => (l.item ? [`${l.quantity && l.quantity > 1 ? `${l.quantity} × ` : ""}${nameOf(l.item)}`] : []));
-        const purse = (el?.equipment ?? []).flatMap((l) => (l.currency ? Object.entries(l.currency).map(([c, n]) => `${n} ${c}`) : []));
+        const fixed = el ? givenOutright(el, (id) => index.get(id)) : [];
         return (
           <div key={root.id} className="dg-starting-card">
             <h5>{el?.name ?? root.id}</h5>
-            {fixed.length || purse.length ? <p className="dg-muted">{[...fixed, ...purse].join(", ")}</p> : null}
+            {fixed.length ? <p className="dg-muted">{fixed.join(", ")}</p> : null}
             {[...top, ...nested].map((choice) => (
               <EquipmentChoice key={`${choice.id}-${choice.levelIndex ?? "b"}`} choice={choice} store={store} nameOf={nameOf} change={change} />
             ))}
@@ -123,7 +123,11 @@ export function StartingEquipment({ store, character }: { store: CharacterStore;
   );
 }
 
-/** One choice in a card: a selector for a few options, the item picker for items, a plain row otherwise. */
+/**
+ * One choice in a card: a selector for a few options, the item picker for items, a plain row
+ * otherwise. Under it, what the chosen option hands out with nothing left to pick (the kit's
+ * armour, the shield beside a weapon pick), which no row below would otherwise name.
+ */
 function EquipmentChoice({
   choice,
   store,
@@ -140,6 +144,12 @@ function EquipmentChoice({
   const items = choice.options.length > 0 && choice.options.every((o) => o.kind === "item");
 
   if (items) return <ItemChoiceRow choice={choice} store={store} write={write} />;
+  const index = store.index!;
+  const given = choice.chosen.flatMap((id) => {
+    const el = index.get(id);
+    return el ? givenOutright(el, (i) => index.get(i)) : [];
+  });
+  const gives = given.length ? <p className="dg-muted dg-starting-gives">{given.join(", ")}</p> : null;
   if (choice.count === 1 && choice.options.length <= 3)
     return (
       <div className="dg-starting-choice" role="group" aria-label={choice.name}>
@@ -156,9 +166,15 @@ function EquipmentChoice({
             </button>
           ))}
         </span>
+        {gives}
       </div>
     );
-  return <PendingChoiceRow choice={choice} store={store} nameOf={nameOf} />;
+  return (
+    <>
+      <PendingChoiceRow choice={choice} store={store} nameOf={nameOf} />
+      {gives}
+    </>
+  );
 }
 
 /** A category row: opens the item picker on the items the choice allows, with its pick count on the row. */

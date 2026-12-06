@@ -7588,6 +7588,9 @@ body.is-mobile .dg-ability-stepbar {
   flex-direction: column;
   gap: 4px;
 }
+.dg-layout .dg-starting-gives {
+  margin: 0;
+}
 .dg-layout .dg-segmented {
   display: flex;
   flex-wrap: wrap;
