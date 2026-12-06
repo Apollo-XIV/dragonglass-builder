@@ -10178,9 +10178,9 @@ body.dg-pane-resizing * {
   --dg-purse-h: 2.25rem;
   --dg-purse-tx-w: 6rem;
   --dg-purse-details-w: 3.5rem;
-  /* The readouts sit on the fill the inventory's own boxes use; the controls row is a rung
-   * above them, and the open field sinks to a well. */
-  --dg-purse-band: var(--d-surface);
+  /* The readouts sit on the page's own background, the controls row and the border on the fill
+   * the inventory's boxes use, and the open field sinks to a well. */
+  --dg-purse-band: var(--background-secondary);
   --dg-purse-well: var(--d-surface-sunken);
 }
 
@@ -10219,7 +10219,7 @@ body.dg-pane-resizing * {
   margin-bottom: var(--d-gap);
   border: 2px solid var(--dg-purse-band);
   border-radius: var(--d-radius-box);
-  background: var(--background-secondary);
+  background: var(--background-primary);
   container-type: inline-size;
   /* Not clipped to its corners: a grid sizes an overflow container's row down to nothing, which
    * is what a desktop tab is. The controls row rounds its own. */
@@ -10774,11 +10774,6 @@ body.dg-pane-resizing * {
     --dg-purse-tx-w: 4rem;
     --dg-purse-details-w: 2.75rem;
   }
-}
-
-/* In a tab, the purse sits on a box, so its controls are a tile. */
-.dg-d-tab-body > .dg-purse {
-  --dg-purse-band: var(--d-tile);
 }
 
 /* The builder's coin fields: the pills alone, on whatever they sit on. */
