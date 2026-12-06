@@ -19,8 +19,8 @@ import { useBuilderFeatures } from "../features";
 import { characterFilterOf } from "../model";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
-import { InventoryRows, ItemDetail } from "../../inventory-editor";
-import { CoinFields } from "../../purse";
+import { AddButtons, InventoryRows, ItemDetail, useInventoryEditor } from "../../inventory-editor";
+import { Purse } from "../../purse";
 import { InventoryTable } from "../../sheet-panels";
 
 /** The facet picker over every item. Each row stages a quantity and an Add button writes it. */
@@ -94,38 +94,24 @@ export function EquipmentSection({
   store: CharacterStore;
   character: ResolvedCharacter;
 }): ReactNode {
-  const sheet = useSheet();
   const detail = useDetail();
-  const index = store.index;
-  if (!index) return null;
+  const editor = useInventoryEditor(store);
+  if (!store.index) return null;
 
-  // A sheet, which the desktop opens in its sidebar.
-  const add = (): void =>
-    sheet.open({
-      title: "Add items",
-      tall: true,
-      body: () => <ItemPickerSheet store={store} close={sheet.close} />,
-    });
-
+  // The sheet's own purse and add button, in the sheet's order: purse, list, then add.
   return (
     <>
-      <section className="dg-inventory-head">
-        <h4>Currency</h4>
-        <CoinFields store={store} character={character} />
-      </section>
       <StartingEquipment store={store} character={character} />
       <section className="dg-inventory-head">
         <h4>Inventory</h4>
       </section>
-      <button className="dg-add-button" onClick={add}>
-        <Icon name="plus" />
-        Add items
-      </button>
+      <Purse store={store} character={character} />
       {detail.mode === "pane" ? (
         <InventoryTable character={character} store={store} />
       ) : (
         <InventoryRows store={store} character={character} />
       )}
+      <AddButtons editor={editor} />
     </>
   );
 }

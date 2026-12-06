@@ -494,23 +494,3 @@ function PushLabel({ text }: { text: string }): ReactNode {
     </span>
   );
 }
-
-/** The coin fields alone, for the builder's inventory: the same pills, each edit an adjustment. */
-export function CoinFields({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
-  const purse = character.currency as Coins;
-  return (
-    <div className="dg-purse dg-purse-coins is-bare">
-      {denominations()
-        .filter((d) => !d.optional || (purse[d.key] ?? 0) > 0)
-        .map((d) => (
-          <CoinPill
-            key={d.key}
-            denomination={d}
-            count={purse[d.key] ?? 0}
-            pillRef={() => {}}
-            onCommit={(from, to) => store.moveCoins({ kind: "adjustment", change: { [d.key]: to - from } })}
-          />
-        ))}
-    </div>
-  );
-}

@@ -10780,19 +10780,6 @@ body.dg-pane-resizing * {
   }
 }
 
-/* The builder's coin fields: the pills alone, on whatever they sit on. */
-.dg-purse.is-bare {
-  flex-direction: row;
-  margin: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-}
-
-.dg-purse.is-bare .dg-purse-pill {
-  max-width: 9rem;
-}
-
 /* No grow, push or roll for those who ask for less motion: a quick crossfade, the numbers swapped. */
 @media (prefers-reduced-motion: reduce) {
   .dg-purse-field,
