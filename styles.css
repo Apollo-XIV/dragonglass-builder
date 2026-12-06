@@ -10217,7 +10217,7 @@ body.dg-pane-resizing * {
   flex: none;
   flex-direction: column;
   margin-bottom: var(--d-gap);
-  border: 1px solid var(--dg-purse-band);
+  border: 2px solid var(--dg-purse-band);
   border-radius: var(--d-radius-box);
   background: var(--background-secondary);
   container-type: inline-size;
@@ -10363,8 +10363,8 @@ body.dg-pane-resizing * {
   grid-template-columns: minmax(0, 1fr) var(--dg-purse-tx-w) var(--dg-purse-details-w);
   gap: var(--d-gap-tight);
   padding: var(--d-gap) var(--d-pad);
-  /* Inside the purse's border, so a pixel tighter than its corners. */
-  border-radius: 0 0 calc(var(--d-radius-box) - 1px) calc(var(--d-radius-box) - 1px);
+  /* Inside the purse's border, so that much tighter than its corners. */
+  border-radius: 0 0 calc(var(--d-radius-box) - 2px) calc(var(--d-radius-box) - 2px);
   background: var(--dg-purse-band);
 }
 
