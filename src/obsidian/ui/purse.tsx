@@ -27,6 +27,7 @@ import { Icon } from "./components";
 import { Reel } from "./reel";
 import { prefersReducedMotion } from "./builder/glide";
 import { CANCEL_ROLL_MS, TYPING_ROLL_MS, confirmPlan, reelDuration, rollEase } from "./purse-motion";
+import { layoutPills, pillWidth } from "./purse-layout";
 
 /**
  * The details view isn't built yet. This is where the details button will open it; until then
@@ -68,11 +69,26 @@ export function Purse({
   const onHand = reading ? reading.total : totals.onHand;
   const direction = reading ? Math.sign(reading.net) : 0;
 
-  // Electrum shows while some is held, or while the typed transaction would bring some in, so
-  // it is already laid out under the field when the field shrinks off it.
-  const shown = denominations().filter(
-    (d) => !d.optional || (purse[d.key] ?? 0) > 0 || (open && (outcome?.after[d.key] ?? 0) > 0),
-  );
+  // A pill holds something while some is held, or while the typed transaction would bring some
+  // in, so it is already laid out under the field when the field shrinks off it. Electrum shows
+  // only then; any other empty pill gives way when the row is short of room (`purse-layout.ts`).
+  const holds = (key: string): boolean => (purse[key] ?? 0) > 0 || (open && (outcome?.after[key] ?? 0) > 0);
+  const shown = denominations().filter((d) => !d.optional || holds(d.key));
+
+  const coins = useRef<HTMLDivElement>(null);
+  const room = useRoom(coins);
+  const rows = room
+    ? layoutPills(
+        shown.map((d) => ({
+          key: d.key,
+          width: pillWidth(groupDigits(purse[d.key] ?? 0).length, room.base, room.perChar),
+          empty: !holds(d.key),
+        })),
+        room.available,
+        room.gap,
+      )
+    : [shown.map((d) => d.key)];
+  const rowOf = new Map(rows.flatMap((row, i) => row.map((key) => [key, i] as const)));
 
   const field = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -143,20 +159,35 @@ export function Purse({
       </div>
 
       <div className={open ? "dg-purse-controls is-open" : "dg-purse-controls"}>
-        <div className="dg-purse-coins" inert={open}>
-          {shown.map((d) => (
-            <CoinPill
-              key={d.key}
-              denomination={d}
-              count={purse[d.key] ?? 0}
-              duration={plan?.pills?.[d.key]}
-              pillRef={(el) => {
-                if (el) pills.current.set(d.key, el);
-                else pills.current.delete(d.key);
-              }}
-              onCommit={(from, to) => move({ kind: "adjustment", change: { [d.key]: to - from } })}
-            />
-          ))}
+        <div ref={coins} className="dg-purse-coins" inert={open} style={{ "--dg-purse-rows": rows.length } as CSSProperties}>
+          {/* One flat list, rows marked by breaks, so a pill moving between rows stays mounted
+              and a pill that has given way is only hidden: neither loses a roll or an edit. */}
+          {shown.flatMap((d) => {
+            const row = rowOf.get(d.key);
+            const pill = (
+              <CoinPill
+                key={d.key}
+                denomination={d}
+                count={purse[d.key] ?? 0}
+                hidden={row === undefined}
+                row={row ?? 0}
+                duration={plan?.pills?.[d.key]}
+                pillRef={(el) => {
+                  if (el) pills.current.set(d.key, el);
+                  else pills.current.delete(d.key);
+                }}
+                onCommit={(from, to) => move({ kind: "adjustment", change: { [d.key]: to - from } })}
+              />
+            );
+            return row && rows[row][0] === d.key
+              ? [<span key={`break-${d.key}`} className="dg-purse-break" aria-hidden="true" />, pill]
+              : [pill];
+          })}
+          {/* What a pill's width is made of, measured where the pills are so it is in their font. */}
+          <span className="dg-purse-probe" aria-hidden="true">
+            <PillProbe chars={0} />
+            <PillProbe chars={10} />
+          </span>
         </div>
 
         <TransactionField
@@ -310,12 +341,18 @@ function inkOf(text: string, parse: TxParse): ReactNode[] {
 function CoinPill({
   denomination,
   count,
+  hidden,
+  row,
   duration,
   pillRef,
   onCommit,
 }: {
   denomination: Denomination;
   count: number;
+  /** Given way for room while empty: kept mounted, so it comes back where its count stands. */
+  hidden?: boolean;
+  /** Which row it is on, which is how far it folds up while the transaction field is open. */
+  row: number;
   duration?: number;
   pillRef: (el: HTMLElement | null) => void;
   onCommit: (from: number, to: number) => void;
@@ -350,7 +387,8 @@ function CoinPill({
       ref={pillRef}
       className={draft === null ? "dg-purse-pill" : "dg-purse-pill is-editing"}
       data-coin={denomination.key}
-      style={{ "--dg-pill-chars": chars } as CSSProperties}
+      hidden={hidden}
+      style={{ "--dg-pill-chars": chars, "--dg-pill-row": row } as CSSProperties}
     >
       <span id={labelId} className="dg-sr-only">
         {denomination.name} pieces
@@ -391,6 +429,60 @@ function CoinPill({
       <Icon name={`dg-coin-${denomination.key}`} className="dg-purse-coin" />
     </label>
   );
+}
+
+/**
+ * An empty pill of `chars` characters, laid out out of sight to be measured. It needs a coin:
+ * the border's colour is drawn from it, and without one the whole border is dropped.
+ */
+function PillProbe({ chars }: { chars: number }): ReactNode {
+  return (
+    <span className="dg-purse-pill" data-coin="gp" style={{ "--dg-pill-chars": chars } as CSSProperties}>
+      <span className="dg-purse-pill-well" />
+      <Icon name="dg-coin-gp" className="dg-purse-coin" />
+    </span>
+  );
+}
+
+interface Room {
+  /** The coin fields' width: the row less the buttons' columns. */
+  available: number;
+  gap: number;
+  /** A pill's width with no characters, and what each character adds. */
+  base: number;
+  perChar: number;
+}
+
+/**
+ * The room the pills have and what they measure, kept as the row is resized. Undefined until
+ * measured, and where nothing can be (a static render), which lays every pill out on one row.
+ * The probes are positioned out of the flow and the coin fields' column is sized by the grid,
+ * not by the pills, so laying the pills out never changes what is measured.
+ */
+function useRoom(coins: RefObject<HTMLDivElement | null>): Room | undefined {
+  const [room, setRoom] = useState<Room | undefined>();
+  useLayoutEffect(() => {
+    const el = coins.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = (): void => {
+      const [none, ten] = Array.from(el.querySelectorAll<HTMLElement>(".dg-purse-probe > .dg-purse-pill"), (p) => p.getBoundingClientRect().width);
+      if (none === undefined || ten === undefined) return;
+      const next: Room = {
+        available: el.clientWidth,
+        gap: parseFloat(getComputedStyle(el).columnGap) || 0,
+        base: none,
+        perChar: (ten - none) / 10,
+      };
+      setRoom((was) =>
+        was && was.available === next.available && was.gap === next.gap && was.base === next.base && was.perChar === next.perChar ? was : next,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [coins]);
+  return room;
 }
 
 // ---------------------------------------------------------------------------

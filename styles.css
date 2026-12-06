@@ -10371,18 +10371,76 @@ body.dg-pane-resizing * {
   background: var(--dg-purse-band);
 }
 
+/* Which pills share which row is `purse-layout.ts`'s, and an empty full-width break starts each
+ * row after the first. Each row's pills share out its spare room, so every row is the column's
+ * width. The rows are spaced by half a gap above and below each pill, taken back at the edges,
+ * not by a row gap: a break is a line of its own, and a row gap would space it from both rows.
+ * So a row the browser wraps by itself is spaced the same. */
 .dg-purse-coins {
   grid-column: 1;
   grid-row: 1;
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--d-gap-tight);
+  column-gap: var(--d-gap-tight);
+  /* As tall as its rows, said outright so the fold below has a height to move from. Isolated,
+   * so the rows' stacking stays under the field. */
+  height: calc(var(--dg-purse-rows, 1) * (var(--dg-purse-h) + var(--d-gap-tight)));
+  margin-block: calc(var(--d-gap-tight) / -2);
+  isolation: isolate;
+  transition: height var(--dg-purse-grow) var(--dg-purse-ease);
+}
+
+/* Filled with the band, so a lower row folding up behind one is hidden by it. */
+.dg-purse-coins > .dg-purse-pill {
+  z-index: calc(10 - var(--dg-pill-row, 0));
+  margin-block: calc(var(--d-gap-tight) / 2);
+  background: var(--dg-purse-band);
+}
+
+/* While the field grows over the first row, the rows under it fold up behind it and the band
+ * closes to one row, over the same time. Closing plays it back. */
+.dg-purse-controls.is-open .dg-purse-coins {
+  height: calc(var(--dg-purse-h) + var(--d-gap-tight));
+}
+
+.dg-purse-controls.is-open .dg-purse-coins > .dg-purse-pill {
+  transform: translateY(calc(var(--dg-pill-row, 0) * -1 * (var(--dg-purse-h) + var(--d-gap-tight))));
+}
+
+.dg-purse-break {
+  flex: 0 0 100%;
+  height: 0;
+}
+
+/* The pill's own display would otherwise outrank `hidden`. */
+.dg-purse-pill[hidden] {
+  display: none;
+}
+
+/* Pills measured at their natural width, out of the flow and out of sight. */
+.dg-purse-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dg-purse-probe > .dg-purse-pill {
+  flex: none;
 }
 
 /* Covered once the field is over them, and back in view the moment it starts to leave. */
 .dg-purse-controls.is-open .dg-purse-coins {
   visibility: hidden;
-  transition: visibility 0s linear var(--dg-purse-grow);
+  transition:
+    height var(--dg-purse-grow) var(--dg-purse-ease),
+    visibility 0s linear var(--dg-purse-grow);
 }
 
 .dg-purse-pill {
@@ -10397,7 +10455,10 @@ body.dg-pane-resizing * {
   border: 1px solid color-mix(in srgb, var(--coin) 60%, transparent);
   border-radius: var(--d-radius-pill);
   cursor: text;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform var(--dg-purse-grow) var(--dg-purse-ease);
 }
 
 .dg-purse-pill:hover {
@@ -10792,6 +10853,21 @@ body.dg-pane-resizing * {
 
   .dg-purse-controls.is-open .dg-purse-field {
     animation: dg-purse-fade-in 100ms linear both;
+  }
+
+  /* The rows fold at once, under the field as it fades in. */
+  .dg-purse-coins {
+    transition: none;
+  }
+
+  .dg-purse-controls.is-open .dg-purse-coins {
+    transition: visibility 0s linear 100ms;
+  }
+
+  .dg-purse-pill {
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
   }
 
   .dg-purse .dg-purse-details,
