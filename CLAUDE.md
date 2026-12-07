@@ -47,7 +47,8 @@ src/core/            the rules engine, no Obsidian imports
   resolver/          collect → stats → resolve; resolved.ts is the output shape
   state/fold.ts      folding the live-state event log
   currency/          coins as data, the transaction field's grammar, change-making, the
-                     notation (4 significant figures for a total), accounts and their totals
+                     notation (4 significant figures for a total), accounts and their totals,
+                     the history derived from the log, categories and their keyword guesser
   roller/            typed dice for the message log: parser (swappable), evaluator, @variables
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
@@ -60,8 +61,10 @@ src/obsidian/        the plugin
   ui/rest-pane.tsx   the rest pane, opened as a sheet; its rules are core/state/rest.ts
   ui/purse.tsx       the inventory's currency display: totals, coin fields, the transaction
                      field; its timings are ui/purse-motion.ts
-  ui/currency-details.tsx  the purse's details button: one sheet of independent sections
-                     (Shop, accounts, history); ui/shop.tsx is the item picker with Buy
+  ui/currency-details.tsx  the purse's details button: an account dropdown
+                     (ui/currency-accounts.tsx), the purse scoped to it, and its history as
+                     a list, a summary or a graph (ui/currency-graph.tsx). Buying is the item
+                     picker's Shop toggle (builder/sections/collections.tsx)
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position

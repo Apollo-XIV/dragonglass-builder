@@ -201,8 +201,31 @@ const ALIASES: Record<string, string> = {
   "dg-transaction-cancel": "circle-x",
   "dg-purse-up": "arrow-up",
   "dg-purse-down": "arrow-down",
-  // The shop's Buy.
-  "dg-buy": "shopping-cart",
+
+  // The currency details view: a transaction's category (`core/currency/categories.ts`, by key)...
+  "dg-category-income": "gem",
+  "dg-category-weapons": "swords",
+  "dg-category-armour": "shield",
+  "dg-category-gear": "backpack",
+  "dg-category-food": "beer",
+  "dg-category-lodging": "bed",
+  "dg-category-travel": "route",
+  "dg-category-services": "hammer",
+  "dg-category-transfer": "arrow-left-right",
+  "dg-category-misc": "ellipsis",
+  // ...and an account's icon, by the role the inventory file stores (`ACCOUNT_ICONS`).
+  "dg-account-all": "layers",
+  "dg-account-on-hand": "hand-coins",
+  "dg-account-pouch": "wallet",
+  "dg-account-bank": "landmark",
+  "dg-account-vault": "vault",
+  "dg-account-stash": "warehouse",
+  "dg-account-chest": "package",
+  "dg-account-coins": "coins",
+  "dg-account-gem": "gem",
+  "dg-account-scroll": "scroll-text",
+  // The item picker's Shop toggle.
+  "dg-shop": "store",
 };
 
 /** Aliases drawn turned, so no view has to remember to turn them. */

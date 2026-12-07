@@ -1,5 +1,6 @@
 /**
  * Buying an item: its price, a price typed in place of it, and what paying does to a purse.
+ * The item picker's Shop toggle pays with it.
  *
  * A purchase is an ordinary transaction, a spend with the item's name for its note, so it is
  * paid with the transaction field's change-making (`simulateTransaction`) and is valid by the
@@ -13,6 +14,7 @@ import {
   type CurrencyDef,
 } from "./denominations";
 import type { CoinsEntry } from "./ledger";
+import { itemCategory } from "./categories";
 import { parseTransaction, simulateTransaction, writeAmounts, type TxAmount, type TxOutcome } from "./transaction";
 
 /**
@@ -65,13 +67,13 @@ export interface Purchase {
 /**
  * Paying `amounts` for `name` from `purse`, account `account`. The amounts are spent as typed,
  * so the history reads `−15G` for a longsword, and the change is made by the transaction
- * field's rules.
+ * field's rules. `item` is what was bought, whose type is the entry's category.
  */
 export function purchase(
   purse: Coins,
   amounts: TxAmount[],
   name: string,
-  account?: string,
+  { account, item }: { account?: string; item?: { id: string; itemType?: string; weapon?: unknown; armor?: unknown } } = {},
   currency: CurrencyDef = STANDARD_5E,
 ): Purchase {
   const spend = amounts.filter((a) => a.value > 0).map((a): TxAmount => ({ ...a, sign: -1 }));
@@ -81,6 +83,15 @@ export function purchase(
   return {
     outcome,
     valid: true,
-    entry: { account, kind: "transaction", change: outcome.change, typed: writeAmounts(spend), note: name },
+    entry: {
+      account,
+      kind: "transaction",
+      change: outcome.change,
+      typed: writeAmounts(spend),
+      note: name,
+      category: itemCategory(item),
+      origin: "shop",
+      ...(item ? { item: item.id } : {}),
+    },
   };
 }

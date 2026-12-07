@@ -23,7 +23,7 @@ import type {
   StateFile,
 } from "../core/types";
 import { appendEvent, takeCheckpoint, undoLast, type FoldRules } from "../core/state/fold";
-import { coinsEvent, type CoinsEntry } from "../core/currency/ledger";
+import { coinsEvent, withCategory, type CoinsEntry } from "../core/currency/ledger";
 import { isEmptyCoins } from "../core/currency/denominations";
 import type { RestEvent } from "../core/state/rest";
 import {
@@ -459,6 +459,11 @@ export class CharacterStore {
   moveCoins(entry: CoinsEntry): void {
     if (isEmptyCoins(entry.change)) return;
     this.appendEvents(coinsEvent(entry));
+  }
+
+  /** Corrects a transaction's category in place: a label, not a change to undo (`withCategory`). */
+  recategorise(id: string, category: string): void {
+    if (this.data.state) this.update("state", withCategory(this.data.state, id, category));
   }
 
   undoLastEvent(): StateEvent | undefined {

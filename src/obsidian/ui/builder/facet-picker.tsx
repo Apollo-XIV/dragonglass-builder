@@ -55,6 +55,11 @@ export interface FacetPickerProps<Row> {
    */
   onAddMany?: (row: Row, quantity: number) => void;
   owned?: Record<string, number>;
+  /**
+   * Staged mode: a line under the row for the quantity staged, as `toggle.note` is, and
+   * `disabled` greys the row and bars its Add: a price the paying account can't cover.
+   */
+  stagedNote?: (row: Row, quantity: number) => { text: string; disabled?: boolean; tone?: "warn" | "muted" } | undefined;
   /** Take one row and be done: no quantities, no strip. */
   single?: boolean;
   initialFilter?: SourceFilter;
@@ -273,6 +278,7 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
                 ? {
                     quantity: pending[props.idOf(row)] ?? 1,
                     owned: props.owned?.[props.idOf(row)] ?? 0,
+                    note: props.stagedNote?.(row, pending[props.idOf(row)] ?? 1),
                     step: (d) =>
                       setPending((p) => ({ ...p, [props.idOf(row)]: Math.max(1, (p[props.idOf(row)] ?? 1) + d) })),
                     set: (n) => setPending((p) => ({ ...p, [props.idOf(row)]: n })),
@@ -353,6 +359,7 @@ function FacetRow({
   staged?: {
     quantity: number;
     owned: number;
+    note?: { text: string; disabled?: boolean; tone?: "warn" | "muted" };
     step: (delta: 1 | -1) => void;
     set: (quantity: number) => void;
     add: () => void;
@@ -372,7 +379,8 @@ function FacetRow({
   // desktop's hold, or the chevron at the row's end. A phone holds.
   const docked = useInDock();
   const drill = docked && !reads ? onRead : undefined;
-  const blocked = !!toggle && !toggle.on && !!toggle.note?.disabled;
+  const blocked = (!!toggle && !toggle.on && !!toggle.note?.disabled) || !!staged?.note?.disabled;
+  const note = toggle?.note ?? staged?.note;
   const line = [
     "dg-fp-line",
     staged ? "is-staged" : "",
@@ -407,9 +415,7 @@ function FacetRow({
             {staged && staged.owned > 0 ? <span className="dg-fp-owned"> ×{staged.owned}</span> : null}
           </span>
           {meta ? <span className="dg-fp-meta">{meta}</span> : null}
-          {toggle?.note ? (
-            <span className={toggle.note.tone === "warn" ? "dg-fp-note is-warn" : "dg-fp-note"}>{toggle.note.text}</span>
-          ) : null}
+          {note ? <span className={note.tone === "warn" ? "dg-fp-note is-warn" : "dg-fp-note"}>{note.text}</span> : null}
         </span>
       </button>
       {toggle ? (
@@ -453,6 +459,7 @@ function FacetRow({
           />
           <button
             className="dg-fp-add"
+            disabled={!!staged.note?.disabled}
             onClick={() => {
               setDraft(undefined);
               staged.add();

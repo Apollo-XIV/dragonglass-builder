@@ -14,23 +14,51 @@ import { useSheet } from "../../narrow/sheet";
 import { DetailBody, useDetail } from "../detail";
 import { FacetPicker } from "../facet-picker";
 import { StartingEquipment } from "../starting-equipment";
-import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText } from "../item-adapter";
+import { costText, ITEM_FACETS, itemIcon, itemReading, itemRows, weightText, type ItemRow } from "../item-adapter";
 import { useBuilderFeatures } from "../features";
 import { characterFilterOf } from "../model";
 import { XpHint } from "./extras";
 import { CustomItemFlow } from "../../custom-item";
 import { AddButtons, InventoryRows, ItemDetail, useInventoryEditor } from "../../inventory-editor";
-import { Purse } from "../../purse";
-import { openWith } from "../../../../core/currency/ledger";
+import { Amount, Purse } from "../../purse";
+import { ON_HAND, openWith, type Account } from "../../../../core/currency/ledger";
+import { priceAmounts, purchase, type Purchase } from "../../../../core/currency/shop";
+import { formatValue } from "../../../../core/currency/format";
+import { valueOf } from "../../../../core/currency/denominations";
 import { InventoryTable } from "../../sheet-panels";
 
-/** The facet picker over every item. Each row stages a quantity and an Add button writes it. */
-export function ItemPickerSheet({ store, close }: { store: CharacterStore; close: () => void }): ReactNode {
+/**
+ * The facet picker over every item. Each row stages a quantity and an Add button writes it.
+ *
+ * With Shop on, adding also pays: the item's listed value times the quantity, from On hand or
+ * the account picked beside the toggle, by the transaction field's change-making
+ * (`core/currency/shop.ts`), logged as one transaction named after the item. It is off each
+ * time the picker opens, so nothing is charged by accident. A row the account can't cover is
+ * greyed, with its price against the balance. `openingBalance` is the builder's: the payment
+ * changes the opening balance its session holds, as its purse does (`openWith`).
+ */
+export function ItemPickerSheet({
+  store,
+  close,
+  openingBalance,
+}: {
+  store: CharacterStore;
+  close: () => void;
+  openingBalance?: boolean;
+}): ReactNode {
   useStoreVersion(store);
   const index = store.index!;
   const rows = useMemo(() => itemRows(index), [index]);
   const sheet = useSheet();
   const [custom, setCustom] = useState(false);
+  const [shop, setShop] = useState(false);
+  const [payFrom, setPayFrom] = useState(ON_HAND);
+  const accounts = store.resolved?.accounts ?? [];
+  const payer = accounts.find((a) => a.id === payFrom) ?? accounts[0];
+  const deal = (r: ItemRow, quantity: number): Purchase | undefined =>
+    shop && payer && r.value
+      ? purchase(payer.coins, priceAmounts(r.value * quantity), quantity > 1 ? `${r.name} ×${quantity}` : r.name, { account: payer.id, item: { ...r.element, id: r.id } })
+      : undefined;
   const file = (): InventoryFile => store.data.inventory ?? { kind: "inventory", schemaVersion: 1, items: [] };
   const owned: Record<string, number> = {};
   for (const e of file().items) if (e.id) owned[e.id] = (owned[e.id] ?? 0) + (e.quantity ?? 1);
@@ -49,6 +77,24 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
       sourceOf={(r) => r.source?.label ?? r.tag}
       iconOf={(r) => itemIcon(r.element)}
       renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}
+      header={
+        <ShopBar
+          on={shop}
+          onToggle={setShop}
+          accounts={accounts}
+          payer={payer}
+          onPayFrom={setPayFrom}
+        />
+      }
+      stagedNote={(r, quantity) => {
+        if (!shop || !payer) return undefined;
+        const bought = deal(r, quantity);
+        if (!bought) return { text: "Free", tone: "muted" };
+        const price = formatValue(r.value! * quantity).text;
+        return bought.valid
+          ? { text: `Pay ${price}`, tone: "muted" }
+          : { text: `${price}, ${payer.name} has ${formatValue(valueOf(payer.coins)).text}`, tone: "warn", disabled: true };
+      }}
       trailing={
         <button className="dg-fp-custom" onClick={() => setCustom(true)}>
           <Icon name="plus-circle" />
@@ -60,8 +106,12 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
       onAdd={() => {}}
       onStep={() => {}}
       onAddMany={(r, quantity) => {
+        const bought = deal(r, quantity);
+        if (bought && !bought.valid) return;
         let next = file();
         for (let n = 0; n < quantity; n++) next = addInventoryItem(next, r.id, (i) => isStackable(index.get(i)));
+        if (bought?.entry && openingBalance) next = openWith(next, bought.entry);
+        else if (bought?.entry) store.moveCoins(bought.entry);
         store.update("inventory", next);
       }}
       // Reading an item goes one step in, on top of the picker: back is the picker as it was.
@@ -88,6 +138,52 @@ export function ItemPickerSheet({ store, close }: { store: CharacterStore; close
   );
 }
 
+/** The Shop toggle above the item list, and which account pays once there is more than one. */
+function ShopBar({
+  on,
+  onToggle,
+  accounts,
+  payer,
+  onPayFrom,
+}: {
+  on: boolean;
+  onToggle: (on: boolean) => void;
+  accounts: Account[];
+  payer?: Account;
+  onPayFrom: (id: string) => void;
+}): ReactNode {
+  return (
+    <div className={on ? "dg-shop-bar is-on" : "dg-shop-bar"}>
+      <button type="button" className="dg-shop-toggle" role="switch" aria-checked={on} onClick={() => onToggle(!on)}>
+        <Icon name="dg-shop" />
+        <span className="dg-shop-toggle-text">
+          <span className="dg-shop-toggle-label">Shop</span>
+          <span className="dg-shop-toggle-hint">{on ? "Adding pays the listed price" : "Adding is free"}</span>
+        </span>
+        <span className="dg-shop-switch" aria-hidden="true" />
+      </button>
+      {on && payer ? (
+        accounts.length > 1 ? (
+          <label className="dg-shop-payer">
+            <span className="dg-sr-only">Pay from</span>
+            <select className="dropdown" value={payer.id} onChange={(e) => onPayFrom(e.currentTarget.value)}>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {formatValue(valueOf(a.coins)).text}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span className="dg-shop-balance">
+            <Amount amount={formatValue(valueOf(payer.coins))} />
+          </span>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 export function EquipmentSection({
   store,
   character,
@@ -96,7 +192,7 @@ export function EquipmentSection({
   character: ResolvedCharacter;
 }): ReactNode {
   const detail = useDetail();
-  const editor = useInventoryEditor(store);
+  const editor = useInventoryEditor(store, { openingBalance: true });
   if (!store.index) return null;
 
   // The sheet's own purse and add button, in the sheet's order: purse, list, then add. Coins

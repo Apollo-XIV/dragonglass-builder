@@ -75,6 +75,12 @@ export function formatTotal(value: number, currency: CurrencyDef = STANDARD_5E):
   return assemble(pile, currency, { approx: rounded !== value, negative: rounded < 0, value: rounded });
 }
 
+/** A value in the smallest coin, exact: written in the everyday coins, never rounded. An account's balance, a row's amount. */
+export function formatValue(value: number, currency: CurrencyDef = STANDARD_5E): FormattedAmount {
+  const pile = breakInto(Math.abs(value), commonDenominations(currency));
+  return assemble(pile, currency, { approx: false, negative: value < 0, value });
+}
+
 /** A pile of coins as held, exact. Counts are taken as positive; pass `negative` for a debt. */
 export function formatCoins(coins: Coins, currency: CurrencyDef = STANDARD_5E, negative = false): FormattedAmount {
   const pile: Coins = {};

@@ -3364,7 +3364,9 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 .dg-n-chips,
 .dg-n-overview-actions,
 .dg-d-menu-portal,
-.dg-rest {
+.dg-rest,
+.dg-currency,
+.dg-shop-bar {
   /* One spacing scale. Every gap and padding in the layout is one of these. */
   --d-gap: var(--size-4-3);
   --d-gap-tight: var(--size-4-2);
@@ -7554,19 +7556,6 @@ body.is-mobile .dg-ability-stepbar {
   height: 1rem;
   margin-top: 0.1em;
 }
-.dg-layout .dg-currency {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.dg-layout .dg-currency label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1 1 4.5em;
-  min-width: 0;
-}
 
 /* Starting equipment in the builder: a card per source, the rolled gold field. */
 .dg-layout .dg-starting {
@@ -7682,13 +7671,6 @@ body.is-mobile .dg-ability-stepbar {
 }
 .dg-layout .dg-rolled-tail strong {
   font-weight: var(--font-semibold);
-}
-
-/* Polish: the purse's fields shrink to their cell instead of running under the rail. */
-.dg-layout .dg-currency label > input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
 }
 
 /* Item flows: a back link up a flow inside one sheet, the New item menu as a grouped list,
@@ -10911,173 +10893,1005 @@ body.dg-pane-resizing * {
   }
 }
 
+
+/* -- The purse in the details view: one account, no details button, the transfer chips -- */
+
+.dg-purse-head[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dg-purse.is-single .dg-purse-value {
+  font-size: 2.25rem;
+}
+
+/* Without a details button its column is closed until the field opens, and then the confirm grows
+ * into it with the field. The gap before the closed column is taken back from the padding. */
+.dg-purse-controls.no-details {
+  transition:
+    grid-template-columns var(--dg-purse-grow) var(--dg-purse-ease),
+    padding var(--dg-purse-grow) var(--dg-purse-ease);
+}
+
+.dg-purse-controls.no-details:not(.is-open) {
+  grid-template-columns: minmax(0, 1fr) var(--dg-purse-tx-w) 0px;
+  padding-right: calc(var(--d-pad) - var(--d-gap-tight));
+}
+
+.dg-purse .dg-purse-controls.no-details .dg-purse-details {
+  overflow: hidden;
+}
+
+.dg-purse .dg-purse-controls.no-details:not(.is-open) .dg-purse-details {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Temporary: where a transaction can be moved instead, under the open field. It opens with the
+ * field, on the controls' band, so the two read as one control. */
+.dg-purse:has(> .dg-purse-transfer) .dg-purse-controls {
+  border-radius: 0;
+}
+
+.dg-purse-transfer {
+  display: grid;
+  grid-template-rows: 0fr;
+  border-radius: 0 0 calc(var(--d-radius-box) - 2px) calc(var(--d-radius-box) - 2px);
+  background: var(--dg-purse-band);
+  transition: grid-template-rows var(--dg-purse-grow) var(--dg-purse-ease);
+}
+
+.dg-purse-transfer.is-open {
+  grid-template-rows: 1fr;
+}
+
+.dg-purse-transfer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 var(--d-pad);
+}
+
+.dg-purse-transfer.is-open .dg-purse-transfer-inner {
+  padding-bottom: var(--d-gap);
+}
+
+.dg-purse-transfer-label {
+  font-size: var(--d-label);
+  font-weight: var(--font-bold, 700);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.dg-purse .dg-purse-transfer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  height: auto;
+  padding: 0 0.875rem 0 0.625rem;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: var(--dg-purse-well);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transition:
+    background-color var(--dg-purse-fill) ease,
+    color var(--dg-purse-fill) ease;
+  --icon-size: 1rem;
+}
+
+.dg-purse .dg-purse-transfer-chip > .dg-icon {
+  display: flex;
+}
+
+.dg-purse .dg-purse-transfer-chip.is-on {
+  background: var(--d-accent);
+  color: var(--text-on-accent);
+}
+
 /* -- The currency details view ---------------------------------------------- */
 
-/* A first, plain pass (`ui/currency-details.tsx`): stacked sections on the theme's own controls. */
+/* `ui/currency-details.tsx`: the account dropdown, the scoped purse, and the history under it.
+ * Every button rule carries two classes, against Obsidian's fill for a bare button. */
 .dg-currency {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-3);
+  gap: var(--d-gap);
   font-variant-numeric: tabular-nums;
 }
 
-.dg-currency-actions,
-.dg-currency-name,
-.dg-currency-account-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--size-4-2);
+.dg-currency .dg-icon {
+  display: inline-flex;
+}
+
+.dg-currency > .dg-currency-scope > .dg-purse {
+  margin-bottom: 0;
+}
+
+/* Switching accounts is a view change: the new purse fades in rather than reeling. */
+.dg-currency-scope {
+  animation: dg-currency-fade 200ms ease-out both;
+}
+
+@keyframes dg-currency-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 .dg-currency-label {
+  font-size: var(--d-label);
+  font-weight: var(--font-bold, 700);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
 }
 
-.dg-layout .dg-currency-input {
-  flex: 1 1 8rem;
-  min-width: 0;
-  min-height: var(--dg-tap);
+.dg-currency .dg-currency-input {
+  width: 100%;
+  min-height: 2.75rem;
 }
 
-.dg-currency-list {
+/* A 36px rounded square, the inventory's tile: an account's or a category's icon. */
+.dg-currency-tile,
+.dg-acct-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-m);
+  background: var(--d-tile);
+  color: var(--text-muted);
+  --icon-size: 18px;
+}
+
+/* -- The account dropdown: a pill, and a list that opens in the flow -- */
+
+.dg-acct {
   display: flex;
   flex-direction: column;
+  align-items: center;
+}
+
+.dg-acct .dg-acct-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  height: auto;
+  max-width: 100%;
+  padding: 0 0.875rem 0 0.75rem;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+  --icon-size: 1.125rem;
+}
+
+.dg-acct .dg-acct-trigger:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-acct .dg-acct-trigger:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
+}
+
+.dg-acct-trigger-icon {
+  color: var(--d-accent);
+}
+
+.dg-acct-trigger-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-acct-chevron {
+  color: var(--text-muted);
+  transition: transform 200ms var(--dg-purse-ease, ease);
+}
+
+.dg-acct.is-open .dg-acct-chevron {
+  transform: rotate(180deg);
+}
+
+.dg-acct-menu {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  margin-top: 0;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.33, 1, 0.68, 1),
+    margin-top 220ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.dg-acct.is-open .dg-acct-menu {
+  grid-template-rows: 1fr;
+  margin-top: var(--d-gap-tight);
+}
+
+.dg-acct-list {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--d-radius-box);
+  background: var(--d-surface);
+}
+
+.dg-acct-list > li + li {
+  border-top: 1px solid var(--d-border);
+}
+
+.dg-acct .dg-acct-option {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 1.25rem;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.25rem;
+  height: auto;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  text-align: left;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dg-acct .dg-acct-option:hover {
+  background: var(--background-modifier-hover);
+}
+
+.dg-acct .dg-acct-option:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: -2px;
+}
+
+.dg-acct-option.is-selected .dg-acct-name {
+  font-weight: var(--font-semibold, 600);
+}
+
+.dg-acct-option.is-selected .dg-acct-tile {
+  background: color-mix(in srgb, var(--d-accent) 22%, var(--d-tile));
+  color: var(--d-accent);
+}
+
+.dg-acct-option.is-add {
+  grid-template-columns: 36px minmax(0, 1fr);
+  color: var(--d-accent);
+}
+
+.dg-acct-option.is-add .dg-acct-tile {
+  background: transparent;
+  color: var(--d-accent);
+}
+
+.dg-acct-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-acct-balance {
+  font-weight: var(--font-semibold, 600);
+}
+
+.dg-acct-check {
+  display: flex;
+  justify-content: center;
+  color: var(--d-accent);
+  --icon-size: 1.125rem;
+}
+
+/* -- An account's sheet, and making one -- */
+
+.dg-acct-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap);
+}
+
+.dg-acct-tile.is-large {
+  width: 48px;
+  height: 48px;
+  color: var(--d-accent);
+  --icon-size: 24px;
+}
+
+.dg-acct-sheet-balance {
+  display: flex;
+  flex-direction: column;
+  font-size: 1.5rem;
+  font-weight: var(--font-semibold, 600);
+  line-height: 1.2;
+}
+
+.dg-acct-sheet-balance > .dg-muted {
+  font-size: var(--font-ui-small);
+  font-weight: normal;
+}
+
+.dg-acct-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.dg-acct-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-acct-templates,
+.dg-acct-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+}
+
+.dg-currency .dg-acct-template {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  height: auto;
+  padding: 0 0.875rem 0 0.625rem;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-normal);
+  cursor: pointer;
+  --icon-size: 1rem;
+}
+
+.dg-currency .dg-acct-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  --icon-size: 1.25rem;
+}
+
+.dg-currency .dg-acct-template:hover,
+.dg-currency .dg-acct-icon:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-currency .dg-acct-template.is-on,
+.dg-currency .dg-acct-icon.is-on {
+  background: var(--d-accent);
+  color: var(--text-on-accent);
+}
+
+.dg-currency .dg-acct-delete,
+.dg-currency .dg-acct-create {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  --icon-size: 1rem;
+}
+
+/* -- History: its head, the three-way switch, and the views it switches -- */
+
+.dg-currency-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+  margin-top: var(--d-gap-tight);
+}
+
+.dg-currency-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--d-gap);
+}
+
+.dg-currency-history-head > h3 {
+  margin: 0;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-muted);
+}
+
+/* The thumb is one third of the track, slid to the one picked. */
+.dg-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--dg-seg-n, 3), minmax(0, 1fr));
+  flex: 0 1 18rem;
+  padding: 3px;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+}
+
+.dg-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--dg-seg-n, 3));
+  border-radius: var(--d-radius-pill);
+  background: var(--background-primary);
+  box-shadow: 0 1px 3px color-mix(in srgb, #000 18%, transparent);
+  transform: translateX(calc(100% * var(--dg-seg-at, 0)));
+  transition: transform 200ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.dg-seg .dg-seg-option {
+  position: relative;
+  z-index: 1;
+  min-height: calc(2.75rem - 6px);
+  height: auto;
+  padding: 0 0.5rem;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold, 600);
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+.dg-seg .dg-seg-option.is-on {
+  color: var(--text-normal);
+}
+
+.dg-seg .dg-seg-option:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: -2px;
+}
+
+.dg-currency-view {
+  animation: dg-currency-fade 200ms ease-out both;
+}
+
+.dg-currency-view > .dg-empty {
+  padding: var(--d-pad) 0;
+  text-align: center;
+}
+
+/* -- The list: rows on hairlines, not cards -- */
+
+.dg-currency-rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.dg-currency-list > li + li {
-  border-top: 1px solid var(--background-modifier-border);
+.dg-currency-rows > li + li {
+  border-top: 1px solid var(--d-border);
 }
 
-.dg-currency-account {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-  padding: var(--size-4-2) 0;
-}
-
-.dg-currency-account-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-4-3);
-}
-
-.dg-currency-account-head > .dg-currency-name {
-  flex: 1;
-}
-
-.dg-currency-account-name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.dg-currency-balance {
-  font-size: 1.15em;
-  font-weight: 600;
-}
-
-.dg-layout .dg-currency-tx {
+.dg-currency .dg-currency-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px var(--size-4-3);
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
   width: 100%;
+  min-height: 3.5rem;
   height: auto;
-  padding: var(--size-4-2) 0;
-  border: 0;
+  padding: 0.5rem 0.25rem;
+  border: none;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-normal);
-  font-size: var(--font-ui-small);
+  font-size: var(--font-ui-medium);
+  font-weight: normal;
   text-align: left;
   white-space: normal;
+  cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
 }
 
-.dg-currency-tx-main {
+.dg-currency .dg-currency-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.dg-currency .dg-currency-row:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: -2px;
+}
+
+.dg-currency-row-main {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--size-4-2);
+  flex-direction: column;
+  gap: 0.125rem;
   min-width: 0;
+}
+
+.dg-currency-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-medium, 500);
+}
+
+.dg-currency-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-currency-row-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+  white-space: nowrap;
+}
+
+.dg-currency-row-amount {
+  font-weight: var(--font-semibold, 600);
+}
+
+.dg-currency-row-amount[data-tone="gain"] {
+  color: var(--d-heal);
+}
+
+.dg-currency-row-amount[data-tone="spend"] {
+  color: var(--d-hp);
+}
+
+.dg-currency-row-detail {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* Bookkeeping (an account deleted) reads as such: muted, its tile an outline. */
+.dg-currency-row.is-system .dg-currency-row-title,
+.dg-currency-row.is-system .dg-currency-row-amount {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.dg-currency-row.is-system .dg-currency-tile {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--d-border);
+}
+
+/* A row confirmed while the view is open slides in at the top, lit for a moment. */
+.dg-currency-rows > li:has(> .dg-currency-row.is-new) {
+  animation: dg-currency-row-in 320ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+.dg-currency-row.is-new {
+  animation: dg-currency-row-lit 1200ms ease-out both;
+}
+
+@keyframes dg-currency-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem);
+  }
+}
+
+@keyframes dg-currency-row-lit {
+  from {
+    background: color-mix(in srgb, var(--d-accent) 16%, transparent);
+  }
+}
+
+.dg-currency-change {
+  display: inline-flex;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.dg-currency .dg-currency-filter {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  height: auto;
+  margin-bottom: var(--d-gap-tight);
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: color-mix(in srgb, var(--d-accent) 18%, var(--d-tile));
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  --icon-size: 1rem;
+}
+
+.dg-currency-filter-x {
+  color: var(--text-muted);
+}
+
+/* -- A row's reading -- */
+
+.dg-currency-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+  margin: 0;
+}
+
+.dg-currency-facts > div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--d-gap);
+}
+
+.dg-currency-facts dt {
+  color: var(--text-muted);
+}
+
+.dg-currency-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .dg-currency-typed {
   font-family: var(--font-monospace);
 }
 
-.dg-currency-note {
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
+.dg-currency-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--d-gap-tight);
 }
 
-.dg-currency-moves {
+.dg-currency .dg-currency-category {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  height: auto;
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  --icon-size: 1rem;
+}
+
+.dg-currency .dg-currency-category:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-currency .dg-currency-category.is-on {
+  background: var(--d-accent);
+  color: var(--text-on-accent);
+}
+
+/* -- Summary -- */
+
+.dg-currency-summary {
   display: flex;
   flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+.dg-currency-summary-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--d-gap);
+  padding: var(--d-gap-tight) 0.25rem;
+}
+
+.dg-currency-summary-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font-size: 1.375rem;
+  font-weight: var(--font-semibold, 600);
+}
+
+.dg-currency-summary-figure + .dg-currency-summary-figure {
   align-items: flex-end;
 }
 
-.dg-currency-move {
-  display: inline-flex;
-  gap: var(--size-4-1);
-  align-items: baseline;
+.dg-currency-summary-figure[data-tone="spend"] {
+  color: var(--d-hp);
 }
 
-.dg-currency-move-account {
+.dg-currency-summary-figure[data-tone="gain"] {
+  color: var(--d-heal);
+}
+
+.dg-currency-share .dg-currency-row-main {
+  gap: 0.375rem;
+}
+
+.dg-currency-bar {
+  display: block;
+  height: 6px;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+  overflow: hidden;
+}
+
+.dg-currency-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--d-accent);
+  transform-origin: left;
+  animation: dg-currency-bar 420ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+@keyframes dg-currency-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* -- Graph -- */
+
+.dg-currency-graph {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+.dg-currency-graph-head {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0.25rem;
+}
+
+.dg-currency-graph-value {
+  font-size: 1.5rem;
+  font-weight: var(--font-semibold, 600);
+  line-height: 1.2;
+}
+
+.dg-currency-graph-date {
   color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  font-size: var(--font-ui-small);
 }
 
-.dg-currency-change {
-  display: inline-flex;
-  gap: var(--size-4-1);
-  white-space: nowrap;
+.dg-currency-graph-box {
+  width: 100%;
+  min-width: 0;
 }
 
-.dg-currency-tx time {
-  grid-column: 1 / -1;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+.dg-currency-graph-box > svg {
+  display: block;
+  overflow: visible;
+  /* A finger moving across scrubs; one moving down still scrolls the sheet. */
+  touch-action: pan-y;
+  cursor: crosshair;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-.dg-shop-facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--size-4-2) var(--size-4-3);
-  margin: 0;
+.dg-currency-graph-box > svg:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-s);
 }
 
-.dg-shop-facts dt {
-  color: var(--text-muted);
+.dg-graph-grid line {
+  stroke: var(--d-border);
+  stroke-width: 1;
 }
 
-.dg-shop-facts dd {
-  margin: 0;
+.dg-graph-grid text,
+.dg-graph-date {
+  fill: var(--text-muted);
+  font-size: 10px;
+  font-family: var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-graph-date.is-picked {
+  fill: var(--text-normal);
   font-weight: 600;
-  text-align: right;
 }
 
-.dg-shop-facts dd[data-tone="danger"] {
-  color: var(--text-error);
+.dg-graph-area {
+  fill: color-mix(in srgb, var(--d-accent) 14%, transparent);
 }
 
-.dg-shop-price {
+.dg-graph-line {
+  fill: none;
+  stroke: var(--d-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.dg-graph-cursor {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.dg-graph-dot {
+  fill: var(--d-accent);
+  stroke: var(--background-primary);
+  stroke-width: 2;
+  transition: r 120ms ease;
+}
+
+.dg-graph-break {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.dg-currency-caption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* -- The item picker's Shop toggle -- */
+
+.dg-shop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  margin-bottom: var(--d-gap-tight);
+}
+
+.dg-shop-bar .dg-shop-toggle {
+  flex: 1 1 14rem;
   display: flex;
   align-items: center;
-  gap: var(--size-4-3);
-}
-
-.dg-layout .dg-shop-price .dg-currency-input {
-  flex: 1;
+  gap: 0.75rem;
+  min-height: 2.75rem;
   height: auto;
+  padding: 0.375rem 0.75rem;
+  border: none;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+  --icon-size: 1.125rem;
 }
 
-.dg-shop-buy .dg-currency-actions {
-  justify-content: flex-end;
+.dg-shop-bar .dg-shop-toggle > .dg-icon {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.dg-shop-bar.is-on .dg-shop-toggle {
+  background: color-mix(in srgb, var(--d-accent) 16%, var(--d-tile));
+}
+
+.dg-shop-bar.is-on .dg-shop-toggle > .dg-icon {
+  color: var(--d-accent);
+}
+
+.dg-shop-toggle-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dg-shop-toggle-label {
+  font-weight: var(--font-semibold, 600);
+}
+
+.dg-shop-toggle-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-shop-switch {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-surface-sunken);
+  transition: background-color 160ms ease;
+}
+
+.dg-shop-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.25rem - 4px);
+  height: calc(1.25rem - 4px);
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.dg-shop-bar.is-on .dg-shop-switch {
+  background: var(--d-accent);
+}
+
+.dg-shop-bar.is-on .dg-shop-switch::after {
+  background: var(--text-on-accent);
+  transform: translateX(1rem);
+}
+
+.dg-shop-payer > select {
+  min-height: 2.75rem;
+}
+
+.dg-shop-balance {
+  padding: 0 0.5rem;
+  font-weight: var(--font-semibold, 600);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-shop-bar [data-coin="pp"] {
+  --coin: var(--dg-coin-pp, #a3c4d3);
+}
+.dg-shop-bar [data-coin="gp"] {
+  --coin: var(--dg-coin-gp, #f0c02e);
+}
+.dg-shop-bar [data-coin="sp"] {
+  --coin: var(--dg-coin-sp, #b9bec6);
+}
+.dg-shop-bar [data-coin="cp"] {
+  --coin: var(--dg-coin-cp, #df9474);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-currency-scope,
+  .dg-currency-view,
+  .dg-currency-rows > li:has(> .dg-currency-row.is-new),
+  .dg-currency-row.is-new,
+  .dg-currency-bar > span {
+    animation: none;
+  }
+
+  .dg-acct-menu,
+  .dg-acct-chevron,
+  .dg-seg-thumb,
+  .dg-purse-transfer,
+  .dg-purse-controls.no-details,
+  .dg-shop-switch,
+  .dg-shop-switch::after {
+    transition: none;
+  }
 }

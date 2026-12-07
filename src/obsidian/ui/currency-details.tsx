@@ -2,35 +2,44 @@
  * The currency details view, opened from the purse's details button as a sheet: a phone's
  * bottom sheet, the desktop's side panel, so closing it is the way back to the sheet in both.
  *
- * A first, plain pass: one scrolling page of stacked sections, each a component that takes
- * the store and nothing else and depends on none of the others, so any of them can move
- * behind a screen of its own. The rules are `core/currency/` (`ledger.ts` for accounts,
- * `history.ts`, `shop.ts`); every coin that moves goes through `store.moveCoins`, so it is in
- * the log and undone by the log's undo. Making, renaming and deleting an account edit the
- * inventory file and move no money, except the move a delete makes first (`closingMove`).
+ * Top to bottom: the account dropdown (`currency-accounts.tsx`), the purse scoped to what it
+ * picked, and the history of that scope as a list, a spending summary or a balance graph
+ * (`currency-graph.tsx`). All is the scope each time the view opens; with no other accounts
+ * All is On hand, and that is the scope instead.
+ *
+ * Everything shown is derived from the log in `core/currency/history.ts`, and every coin that
+ * moves goes through `store.moveCoins`, so it is in the log and undone by the log's undo. A
+ * row's category is the one thing edited in place (`store.recategorise`): it is a label.
  */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CATEGORIES, categoryOf } from "../../core/currency/categories";
 import { denominations, type Coins } from "../../core/currency/denominations";
-import { describeChange, formatCoins, groupDigits, MINUS } from "../../core/currency/format";
-import { accountNames, formatWhen, historyRows, type HistoryRow } from "../../core/currency/history";
+import { formatValue, groupDigits, MINUS } from "../../core/currency/format";
 import {
-  accountNameError,
-  closeAccount,
-  closingMove,
-  coinsLog,
-  createAccount,
-  renameAccount,
-  type Account,
-} from "../../core/currency/ledger";
-import { parseTransaction, previewTransaction } from "../../core/currency/transaction";
+  accountNames,
+  balancePoints,
+  formatDay,
+  formatTime,
+  formatWhen,
+  isTransfer,
+  ledgerEntries,
+  madeChange,
+  scopedRows,
+  spendingSummary,
+  type LedgerEntry,
+  type Scope,
+  type ScopedRow,
+} from "../../core/currency/history";
+import { coinsLog, ON_HAND, openingValues } from "../../core/currency/ledger";
 import type { CharacterStore } from "../character-store";
-import { Empty, Section } from "./components";
+import { Empty, Icon } from "./components";
 import { useStoreVersion } from "./context";
+import { AccountPicker } from "./currency-accounts";
+import { BalanceGraph } from "./currency-graph";
 import { useHold } from "./narrow/hold";
 import { useSheet } from "./narrow/sheet";
-import { Amount } from "./purse";
-import { useShop } from "./shop";
+import { Amount, Purse } from "./purse";
 
 /** Opens the details view, one sheet from wherever it is called. */
 export function useCurrencyDetails(store: CharacterStore): () => void {
@@ -39,257 +48,207 @@ export function useCurrencyDetails(store: CharacterStore): () => void {
 }
 
 export function CurrencyDetails({ store }: { store: CharacterStore }): ReactNode {
+  useStoreVersion(store);
+  const character = store.resolved;
+  const accounts = character?.accounts ?? [];
+  const hasAccounts = accounts.length > 1;
+  const [picked, setPicked] = useState<Scope>(() => (hasAccounts ? "all" : ON_HAND));
+  if (!character) return null;
+  // An account deleted while picked, or All once it is the same as On hand, falls back.
+  const scope: Scope =
+    picked === "all" ? (hasAccounts ? "all" : ON_HAND) : accounts.some((a) => a.id === picked) ? picked : hasAccounts ? "all" : ON_HAND;
+  const account = scope === "all" ? ON_HAND : scope;
+
   return (
     <div className="dg-currency">
-      <CurrencyActions store={store} />
-      <AccountsSection store={store} />
-      <HistorySection store={store} />
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Header actions
-// ---------------------------------------------------------------------------
-
-export function CurrencyActions({ store }: { store: CharacterStore }): ReactNode {
-  const openShop = useShop(store);
-  return (
-    <div className="dg-currency-actions">
-      <button type="button" className="dg-button" onClick={openShop}>
-        Shop
-      </button>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Accounts
-// ---------------------------------------------------------------------------
-
-export function AccountsSection({ store }: { store: CharacterStore }): ReactNode {
-  useStoreVersion(store);
-  const [naming, setNaming] = useState<string | undefined>();
-  const accounts = store.resolved?.accounts ?? [];
-  const nameError = naming === undefined ? undefined : accountNameError(accounts, naming);
-
-  const create = (): void => {
-    if (naming === undefined || nameError) return;
-    store.update("inventory", createAccount(store.data.inventory, naming, `acct-${globalThis.crypto.randomUUID().slice(0, 8)}`));
-    setNaming(undefined);
-  };
-
-  return (
-    <Section
-      title="Accounts"
-      action={
-        naming === undefined ? (
-          <button type="button" className="dg-button is-quiet" onClick={() => setNaming("")}>
-            New account
-          </button>
-        ) : null
-      }
-    >
-      {naming !== undefined ? (
-        <NameField
-          value={naming}
-          error={nameError}
-          confirm="Create"
-          onChange={setNaming}
-          onConfirm={create}
-          onCancel={() => setNaming(undefined)}
+      <AccountPicker store={store} accounts={accounts} scope={scope} onPick={setPicked} />
+      {/* Switching accounts is a view change, not an update: the purse is a new one, faded in. */}
+      <div key={scope} className="dg-currency-scope">
+        <Purse
+          store={store}
+          character={character}
+          account={account}
+          single={scope !== "all"}
+          transferTo={accounts.filter((a) => a.id !== account)}
         />
-      ) : null}
-      <ul className="dg-currency-list">
-        {accounts.map((a) => (
-          <AccountRow key={a.id} store={store} account={a} accounts={accounts} />
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
-function AccountRow({ store, account, accounts }: { store: CharacterStore; account: Account; accounts: Account[] }): ReactNode {
-  const sheet = useSheet();
-  const [renaming, setRenaming] = useState<string | undefined>();
-  const [text, setText] = useState("");
-  const amount = formatCoins(account.coins);
-  const renameError = renaming === undefined ? undefined : accountNameError(accounts, renaming, account.id);
-  // Another account's own transaction field: the purse's grammar and rule, against this pile.
-  const parse = parseTransaction(text);
-  const { valid } = previewTransaction(account.coins, parse);
-  const apply = (): void => {
-    const { outcome } = previewTransaction(account.coins, parse);
-    if (!valid || !outcome) return;
-    store.moveCoins({ account: account.id, kind: "transaction", change: outcome.change, typed: parse.typed, note: parse.note });
-    setText("");
-  };
-
-  const remove = (): void => {
-    const move = closingMove(account);
-    const close = (): void => {
-      if (move) store.moveCoins(move);
-      store.update("inventory", closeAccount(store.data.inventory, account.id));
-    };
-    if (!move) return close();
-    // Coins never go with it: they move to the on-hand account, as one entry in the history.
-    sheet.open({
-      title: `Delete ${account.name}?`,
-      modal: true,
-      body: () => (
-        <p>
-          {account.name} holds {amount.plain}. Deleting it moves them to On hand, as one transaction you can undo.
-        </p>
-      ),
-      actions: () => (
-        <>
-          <button className="dg-sheet-button" onClick={sheet.close}>
-            Cancel
-          </button>
-          <button
-            className="dg-sheet-button is-destructive"
-            onClick={() => {
-              close();
-              sheet.close();
-            }}
-          >
-            Delete
-          </button>
-        </>
-      ),
-    });
-  };
-
-  return (
-    <li className="dg-currency-account">
-      <div className="dg-currency-account-head">
-        {renaming === undefined ? (
-          <span className="dg-currency-account-name">{account.name}</span>
-        ) : (
-          <NameField
-            value={renaming}
-            error={renameError}
-            confirm="Rename"
-            onChange={setRenaming}
-            onConfirm={() => {
-              if (renameError) return;
-              store.update("inventory", renameAccount(store.data.inventory, account.id, renaming));
-              setRenaming(undefined);
-            }}
-            onCancel={() => setRenaming(undefined)}
-          />
-        )}
-        <span className="dg-currency-balance">
-          <Amount amount={amount} />
-        </span>
       </div>
-      {account.default || renaming !== undefined ? null : (
-        <div className="dg-currency-account-tools">
-          <input
-            className="dg-currency-input"
-            type="text"
-            placeholder="+50g deposit"
-            aria-label={`Transaction for ${account.name}: amounts, then a note`}
-            autoComplete="off"
-            spellCheck={false}
-            value={text}
-            onChange={(e) => setText(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                apply();
-              }
-            }}
-          />
-          <button type="button" className="dg-button" disabled={!valid} onClick={apply}>
-            Apply
-          </button>
-          <button type="button" className="dg-button is-quiet" onClick={() => setRenaming(account.name)}>
-            Rename
-          </button>
-          <button type="button" className="dg-button is-quiet" onClick={remove}>
-            Delete
-          </button>
-        </div>
-      )}
-    </li>
-  );
-}
-
-function NameField({
-  value,
-  error,
-  confirm,
-  onChange,
-  onConfirm,
-  onCancel,
-}: {
-  value: string;
-  error?: string;
-  confirm: string;
-  onChange: (value: string) => void;
-  onConfirm: () => void;
-  onCancel: () => void;
-}): ReactNode {
-  return (
-    <div className="dg-currency-name">
-      <input
-        className="dg-currency-input"
-        type="text"
-        placeholder="Account name"
-        aria-label="Account name"
-        autoFocus
-        value={value}
-        onChange={(e) => onChange(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            onConfirm();
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            onCancel();
-          }
-        }}
-      />
-      <button type="button" className="dg-button" disabled={!!error} onClick={onConfirm}>
-        {confirm}
-      </button>
-      <button type="button" className="dg-button is-quiet" onClick={onCancel}>
-        Cancel
-      </button>
+      <History store={store} scope={scope} />
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Transaction history
+// History
 // ---------------------------------------------------------------------------
 
-export function HistorySection({ store }: { store: CharacterStore }): ReactNode {
-  useStoreVersion(store);
+type View = "list" | "summary" | "graph";
+const VIEWS: { id: View; label: string }[] = [
+  { id: "list", label: "List" },
+  { id: "summary", label: "Summary" },
+  { id: "graph", label: "Graph" },
+];
+
+function History({ store, scope }: { store: CharacterStore; scope: Scope }): ReactNode {
+  const [view, setView] = useState<View>("list");
+  const [category, setCategory] = useState<string | undefined>();
+  const headId = useId();
+  const entries = ledgerEntries(coinsLog(store.data.state));
+  const rows = scopedRows(entries, scope, openingValues(store.data.inventory));
   const names = accountNames(store.resolved?.accounts ?? [], store.data.inventory?.accounts);
-  const rows = historyRows(coinsLog(store.data.state), names);
+
+  // Rows already in the log when the view opened don't slide in; one confirmed since does.
+  const seen = useRef<Set<string> | null>(null);
+  seen.current ??= new Set(entries.map((e) => e.id));
+  useEffect(() => {
+    for (const e of entries) seen.current!.add(e.id);
+  });
+
   return (
-    <Section title="History">
-      {rows.length === 0 ? (
-        <Empty>No transactions yet.</Empty>
+    <section className="dg-currency-history" aria-labelledby={headId}>
+      <div className="dg-currency-history-head">
+        <h3 id={headId}>History</h3>
+        <Segmented value={view} onChange={setView} labelledBy={headId} />
+      </div>
+      <div key={view} className="dg-currency-view">
+        {view === "list" ? (
+          <HistoryList
+            store={store}
+            rows={rows}
+            scope={scope}
+            names={names}
+            fresh={(id) => !seen.current!.has(id)}
+            category={category}
+            onClearCategory={() => setCategory(undefined)}
+          />
+        ) : view === "summary" ? (
+          <Summary
+            rows={rows}
+            scope={scope}
+            onPick={(key) => {
+              setCategory(key);
+              setView("list");
+            }}
+          />
+        ) : (
+          <BalanceGraph points={balancePoints(rows)} />
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** A three-way switch whose thumb slides to the one picked. */
+function Segmented({ value, onChange, labelledBy }: { value: View; onChange: (view: View) => void; labelledBy: string }): ReactNode {
+  const at = VIEWS.findIndex((v) => v.id === value);
+  return (
+    <div className="dg-seg" role="tablist" aria-labelledby={labelledBy} style={{ "--dg-seg-at": at, "--dg-seg-n": VIEWS.length } as CSSProperties}>
+      <span className="dg-seg-thumb" aria-hidden="true" />
+      {VIEWS.map((v) => (
+        <button
+          key={v.id}
+          type="button"
+          role="tab"
+          aria-selected={v.id === value}
+          className={v.id === value ? "dg-seg-option is-on" : "dg-seg-option"}
+          onClick={() => onChange(v.id)}
+        >
+          {v.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function HistoryList({
+  store,
+  rows,
+  scope,
+  names,
+  fresh,
+  category,
+  onClearCategory,
+}: {
+  store: CharacterStore;
+  rows: ScopedRow[];
+  scope: Scope;
+  names: Record<string, string>;
+  fresh: (id: string) => boolean;
+  category?: string;
+  onClearCategory: () => void;
+}): ReactNode {
+  const shown = [...rows].reverse().filter((r) => !category || r.entry.category === category);
+  return (
+    <>
+      {category ? (
+        <button type="button" className="dg-currency-filter" onClick={onClearCategory}>
+          <Icon name={`dg-category-${category}`} />
+          {categoryOf(category).name}
+          <Icon name="x" className="dg-currency-filter-x" />
+          <span className="dg-sr-only">, show every category</span>
+        </button>
+      ) : null}
+      {shown.length === 0 ? (
+        <Empty>{category ? "Nothing in this category here yet." : "Spend or earn something and it shows up here."}</Empty>
       ) : (
-        <ol className="dg-currency-list">
-          {rows.map((row) => (
-            <HistoryItem key={row.id} row={row} />
+        <ol className="dg-currency-rows">
+          {shown.map((row) => (
+            <HistoryRow key={row.entry.id} store={store} row={row} scope={scope} names={names} fresh={fresh(row.entry.id)} />
           ))}
         </ol>
       )}
-    </Section>
+    </>
   );
 }
 
-function HistoryItem({ row }: { row: HistoryRow }): ReactNode {
-  const [when, setWhen] = useState(false);
-  const toggle = (): void => setWhen((w) => !w);
-  // Hold reads, as everywhere: here it shows when it happened. A right-click is the desktop's hold.
-  const { handlers } = useHold({ onHold: toggle, className: "dg-currency-tx" });
-  const shared = row.moves.length > 1 || row.moves[0].account !== "On hand";
+/** A row's title: its note, or what it was when it has none. */
+function titleOf(entry: LedgerEntry, names: Record<string, string>): string {
+  if (entry.note) return entry.note;
+  if (entry.kind === "adjustment") return "Coins adjusted";
+  if (entry.to) return `To ${names[entry.to] ?? entry.to}`;
+  return (entry.effects[entry.account] ?? 0) >= 0 ? "Received" : "Paid";
+}
+
+function HistoryRow({
+  store,
+  row,
+  scope,
+  names,
+  fresh,
+}: {
+  store: CharacterStore;
+  row: ScopedRow;
+  scope: Scope;
+  names: Record<string, string>;
+  fresh: boolean;
+}): ReactNode {
+  const sheet = useSheet();
+  const { entry, amount, balance } = row;
+  const transfer = isTransfer(entry);
+  const title = titleOf(entry, names);
+  const read = (): void => sheet.open({ title, body: () => <EntrySheet store={store} id={entry.id} /> });
+  const className = ["dg-currency-row", entry.origin === "system" ? "is-system" : "", fresh ? "is-new" : ""].filter(Boolean).join(" ");
+  // Hold reads, as everywhere; with nothing else for a tap to do, a tap reads too.
+  const { handlers } = useHold({ onTap: read, onHold: read, className });
+  const route = transfer ? `${names[entry.account] ?? entry.account} → ${names[entry.to!] ?? entry.to}` : names[entry.account] ?? entry.account;
+
+  // In All a move nets to nothing, so it shows what moved, unsigned; inside an account it is signed but neutral.
+  const moved = Math.abs(entry.effects[entry.account] ?? 0);
+  const value =
+    scope === "all" && transfer ? (
+      <Amount amount={formatValue(moved)} still sign="⇄ " />
+    ) : (
+      <Amount amount={formatValue(Math.abs(amount))} still sign={amount > 0 ? "+" : amount < 0 ? MINUS : ""} />
+    );
+  const tone = transfer ? "neutral" : amount > 0 ? "gain" : amount < 0 ? "spend" : "neutral";
+  const detail =
+    scope !== "all" ? (
+      <Amount amount={formatValue(balance)} still />
+    ) : madeChange(entry.coins) ? (
+      <CoinChange change={entry.coins} />
+    ) : (
+      route
+    );
+
   return (
     <li>
       <button
@@ -297,44 +256,138 @@ function HistoryItem({ row }: { row: HistoryRow }): ReactNode {
         {...handlers}
         onContextMenu={(e) => {
           e.preventDefault();
-          toggle();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            toggle();
-          }
+          read();
         }}
       >
-        <span className="dg-sr-only">{row.plain}</span>
-        <span className="dg-currency-tx-main" aria-hidden="true">
-          <span className="dg-currency-typed">{row.typed}</span>
-          {row.note ? <span className="dg-currency-note">{row.note}</span> : null}
+        <span className="dg-currency-tile">
+          <Icon name={`dg-category-${entry.category}`} />
         </span>
-        <span className="dg-currency-moves" aria-hidden="true">
-          {row.moves.map((m) => (
-            <span key={m.account} className="dg-currency-move">
-              {shared ? <span className="dg-currency-move-account">{m.account}</span> : null}
-              <CoinChange change={m.change} />
-            </span>
-          ))}
+        <span className="dg-currency-row-main">
+          <span className="dg-currency-row-title">{title}</span>
+          <span className="dg-currency-row-sub">
+            {formatDay(entry.t)} · {formatTime(entry.t)} · {categoryOf(entry.category).name}
+          </span>
         </span>
-        {when ? <time dateTime={row.t}>{formatWhen(row.t)}</time> : null}
+        <span className="dg-currency-row-end">
+          <span className="dg-currency-row-amount" data-tone={tone}>
+            {value}
+          </span>
+          <span className="dg-currency-row-detail">{detail}</span>
+        </span>
       </button>
     </li>
   );
 }
 
-/** A signed change, coin by coin, largest first, each letter tinted by its metal: `−1G +3S`. */
+/**
+ * One entry, read from the store so a change of category shows at once: when, what was typed,
+ * the coins, the accounts, and the category with a way to change it. Undo stays the log's.
+ */
+function EntrySheet({ store, id }: { store: CharacterStore; id: string }): ReactNode {
+  useStoreVersion(store);
+  const labelId = useId();
+  const entry = ledgerEntries(coinsLog(store.data.state)).find((e) => e.id === id);
+  if (!entry) return <p className="dg-muted">This entry has been undone.</p>;
+  const names = accountNames(store.resolved?.accounts ?? [], store.data.inventory?.accounts);
+  const facts: [string, ReactNode][] = [
+    ["When", formatWhen(entry.t)],
+    ...(entry.note ? [["Note", entry.note] as [string, ReactNode]] : []),
+    ...(entry.typed ? [["Typed", <span className="dg-currency-typed">{entry.typed}</span>] as [string, ReactNode]] : []),
+    ["Coins", <CoinChange change={entry.coins} />],
+    ["Account", entry.to ? `${names[entry.account] ?? entry.account} → ${names[entry.to] ?? entry.to}` : names[entry.account] ?? entry.account],
+  ];
+  return (
+    <div className="dg-currency dg-currency-entry">
+      <dl className="dg-currency-facts">
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div id={labelId} className="dg-currency-label">
+        Category
+      </div>
+      <div className="dg-currency-categories" role="radiogroup" aria-labelledby={labelId}>
+        {CATEGORIES.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            role="radio"
+            aria-checked={entry.category === c.key}
+            className={entry.category === c.key ? "dg-currency-category is-on" : "dg-currency-category"}
+            onClick={() => store.recategorise(entry.id, c.key)}
+          >
+            <Icon name={`dg-category-${c.key}`} />
+            {c.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Summary
+// ---------------------------------------------------------------------------
+
+function Summary({ rows, scope, onPick }: { rows: ScopedRow[]; scope: Scope; onPick: (category: string) => void }): ReactNode {
+  const summary = spendingSummary(rows);
+  const largest = summary.categories[0]?.amount ?? 0;
+  return (
+    <div className="dg-currency-summary">
+      <div className="dg-currency-summary-head">
+        <div className="dg-currency-summary-figure" data-tone="spend">
+          <span className="dg-currency-label">Spent</span>
+          <Amount amount={formatValue(summary.spent)} still />
+        </div>
+        <div className="dg-currency-summary-figure" data-tone="gain">
+          <span className="dg-currency-label">Earned</span>
+          <Amount amount={formatValue(summary.earned)} still />
+        </div>
+      </div>
+      {summary.categories.length === 0 ? (
+        <Empty>{scope === "all" ? "No spending yet." : "No spending from this account yet."}</Empty>
+      ) : (
+        <ul className="dg-currency-rows">
+          {summary.categories.map((c) => (
+            <li key={c.key}>
+              <button type="button" className="dg-currency-row dg-currency-share" onClick={() => onPick(c.key)}>
+                <span className="dg-currency-tile">
+                  <Icon name={`dg-category-${c.key}`} />
+                </span>
+                <span className="dg-currency-row-main">
+                  <span className="dg-currency-row-title">{categoryOf(c.key).name}</span>
+                  <span className="dg-currency-bar" aria-hidden="true">
+                    <span style={{ width: `${(c.amount / largest) * 100}%` }} />
+                  </span>
+                </span>
+                <span className="dg-currency-row-end">
+                  <span className="dg-currency-row-amount">
+                    <Amount amount={formatValue(c.amount)} still />
+                  </span>
+                  <span className="dg-currency-row-detail">{Math.round(c.share * 100)}%</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A signed change, coin by coin, largest first, each letter tinted by its metal: `−13G +5S`. */
 function CoinChange({ change }: { change: Coins }): ReactNode {
   const parts = denominations().filter((d) => change[d.key]);
-  if (!parts.length) return <span className="dg-muted">{describeChange(change)}</span>;
+  if (!parts.length) return <span className="dg-muted">Nothing</span>;
   return (
     <span className="dg-currency-change">
       {parts.map((d) => {
         const n = change[d.key]!;
         return (
-          <span key={d.key} className="dg-amount-part" data-coin={d.key} data-sign={n > 0 ? "gain" : "spend"}>
+          <span key={d.key} className="dg-amount-part" data-coin={d.key}>
             {n > 0 ? "+" : MINUS}
             {groupDigits(n)}
             <span className="dg-amount-letter">{d.letter}</span>

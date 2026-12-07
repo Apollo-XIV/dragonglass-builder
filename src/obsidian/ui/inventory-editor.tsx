@@ -74,7 +74,11 @@ export interface InventoryEditor {
   openDetail: (uid: string) => void;
 }
 
-export function useInventoryEditor(store: CharacterStore): InventoryEditor {
+/**
+ * `openingBalance`: what the picker's Shop toggle pays changes the opening balance rather than
+ * the log, as the builder's purse does, so it is held and discarded with the session.
+ */
+export function useInventoryEditor(store: CharacterStore, { openingBalance = false }: { openingBalance?: boolean } = {}): InventoryEditor {
   const sheet = useSheet();
   const file = (): InventoryFile => store.data.inventory ?? emptyFile();
   const write = (next: InventoryFile): void => store.update("inventory", next);
@@ -93,7 +97,7 @@ export function useInventoryEditor(store: CharacterStore): InventoryEditor {
       sheet.open({
         title: "Add items",
         tall: true,
-        body: () => <ItemPickerSheet store={store} close={sheet.close} />,
+        body: () => <ItemPickerSheet store={store} close={sheet.close} openingBalance={openingBalance} />,
       }),
     openDetail: (uid) =>
       sheet.open({

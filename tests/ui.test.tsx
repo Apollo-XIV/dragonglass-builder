@@ -24,8 +24,7 @@ import { CustomItemFlow } from "../src/obsidian/ui/custom-item";
 import { ItemDetail } from "../src/obsidian/ui/inventory-editor";
 import { InventoryPanel } from "../src/obsidian/ui/sheet-panels";
 import { CurrencyDetails } from "../src/obsidian/ui/currency-details";
-import { PurchaseSheet } from "../src/obsidian/ui/shop";
-import { itemRows } from "../src/obsidian/ui/builder/item-adapter";
+import { ItemPickerSheet } from "../src/obsidian/ui/builder/sections/collections";
 import { DesktopBuilder } from "../src/obsidian/ui/desktop/DesktopBuilder";
 import { CharacterApp } from "../src/obsidian/ui/CharacterApp";
 import { NarrowRoot, NARROW_FEATURES } from "../src/obsidian/ui/narrow/NarrowRoot";
@@ -416,33 +415,48 @@ describe("panel dispatch by file kind", () => {
     expect(html).toContain("Electrum pieces");
   });
 
-  it("renders the currency details: shop, accounts and the history newest first", () => {
+  it("renders the currency details: All with its accounts, the scoped purse, and the history newest first", () => {
     const banked = makeStore({
-      inventory: { ...inventory, accounts: [{ id: "bank", name: "Bank", currency: { gp: 100 } }] },
+      inventory: { ...inventory, accounts: [{ id: "bank", name: "Bank", icon: "bank", currency: { gp: 100 } }] },
       state: {
         ...state,
         events: [
           ...state.events,
-          { t: "2026-12-05T12:00:00Z", type: "coins", id: "c1", account: "on-hand", change: { gp: -1, sp: 3 }, kind: "transaction", typed: "\u22127S", note: "rooms" },
+          { t: "2026-12-05T12:00:00Z", type: "coins", id: "c1", account: "on-hand", change: { gp: -1, sp: 3 }, kind: "transaction", typed: "\u22127S", note: "rooms", category: "lodging" },
           { t: "2026-12-05T13:00:00Z", type: "coins", id: "c2", account: "on-hand", change: { cp: 4 }, kind: "adjustment" },
+          { t: "2026-12-05T14:00:00Z", type: "coins", id: "c3", account: "on-hand", to: "bank", change: { gp: -5 }, kind: "transaction", typed: "\u22125G", origin: "transfer", category: "transfer" },
         ],
       },
     });
     const html = render(createElement(CurrencyDetails, { store: banked }), banked);
-    expect(html).toContain("Shop");
+    // All is the default, and lists itself, On hand, the bank and a way to add another.
+    expect(html).toContain("All accounts");
     expect(html).toContain("Bank");
-    expect(html).toContain("100 gp");
-    expect(html.indexOf("Adjusted")).toBeLessThan(html.indexOf("rooms"));
-    expect(html).toContain("\u22127S, rooms: On hand \u22121 gp, +3 sp");
+    expect(html).toContain("All accts.");
+    expect(html).not.toContain("Shop");
+    // Newest first: the move, the adjustment, the rooms with their change made.
+    expect(html.indexOf("To Bank")).toBeLessThan(html.indexOf("Coins adjusted"));
+    expect(html.indexOf("Coins adjusted")).toBeLessThan(html.indexOf("rooms"));
+    expect(html).toContain("Lodging");
+    // In All a move nets to nothing: it shows what moved, unsigned, and its route.
+    expect(html).toContain("\u21c4 ");
+    expect(html).toContain("On hand \u2192 Bank");
   });
 
-  it("prices a purchase and refuses one the purse can't cover", () => {
-    const row = itemRows(store.index!).find((r) => (r.value ?? 0) > 0)!;
-    const priced = render(createElement(PurchaseSheet, { store, row, close: () => {} }), store);
-    expect(priced).toContain("Market value");
-    const broke = makeStore({ inventory: { ...inventory, currency: {} } });
-    const refused = render(createElement(PurchaseSheet, { store: broke, row, close: () => {} }), broke);
-    expect(refused).toMatch(/<button[^>]*disabled=""[^>]*>Buy<\/button>/);
+  it("renders the currency details as On hand alone when there are no other accounts", () => {
+    const html = render(createElement(CurrencyDetails, { store }), store);
+    expect(html).not.toContain("All accounts");
+    expect(html).toContain("is-single");
+    // 15 gp and 4 sp: 19 coins, at fifty to the pound.
+    expect(html).toContain("19 coins · 0.38 lb");
+    expect(html).toContain("Spend or earn something and it shows up here.");
+  });
+
+  it("puts a Shop toggle in the item picker, off to begin with", () => {
+    const html = render(createElement(ItemPickerSheet, { store, close: () => {} }), store);
+    expect(html).toContain("Shop");
+    expect(html).toContain('aria-checked="false"');
+    expect(html).toContain("Adding is free");
   });
 
   it("renders spell slots and the spellbook", () => {

@@ -295,7 +295,7 @@ export function applyEvent(live: LiveState, ev: StateEvent, rules: FoldRules): v
       break;
     case "coins":
       live.coins[ev.account] = addCoins(live.coins[ev.account] ?? {}, ev.change);
-      if (ev.to) live.coins[ev.to] = addCoins(live.coins[ev.to] ?? {}, negateCoins(ev.change));
+      if (ev.to) live.coins[ev.to] = addCoins(live.coins[ev.to] ?? {}, ev.received ?? negateCoins(ev.change));
       break;
     default: {
       // An unrecognised event is kept in the log and ignored here, so a file written

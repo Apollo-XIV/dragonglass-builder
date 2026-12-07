@@ -1,0 +1,11 @@
+{
+  "$comment": "The guesser's keywords: a whole word in a transaction's note, lowercased, names its category. Editing this never rewrites history, since a category is stored on the entry when it is made. Keys are core/currency/categories.ts's.",
+  "income": ["reward", "rewards", "loot", "looted", "sold", "sell", "sale", "bounty", "wage", "wages", "salary", "found", "treasure", "hoard", "prize", "winnings", "won", "commission", "ransom"],
+  "weapons": ["sword", "longsword", "shortsword", "greatsword", "dagger", "axe", "greataxe", "handaxe", "bow", "longbow", "shortbow", "crossbow", "arrows", "bolts", "mace", "spear", "javelin", "halberd", "rapier", "scimitar", "hammer", "warhammer", "maul", "flail", "whip", "sling", "weapon", "weapons", "ammo", "ammunition"],
+  "armour": ["armour", "armor", "shield", "helmet", "helm", "mail", "plate", "breastplate", "leather", "chainmail", "gauntlets"],
+  "gear": ["rope", "torch", "torches", "lantern", "oil", "pack", "backpack", "bedroll", "tent", "kit", "tools", "pick", "shovel", "chalk", "candle", "candles", "flask", "vial", "potion", "potions", "scroll", "ink", "paper", "parchment", "book", "map", "clothes", "cloak", "boots", "gear", "supplies", "component", "components"],
+  "food": ["ale", "beer", "wine", "mead", "drink", "drinks", "round", "rounds", "supper", "dinner", "lunch", "breakfast", "meal", "meals", "food", "rations", "bread", "cheese", "feast", "tavern", "pie", "stew"],
+  "lodging": ["room", "rooms", "stay", "night", "nights", "inn", "lodging", "lodgings", "board", "bed", "rent", "stable", "stabling"],
+  "travel": ["ferry", "passage", "toll", "tolls", "coach", "carriage", "cart", "horse", "pony", "mule", "ship", "boat", "fare", "travel", "caravan", "guide", "teleport", "teleportation"],
+  "services": ["repair", "repairs", "hire", "hired", "hireling", "hirelings", "bribe", "bribes", "healer", "healing", "cure", "spell", "spellcasting", "scribe", "messenger", "smith", "blacksmith", "tithe", "donation", "tax", "taxes", "fine", "fines", "lessons", "training", "identify"]
+}

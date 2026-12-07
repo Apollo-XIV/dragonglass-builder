@@ -16,10 +16,12 @@
  * transaction field's transactions both come through it.
  */
 
-import type { InventoryFile, StateEvent } from "../types";
+import type { InventoryFile, StateEvent, StateFile } from "../types";
 import { nowIso } from "../state/fold";
 import { STANDARD_5E, addCoins, isEmptyCoins, negateCoins, valueOf, type Coins, type CurrencyDef } from "./denominations";
 import { MINUS, formatCoins } from "./format";
+import { guessCategory } from "./categories";
+import { simulateTransaction, writeAmounts, type TxAmount, type TxOutcome } from "./transaction";
 
 /** The default account's id: the coins on the character's person. */
 export const ON_HAND = "on-hand";
@@ -27,6 +29,8 @@ export const ON_HAND = "on-hand";
 export interface Account {
   id: string;
   name: string;
+  /** Its icon's role, drawn as `dg-account-${icon}`. */
+  icon: string;
   /** What it holds now: the opening pile and every change since. Never below zero in any coin. */
   coins: Coins;
   /** The on-hand account. Exactly one per character. */
@@ -46,13 +50,27 @@ export interface CoinsEntry {
   note?: string;
   /** Moves `change`'s negation into this account: `change` is what leaves `account`. */
   to?: string;
+  /** What arrives in `to`, when it isn't `change`'s negation (a transfer that made change). */
+  received?: Coins;
+  /** Guessed from the note and the sign when not given (`guessCategory`). */
+  category?: string;
+  origin?: CoinsEvent["origin"];
+  /** The item a purchase was for. */
+  item?: string;
 }
 
 /** The one way a balance changes: an event carrying the change, for `store.appendEvents`. */
 export function coinsEvent(entry: CoinsEntry, at = nowIso()): CoinsEvent {
-  const change: Record<string, number> = {};
-  for (const [key, n] of Object.entries(entry.change)) if (n) change[key] = n;
+  const clean = (coins: Coins): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const [key, n] of Object.entries(coins)) if (n) out[key] = n;
+    return out;
+  };
+  const change = clean(entry.change);
   const note = entry.note?.trim();
+  // A category is decided once, here, so a later change to the guesser never rewrites history.
+  const category = entry.category ?? (entry.to ? "transfer" : guessCategory(note, valueOf(change)));
+  const origin = entry.origin ?? (entry.to ? "transfer" : "typed");
   return {
     t: at,
     type: "coins",
@@ -63,6 +81,10 @@ export function coinsEvent(entry: CoinsEntry, at = nowIso()): CoinsEvent {
     ...(entry.typed ? { typed: entry.typed } : {}),
     ...(note ? { note } : {}),
     ...(entry.to ? { to: entry.to } : {}),
+    ...(entry.to && entry.received ? { received: clean(entry.received) } : {}),
+    category,
+    origin,
+    ...(entry.item ? { item: entry.item } : {}),
   };
 }
 
@@ -101,16 +123,17 @@ export function adjustmentEvent(denomination: string, from: number, to: number, 
  */
 export function accountsOf(inventory: InventoryFile | undefined, changes: Record<string, Coins> = {}): Account[] {
   const opened = [
-    { id: ON_HAND, name: "On hand", coins: (inventory?.currency ?? {}) as Coins, closed: false },
+    { id: ON_HAND, name: "On hand", icon: ON_HAND, coins: (inventory?.currency ?? {}) as Coins, closed: false },
     ...(inventory?.accounts ?? [])
       .filter((a) => a.id !== ON_HAND)
-      .map((a) => ({ id: a.id, name: a.name, coins: (a.currency ?? {}) as Coins, closed: !!a.closed })),
+      .map((a) => ({ id: a.id, name: a.name, icon: a.icon ?? "pouch", coins: (a.currency ?? {}) as Coins, closed: !!a.closed })),
   ];
-  for (const id of Object.keys(changes)) if (!opened.some((a) => a.id === id)) opened.push({ id, name: id, coins: {}, closed: true });
+  for (const id of Object.keys(changes)) if (!opened.some((a) => a.id === id)) opened.push({ id, name: id, icon: "pouch", coins: {}, closed: true });
   return opened
     .map((a) => ({
       id: a.id,
       name: a.name,
+      icon: a.icon,
       coins: floorAtZero(addCoins(a.coins, changes[a.id] ?? {})),
       default: a.id === ON_HAND,
       closed: a.closed,
@@ -130,9 +153,9 @@ export function accountNameError(accounts: Account[], name: string, except?: str
 const emptyInventory = (): InventoryFile => ({ kind: "inventory", schemaVersion: 1, items: [] });
 
 /** A new, empty account. The id is the caller's, so this stays pure. */
-export function createAccount(inventory: InventoryFile | undefined, name: string, id: string): InventoryFile {
+export function createAccount(inventory: InventoryFile | undefined, name: string, id: string, icon?: string): InventoryFile {
   const file = inventory ?? emptyInventory();
-  return { ...file, accounts: [...(file.accounts ?? []), { id, name: name.trim() }] };
+  return { ...file, accounts: [...(file.accounts ?? []), { id, name: name.trim(), ...(icon ? { icon } : {}) }] };
 }
 
 /** Renames an account. The on-hand account isn't in the file's list, and keeps its name. */
@@ -140,6 +163,23 @@ export function renameAccount(inventory: InventoryFile | undefined, id: string, 
   const file = inventory ?? emptyInventory();
   return { ...file, accounts: (file.accounts ?? []).map((a) => (a.id === id ? { ...a, name: name.trim() } : a)) };
 }
+
+/** Gives an account another icon. The on-hand account keeps its own. */
+export function setAccountIcon(inventory: InventoryFile | undefined, id: string, icon: string): InventoryFile {
+  const file = inventory ?? emptyInventory();
+  return { ...file, accounts: (file.accounts ?? []).map((a) => (a.id === id ? { ...a, icon } : a)) };
+}
+
+/** Where a new account can start: a name and an icon to edit, not a kind of account. */
+export const ACCOUNT_TEMPLATES: { name: string; icon: string }[] = [
+  { name: "Pouch", icon: "pouch" },
+  { name: "Bank", icon: "bank" },
+  { name: "Vault", icon: "vault" },
+  { name: "Guild stash", icon: "stash" },
+];
+
+/** The icons an account can be given, by role. The on-hand account's own isn't one of them. */
+export const ACCOUNT_ICONS = ["pouch", "bank", "vault", "stash", "chest", "coins", "gem", "scroll"];
 
 /**
  * Deletes an account by marking it closed. Its coins must have left it first
@@ -164,7 +204,56 @@ export function closingMove(account: Account): CoinsEntry | undefined {
     change: negateCoins(account.coins),
     typed: `${MINUS}${formatCoins(account.coins).text}`,
     note: `${account.name} deleted`,
+    category: "transfer",
+    origin: "system",
   };
+}
+
+/**
+ * A move between accounts (temporary: the details view picks the target with chips until a
+ * way of typing one is settled). The amounts are taken as moved whatever their signs: `from`
+ * pays them with the transaction field's change-making, and `to` receives them as typed, so
+ * moving 7S out of a purse of gold breaks a gold piece there and lands seven silver here.
+ */
+export function transferPreview(
+  from: Account,
+  amounts: TxAmount[],
+  to: string,
+  note?: string,
+  currency: CurrencyDef = STANDARD_5E,
+): { outcome?: TxOutcome; valid: boolean; entry?: CoinsEntry } {
+  const moved = amounts.filter((a) => a.value > 0).map((a): TxAmount => ({ ...a, sign: -1 }));
+  if (!moved.length || to === from.id) return { valid: false };
+  const outcome = simulateTransaction(from.coins, moved, currency);
+  if (!outcome.affordable) return { outcome, valid: false };
+  const received = moved.reduce<Coins>((sum, a) => addCoins(sum, a.coins), {});
+  return {
+    outcome,
+    valid: true,
+    entry: { account: from.id, to, kind: "transaction", change: outcome.change, received, typed: writeAmounts(moved), note, category: "transfer", origin: "transfer" },
+  };
+}
+
+/**
+ * The state file with one coins event's category changed: the history's correction of a guess.
+ * A category is a label, not something the fold reads, so it is changed where it stands, in the
+ * live log or an archived run, rather than appended as an event an undo would take back.
+ */
+export function withCategory(state: StateFile, id: string, category: string): StateFile {
+  const relabel = (events: StateEvent[]): StateEvent[] =>
+    events.map((e) => (e.type === "coins" && e.id === id ? { ...e, category } : e));
+  return {
+    ...state,
+    events: relabel(state.events),
+    ...(state.archive ? { archive: state.archive.map((run) => ({ ...run, events: relabel(run.events) })) } : {}),
+  };
+}
+
+/** What each account opened with, in the smallest coin, by id: where every running balance starts. */
+export function openingValues(inventory: InventoryFile | undefined, currency: CurrencyDef = STANDARD_5E): Record<string, number> {
+  const out: Record<string, number> = { [ON_HAND]: valueOf((inventory?.currency ?? {}) as Coins, currency) };
+  for (const a of inventory?.accounts ?? []) if (a.id !== ON_HAND) out[a.id] = valueOf((a.currency ?? {}) as Coins, currency);
+  return out;
 }
 
 /**

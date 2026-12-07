@@ -962,6 +962,17 @@ export type StateEvent =
        * negation arrives here, in the one event, so one undo puts both back.
        */
       to?: string;
+      /**
+       * What arrives in `to`, when it isn't `change`'s negation: a transfer pays from `account`
+       * with change made there, and `to` receives the amounts as typed.
+       */
+      received?: Record<string, number>;
+      /** The history's category key (`core/currency/categories.ts`), decided when it was made. */
+      category?: string;
+      /** Where it came from: typed in a field, a purchase, a move between accounts, or bookkeeping. */
+      origin?: "typed" | "shop" | "transfer" | "system";
+      /** The item a purchase was for, by element id. */
+      item?: string;
     };
 
 /**
@@ -1052,6 +1063,8 @@ export interface InventoryFile extends CharacterFile {
 export interface InventoryAccount {
   id: string;
   name: string;
+  /** Its icon's role (`dg-account-${icon}`): `bank`, `pouch`. */
+  icon?: string;
   currency?: Record<string, number>;
   /**
    * Deleted. Kept in the file, so the log's changes still have the account to land in: undoing
