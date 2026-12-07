@@ -92,11 +92,16 @@ export function addCoins(a: Coins, b: Coins): Coins {
   return out;
 }
 
+/** Every count's sign flipped, dropping zeros. */
+export function negateCoins(coins: Coins): Coins {
+  const out: Coins = {};
+  for (const [key, n] of Object.entries(coins)) if (n) out[key] = -n;
+  return out;
+}
+
 /** `after − before`, by denomination, dropping zeros. */
 export function diffCoins(after: Coins, before: Coins): Coins {
-  const negated: Coins = {};
-  for (const [key, n] of Object.entries(before)) negated[key] = -(n ?? 0);
-  return addCoins(after, negated);
+  return addCoins(after, negateCoins(before));
 }
 
 export function isEmptyCoins(coins: Coins): boolean {

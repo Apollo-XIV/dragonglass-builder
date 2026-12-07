@@ -11,7 +11,7 @@
 
 import type { Checkpoint, StateEvent, StateFile } from "../types";
 import { restoredOn, type ResolvedRecharge } from "./recharge";
-import { addCoins, type Coins } from "../currency/denominations";
+import { addCoins, negateCoins, type Coins } from "../currency/denominations";
 import { describeChange } from "../currency/format";
 
 /** A spendable pool, addressed by its canonical key. */
@@ -295,6 +295,7 @@ export function applyEvent(live: LiveState, ev: StateEvent, rules: FoldRules): v
       break;
     case "coins":
       live.coins[ev.account] = addCoins(live.coins[ev.account] ?? {}, ev.change);
+      if (ev.to) live.coins[ev.to] = addCoins(live.coins[ev.to] ?? {}, negateCoins(ev.change));
       break;
     default: {
       // An unrecognised event is kept in the log and ignored here, so a file written

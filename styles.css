@@ -1783,7 +1783,8 @@
  * (spec 3.7). A spell level carries its own, since a hover card is portalled
  * outside the layout. */
 .dg-layout .dg-sr-only,
-.dg-spell-level .dg-sr-only {
+.dg-spell-level .dg-sr-only,
+.dg-currency .dg-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -10163,7 +10164,16 @@ body.dg-pane-resizing * {
 /* The metal tints are the purse's only fixed colours, named so they are easy to tune. A light
  * theme gets deeper metals, so a subscript letter stays readable on a pale surface. Everything
  * else is the design scale's, so the purse follows the theme. The timings match
- * `ui/purse-motion.ts`, which works out the rolls from them. */
+ * `ui/purse-motion.ts`, which works out the rolls from them. The currency details view
+ * (`.dg-currency`) takes the same tints. */
+.dg-currency {
+  --dg-coin-pp: #a3c4d3;
+  --dg-coin-gp: #f0c02e;
+  --dg-coin-ep: #cfc58c;
+  --dg-coin-sp: #b9bec6;
+  --dg-coin-cp: #df9474;
+}
+
 .dg-purse {
   --dg-coin-pp: #a3c4d3;
   --dg-coin-gp: #f0c02e;
@@ -10187,7 +10197,8 @@ body.dg-pane-resizing * {
   --dg-purse-well: var(--d-surface-sunken);
 }
 
-.theme-light .dg-purse {
+.theme-light .dg-purse,
+.theme-light .dg-currency {
   --dg-coin-pp: #2c5f76;
   --dg-coin-gp: #7a5600;
   --dg-coin-ep: #5f5a2a;
@@ -10195,23 +10206,28 @@ body.dg-pane-resizing * {
   --dg-coin-cp: #8c3f1f;
 }
 
-.dg-purse [data-coin="pp"] {
+.dg-purse [data-coin="pp"],
+.dg-currency [data-coin="pp"] {
   --coin: var(--dg-coin-pp);
 }
 
-.dg-purse [data-coin="gp"] {
+.dg-purse [data-coin="gp"],
+.dg-currency [data-coin="gp"] {
   --coin: var(--dg-coin-gp);
 }
 
-.dg-purse [data-coin="ep"] {
+.dg-purse [data-coin="ep"],
+.dg-currency [data-coin="ep"] {
   --coin: var(--dg-coin-ep);
 }
 
-.dg-purse [data-coin="sp"] {
+.dg-purse [data-coin="sp"],
+.dg-currency [data-coin="sp"] {
   --coin: var(--dg-coin-sp);
 }
 
-.dg-purse [data-coin="cp"] {
+.dg-purse [data-coin="cp"],
+.dg-currency [data-coin="cp"] {
   --coin: var(--dg-coin-cp);
 }
 
@@ -10347,13 +10363,15 @@ body.dg-pane-resizing * {
 }
 
 /* A digit wheel is one digit wide, and padded so the reel's faded edges fall clear of the digit. */
-.dg-purse .dg-reel.dg-digit {
+.dg-purse .dg-reel.dg-digit,
+.dg-currency .dg-reel.dg-digit {
   min-width: 0;
   padding-block: 0.2em;
   margin-block: -0.2em;
 }
 
-.dg-purse .dg-reel.dg-digit .dg-reel-slot {
+.dg-purse .dg-reel.dg-digit .dg-reel-slot,
+.dg-currency .dg-reel.dg-digit .dg-reel-slot {
   justify-content: center;
 }
 
@@ -10891,4 +10909,175 @@ body.dg-pane-resizing * {
   .dg-amount-text.is-fading {
     animation: dg-purse-fade-in 100ms linear both;
   }
+}
+
+/* -- The currency details view ---------------------------------------------- */
+
+/* A first, plain pass (`ui/currency-details.tsx`): stacked sections on the theme's own controls. */
+.dg-currency {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-currency-actions,
+.dg-currency-name,
+.dg-currency-account-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.dg-currency-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.dg-layout .dg-currency-input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: var(--dg-tap);
+}
+
+.dg-currency-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-currency-list > li + li {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.dg-currency-account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) 0;
+}
+
+.dg-currency-account-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+}
+
+.dg-currency-account-head > .dg-currency-name {
+  flex: 1;
+}
+
+.dg-currency-account-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dg-currency-balance {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.dg-layout .dg-currency-tx {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--size-4-3);
+  width: 100%;
+  height: auto;
+  padding: var(--size-4-2) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  white-space: normal;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dg-currency-tx-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--size-4-2);
+  min-width: 0;
+}
+
+.dg-currency-typed {
+  font-family: var(--font-monospace);
+}
+
+.dg-currency-note {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.dg-currency-moves {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.dg-currency-move {
+  display: inline-flex;
+  gap: var(--size-4-1);
+  align-items: baseline;
+}
+
+.dg-currency-move-account {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-currency-change {
+  display: inline-flex;
+  gap: var(--size-4-1);
+  white-space: nowrap;
+}
+
+.dg-currency-tx time {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-shop-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--size-4-2) var(--size-4-3);
+  margin: 0;
+}
+
+.dg-shop-facts dt {
+  color: var(--text-muted);
+}
+
+.dg-shop-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.dg-shop-facts dd[data-tone="danger"] {
+  color: var(--text-error);
+}
+
+.dg-shop-price {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+}
+
+.dg-layout .dg-shop-price .dg-currency-input {
+  flex: 1;
+  height: auto;
+}
+
+.dg-shop-buy .dg-currency-actions {
+  justify-content: flex-end;
 }

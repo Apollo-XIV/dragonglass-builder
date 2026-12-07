@@ -36,6 +36,7 @@ import {
 } from "./components";
 import { UseAction } from "./use-action";
 import { AddButtons, CarryMeter, canEquip, ItemDetail, useInventoryEditor } from "./inventory-editor";
+import { useCurrencyDetails } from "./currency-details";
 import { Purse } from "./purse";
 
 const ACTIVATION_ORDER = ["action", "bonus-action", "reaction", "free", "special", "minute", "hour", "passive"];
@@ -562,9 +563,10 @@ export function InventoryPanel({
   readOnly?: boolean;
 }): ReactNode {
   const editor = useInventoryEditor(store);
+  const openCurrency = useCurrencyDetails(store);
   return (
     <>
-      <Purse store={store} character={character} />
+      <Purse store={store} character={character} onDetails={openCurrency} />
 
       <Section title="Carried">
         <CarryMeter carried={character.carried} />

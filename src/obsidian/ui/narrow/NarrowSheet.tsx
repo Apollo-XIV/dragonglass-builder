@@ -37,6 +37,7 @@ import { actionAt } from "../../../core/resolver/scaling";
 import { castSpell, SlotStepper, slotSteps } from "../slot-stepper";
 import { UseAction } from "../use-action";
 import { AddButtons, CarryMeter, InventoryRows, useInventoryEditor } from "../inventory-editor";
+import { useCurrencyDetails } from "../currency-details";
 import { Purse } from "../purse";
 import { identitySummary, shortIdentitySummary, StatusChips } from "../desktop/header";
 import { FitText } from "./fit-text";
@@ -850,9 +851,10 @@ function SlotPill({
 
 export function InventorySection({ store, character }: { store: CharacterStore; character: ResolvedCharacter }): ReactNode {
   const editor = useInventoryEditor(store);
+  const openCurrency = useCurrencyDetails(store);
   return (
     <>
-      <Purse store={store} character={character} />
+      <Purse store={store} character={character} onDetails={openCurrency} />
       <CarryMeter carried={character.carried} />
       <InventoryRows store={store} character={character} />
       <AddButtons editor={editor} />

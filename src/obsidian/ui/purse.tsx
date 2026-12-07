@@ -29,12 +29,6 @@ import { prefersReducedMotion } from "./builder/glide";
 import { CANCEL_ROLL_MS, TYPING_ROLL_MS, confirmPlan, reelDuration, rollEase } from "./purse-motion";
 import { layoutPills, pillWidth } from "./purse-layout";
 
-/**
- * The details view isn't built yet. This is where the details button will open it; until then
- * it does nothing, and it is never called while the button is acting as confirm.
- */
-function openPurseDetails(): void {}
-
 /** How long the numbers about to change should roll: set by a confirm or a cancel, for one render. */
 interface RollPlan {
   pills?: Record<string, number>;
@@ -46,11 +40,17 @@ export function Purse({
   store,
   character,
   move = (entry) => store.moveCoins(entry),
+  onDetails = () => {},
 }: {
   store: CharacterStore;
   character: ResolvedCharacter;
   /** Where a change goes: the event log unless said otherwise. */
   move?: (entry: CoinsEntry) => void;
+  /**
+   * What the details button opens (`useCurrencyDetails`). Never called while the button is
+   * acting as confirm. The builder's purse has none: its coins are the session's opening balance.
+   */
+  onDetails?: () => void;
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -217,7 +217,7 @@ export function Purse({
           type="button"
           className={open ? "dg-purse-details is-confirm" : "dg-purse-details"}
           aria-disabled={open && !valid ? true : undefined}
-          onClick={() => (open ? confirm() : openPurseDetails())}
+          onClick={() => (open ? confirm() : onDetails())}
         >
           <Icon name="dg-details-view" className="dg-purse-details-icon" />
           <Icon name="dg-transaction-confirm" className="dg-purse-confirm-icon" />

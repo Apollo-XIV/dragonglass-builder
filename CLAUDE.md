@@ -60,6 +60,8 @@ src/obsidian/        the plugin
   ui/rest-pane.tsx   the rest pane, opened as a sheet; its rules are core/state/rest.ts
   ui/purse.tsx       the inventory's currency display: totals, coin fields, the transaction
                      field; its timings are ui/purse-motion.ts
+  ui/currency-details.tsx  the purse's details button: one sheet of independent sections
+                     (Shop, accounts, history); ui/shop.tsx is the item picker with Buy
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position
@@ -361,7 +363,11 @@ starting gold goes; every change after that is a `coins` event in `state.5e`, ca
 as actually applied after change was made and the amounts as typed. So the event log is the
 transaction log and its undo is the purse's, and a balance is never stored to drift. Every change
 goes through `store.moveCoins` — except in the builder, whose purse
-changes the opening balance (`openWith`), so its edits are held and discarded with the session. Denominations are a table (`currency/denominations.ts`), not
+changes the opening balance (`openWith`), so its edits are held and discarded with the session. A
+purchase in the shop is one of those transactions, the item's name its note; undoing it gives the
+coins back and leaves the item. A deleted account is marked `closed`, never removed, after its coins
+move to on hand as one event (`to` on a `coins` event names where they went), so an undo brings both
+back. Denominations are a table (`currency/denominations.ts`), not
 code: nothing else knows a gold piece is a hundred copper.
 
 **Resource and pool keys.** A resource id containing `:` is used as-is; otherwise it is

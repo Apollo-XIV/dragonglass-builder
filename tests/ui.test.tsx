@@ -23,6 +23,9 @@ import { RolledField } from "../src/obsidian/ui/builder/rolled-field";
 import { CustomItemFlow } from "../src/obsidian/ui/custom-item";
 import { ItemDetail } from "../src/obsidian/ui/inventory-editor";
 import { InventoryPanel } from "../src/obsidian/ui/sheet-panels";
+import { CurrencyDetails } from "../src/obsidian/ui/currency-details";
+import { PurchaseSheet } from "../src/obsidian/ui/shop";
+import { itemRows } from "../src/obsidian/ui/builder/item-adapter";
 import { DesktopBuilder } from "../src/obsidian/ui/desktop/DesktopBuilder";
 import { CharacterApp } from "../src/obsidian/ui/CharacterApp";
 import { NarrowRoot, NARROW_FEATURES } from "../src/obsidian/ui/narrow/NarrowRoot";
@@ -411,6 +414,35 @@ describe("panel dispatch by file kind", () => {
     expect(html).toContain("15 gp, 2 sp");
     expect(html).toContain("116 gp, 2 sp");
     expect(html).toContain("Electrum pieces");
+  });
+
+  it("renders the currency details: shop, accounts and the history newest first", () => {
+    const banked = makeStore({
+      inventory: { ...inventory, accounts: [{ id: "bank", name: "Bank", currency: { gp: 100 } }] },
+      state: {
+        ...state,
+        events: [
+          ...state.events,
+          { t: "2026-12-05T12:00:00Z", type: "coins", id: "c1", account: "on-hand", change: { gp: -1, sp: 3 }, kind: "transaction", typed: "\u22127S", note: "rooms" },
+          { t: "2026-12-05T13:00:00Z", type: "coins", id: "c2", account: "on-hand", change: { cp: 4 }, kind: "adjustment" },
+        ],
+      },
+    });
+    const html = render(createElement(CurrencyDetails, { store: banked }), banked);
+    expect(html).toContain("Shop");
+    expect(html).toContain("Bank");
+    expect(html).toContain("100 gp");
+    expect(html.indexOf("Adjusted")).toBeLessThan(html.indexOf("rooms"));
+    expect(html).toContain("\u22127S, rooms: On hand \u22121 gp, +3 sp");
+  });
+
+  it("prices a purchase and refuses one the purse can't cover", () => {
+    const row = itemRows(store.index!).find((r) => (r.value ?? 0) > 0)!;
+    const priced = render(createElement(PurchaseSheet, { store, row, close: () => {} }), store);
+    expect(priced).toContain("Market value");
+    const broke = makeStore({ inventory: { ...inventory, currency: {} } });
+    const refused = render(createElement(PurchaseSheet, { store: broke, row, close: () => {} }), broke);
+    expect(refused).toMatch(/<button[^>]*disabled=""[^>]*>Buy<\/button>/);
   });
 
   it("renders spell slots and the spellbook", () => {

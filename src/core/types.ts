@@ -957,6 +957,11 @@ export type StateEvent =
       kind: "transaction" | "adjustment";
       typed?: string;
       note?: string;
+      /**
+       * A move between accounts: `change` leaves `account` (so it is negative there) and its
+       * negation arrives here, in the one event, so one undo puts both back.
+       */
+      to?: string;
     };
 
 /**
@@ -1048,6 +1053,11 @@ export interface InventoryAccount {
   id: string;
   name: string;
   currency?: Record<string, number>;
+  /**
+   * Deleted. Kept in the file, so the log's changes still have the account to land in: undoing
+   * the move that emptied it puts its coins back under its own name, and it shows again.
+   */
+  closed?: boolean;
 }
 
 /**

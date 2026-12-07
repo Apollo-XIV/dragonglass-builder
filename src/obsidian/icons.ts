@@ -201,6 +201,8 @@ const ALIASES: Record<string, string> = {
   "dg-transaction-cancel": "circle-x",
   "dg-purse-up": "arrow-up",
   "dg-purse-down": "arrow-down",
+  // The shop's Buy.
+  "dg-buy": "shopping-cart",
 };
 
 /** Aliases drawn turned, so no view has to remember to turn them. */
