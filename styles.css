@@ -5168,17 +5168,19 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 }
 
 .dg-layout .dg-hp-calc-input {
-  background: transparent;
-  box-shadow: none;
-  color: transparent;
   caret-color: var(--text-normal);
   cursor: text;
 }
 
-.dg-layout .dg-hp-calc-input:focus,
-.dg-layout .dg-hp-calc-input:focus-visible {
-  box-shadow: none;
-  outline: none;
+/* Important, as for the purse's transaction field: a theme's focused-input fill or text colour
+ * would cover the coloured copy, and themes reach (0,3,1) and up. */
+.dg-layout .dg-hp-calc-input,
+.dg-layout .dg-hp-calc-input:is(:hover, :focus, :focus-visible, :active) {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: transparent !important;
 }
 
 .dg-hp-token.is-damage {
@@ -10504,10 +10506,7 @@ body.dg-pane-resizing * {
   height: 100%;
   margin: 0;
   padding: 0;
-  border: none;
   border-radius: 0;
-  background: transparent;
-  box-shadow: none;
   font-family: inherit;
   font-size: var(--font-ui-medium);
   font-variant-numeric: tabular-nums;
@@ -10515,13 +10514,14 @@ body.dg-pane-resizing * {
   color: var(--text-normal);
 }
 
-/* Obsidian fills a text input on hover and outlines it on focus, at (0,2,1): the pill is the
- * field here, so every state is restated over that. */
+/* Obsidian fills a text input on hover and outlines it on focus, and themes go further, at
+ * (0,3,1) and up: the pill is the field here, so every state is restated, importantly. */
+.dg-purse .dg-purse-pill-input,
 .dg-purse .dg-purse-pill-input:is(:hover, :focus, :focus-visible, :active) {
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 /* At rest the count is drawn on reels over the input, which keeps the caret and the selection. */
@@ -10652,19 +10652,19 @@ body.dg-pane-resizing * {
 }
 
 .dg-purse .dg-purse-input {
-  background: transparent;
-  box-shadow: none;
-  color: transparent;
   caret-color: var(--text-normal);
 }
 
-/* As for the pills, and more so here: the input's own text is transparent, so a hover fill
- * would hide the coloured copy under it and with it everything typed. */
+/* The input's own text is transparent, so a fill or a text colour from anywhere hides the
+ * coloured copy under it and with it everything typed. Themes style a focused text input at
+ * (0,3,1) and up, so no selector of ours is sure to win: these are important. */
+.dg-purse .dg-purse-input,
 .dg-purse .dg-purse-input:is(:hover, :focus, :focus-visible, :active) {
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: transparent !important;
 }
 
 .dg-purse-token.is-gain {
