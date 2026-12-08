@@ -1851,11 +1851,11 @@
   bottom: 0;
   display: flex;
   flex-direction: column;
-  /* The tail of the padding clears whatever the host floats along the bottom —
-   * Obsidian's toolbar on mobile, the status bar on desktop. The sheet's buttons
-   * are the point of it, so they are the last thing that may end up underneath
-   * something else. */
-  padding: 0 var(--size-4-4) calc(var(--size-4-4) + 44px);
+  /* The tail of the padding, `--dg-sheet-tail`, is a plain margin, and on a phone
+   * (below) clears Obsidian's toolbar floating along the bottom. A sheet that runs
+   * its own content to the bottom edge reads the tail to keep clear of it. */
+  --dg-sheet-tail: var(--size-4-4);
+  padding: 0 var(--size-4-4) var(--dg-sheet-tail);
   background: var(--background-primary);
   border-top-left-radius: var(--radius-l);
   border-top-right-radius: var(--radius-l);
@@ -1870,12 +1870,12 @@
  * is keyed off Obsidian's own body class, not the layout. Desktop-layout dialogs
  * reset this below. */
 body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-bottom-sheet {
-  padding-bottom: calc(var(--size-4-4) + 44px + env(safe-area-inset-bottom, 0px) + var(--size-4-4) + 16px);
+  --dg-sheet-tail: calc(var(--size-4-4) + 44px + env(safe-area-inset-bottom, 0px) + var(--size-4-4) + 16px);
 }
 
 /* The keyboard covers Obsidian's toolbar, so there is nothing left to clear. */
 body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-sheet-layer.is-typing .dg-bottom-sheet {
-  padding-bottom: var(--size-4-4);
+  --dg-sheet-tail: var(--size-4-4);
 }
 
 /* A whole thumb's worth: 44px tall, and out across the sheet's side padding to
@@ -11030,10 +11030,17 @@ body.dg-pane-resizing * {
 
 .dg-sheet-body > .dg-currency-details {
   --dg-cd-pad: var(--size-4-4);
+  --dg-cd-tail: var(--dg-sheet-tail, var(--size-4-4));
 }
 
 .dg-dock-body > .dg-currency-details {
   --dg-cd-pad: var(--d-pad);
+  --dg-cd-tail: var(--d-pad);
+}
+
+/* The transactions run to the sheet's bottom edge, under the bar, which keeps the tail clear. */
+.dg-bottom-sheet.is-tall:has(> .dg-sheet-body > .dg-currency-details) {
+  padding-bottom: 0;
 }
 
 /* What the view sits on, which differs: a phone's sheet is the page's background, the side
@@ -11083,7 +11090,8 @@ body.dg-pane-resizing * {
   display: flex;
   flex-direction: column;
   gap: var(--d-gap);
-  padding: 0 var(--dg-cd-pad) var(--d-gap);
+  /* Room to scroll the last row up past the bar floating over the bottom. */
+  padding: 0 var(--dg-cd-pad) calc(2.75rem + var(--d-gap) * 2 + var(--dg-cd-tail));
   background: linear-gradient(to bottom, var(--dg-cd-host, var(--background-primary)), var(--dg-cd-band)) 0
     var(--dg-cd-band-y, 0px) / 100% var(--dg-cd-band-h, 0px) no-repeat;
 }
@@ -11175,15 +11183,25 @@ body.dg-pane-resizing * {
 }
 
 /* The bar: "+ Transaction" across it, which becomes the field and its confirm, crossfaded in
- * place, with the move-to chips over them while it is open. */
+ * place, with the move-to chips over them while it is open. It floats over the transactions with
+ * nothing behind it but the shadows its controls cast on them. */
 .dg-currency-foot {
-  flex: none;
-  padding: var(--d-gap-tight) var(--dg-cd-pad) 0;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 0 var(--dg-cd-pad) var(--dg-cd-tail);
+  pointer-events: none;
+  --dg-cd-shadow: 0 2px 14px 2px color-mix(in srgb, #000 50%, transparent);
 }
 
-/* The sheet's own padding clears what floats along its bottom; the side panel has none. */
-.dg-dock-body > .dg-currency-details > .dg-currency-foot {
-  padding-bottom: var(--d-pad);
+.theme-light .dg-currency-foot {
+  --dg-cd-shadow: 0 2px 14px 2px color-mix(in srgb, #000 18%, transparent);
+}
+
+.dg-currency-foot > .dg-purse-bar {
+  pointer-events: auto;
 }
 
 .dg-currency-foot:empty {
@@ -11204,6 +11222,18 @@ body.dg-pane-resizing * {
 
 .dg-purse-bar .dg-purse-transfer-inner {
   padding: 0;
+}
+
+/* Over the transactions, the chips are a card of their own. */
+.dg-purse-bar .dg-purse-transfer.is-open {
+  margin-bottom: var(--d-gap-tight);
+  border-radius: var(--radius-m);
+  background: var(--dg-cd-host, var(--background-primary));
+  box-shadow: var(--dg-cd-shadow);
+}
+
+.dg-purse-bar .dg-purse-transfer.is-open .dg-purse-transfer-inner {
+  padding: var(--d-gap-tight) var(--d-gap);
 }
 
 .dg-purse-bar-row {
@@ -11233,6 +11263,9 @@ body.dg-pane-resizing * {
   grid-column: 1;
   border-radius: var(--radius-m);
   background: var(--dg-purse-well);
+  box-shadow:
+    inset 0 0 0 1.5px var(--d-accent),
+    var(--dg-cd-shadow);
   clip-path: none;
 }
 
@@ -11254,7 +11287,7 @@ body.dg-pane-resizing * {
   border: none;
   border-radius: var(--radius-m);
   background: var(--dg-cd-accent-soft);
-  box-shadow: none;
+  box-shadow: var(--dg-cd-shadow);
   color: color-mix(in srgb, var(--d-accent) 75%, var(--text-normal));
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold, 600);
@@ -11292,7 +11325,7 @@ body.dg-pane-resizing * {
   border: none;
   border-radius: var(--radius-m);
   background: var(--d-accent);
-  box-shadow: none;
+  box-shadow: var(--dg-cd-shadow);
   color: var(--text-on-accent);
   cursor: pointer;
   --icon-size: 1.25rem;
