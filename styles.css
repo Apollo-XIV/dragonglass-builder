@@ -11047,26 +11047,19 @@ body.dg-pane-resizing * {
   --dg-cd-host: var(--d-surface);
 }
 
-/* The band behind the readouts: darker than the surface in either theme, so a mix towards black
- * rather than the elevation ladder's towards the text, and darkest at the top, where the sheet's
- * grip sits on it too, easing into its bottom edge. */
+/* The band behind the readouts: the surface itself at the top, darkening to its bottom edge, where
+ * the step back up to the surface is the separation from what follows. Darker in either theme,
+ * so a mix towards black rather than the elevation ladder's towards the text. */
 .dg-currency-details,
 .dg-bottom-sheet:has(> .dg-sheet-body > .dg-currency-details) {
-  --dg-cd-band-top: color-mix(in srgb, var(--dg-cd-host, var(--background-primary)) 52%, #000);
-  --dg-cd-band: color-mix(in srgb, var(--dg-cd-host, var(--background-primary)) 80%, #000);
+  --dg-cd-band: color-mix(in srgb, var(--dg-cd-host, var(--background-primary)) 55%, #000);
   --dg-cd-accent-soft: color-mix(in srgb, var(--d-accent) 28%, var(--dg-cd-host, var(--background-primary)));
 }
 
 .theme-light .dg-currency-details,
 .theme-light .dg-bottom-sheet:has(> .dg-sheet-body > .dg-currency-details) {
-  --dg-cd-band-top: color-mix(in srgb, var(--dg-cd-host, var(--background-primary)) 88%, #000);
-  --dg-cd-band: color-mix(in srgb, var(--dg-cd-host, var(--background-primary)) 95%, #000);
+  --dg-cd-band: color-mix(in srgb, var(--dg-cd-host, var(--background-primary)) 88%, #000);
   --dg-cd-accent-soft: color-mix(in srgb, var(--d-accent) 18%, var(--dg-cd-host, var(--background-primary)));
-}
-
-.dg-bottom-sheet:has(> .dg-sheet-body > .dg-currency-details) > .dg-sheet-grip {
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
-  background: var(--dg-cd-band-top);
 }
 
 .dg-currency.dg-currency-details {
@@ -11101,8 +11094,7 @@ body.dg-pane-resizing * {
   gap: var(--d-gap);
   margin-inline: calc(-1 * var(--dg-cd-pad));
   padding: 0 var(--dg-cd-pad) var(--d-pad);
-  background: linear-gradient(to bottom, var(--dg-cd-band-top), var(--dg-cd-band));
-  box-shadow: inset 0 -1px 0 var(--d-border);
+  background: linear-gradient(to bottom, var(--dg-cd-host, var(--background-primary)), var(--dg-cd-band));
 }
 
 /* On hand the hero, All accts. and Net worth in two columns under it. An account's one balance
