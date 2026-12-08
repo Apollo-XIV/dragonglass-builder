@@ -15,12 +15,14 @@
  * `Reel`, one per digit, for as long as `purse-motion.ts` says.
  *
  * The currency details view shows the same purse scoped to one account (`account`), with that
- * account's balance as its one readout, no details button but the confirm, and the temporary
- * transfer chips (`transferTo`) under the field.
+ * account's balance as its one readout, and the temporary transfer chips (`transferTo`). Its
+ * `details` layout is the view's own: the readouts on a band headed by `header` (the account
+ * dropdown), all five coin fields in a fixed grid, and the transaction as a bar pinned to the
+ * foot of the view (`barHost`), where "+ Transaction" becomes the field with its confirm.
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { ResolvedCharacter } from "../../core/resolver/resolved";
 import { denominations, valueOf, type Coins, type Denomination } from "../../core/currency/denominations";
 import { formatTotal, formatValue, groupDigits, MINUS, type FormattedAmount } from "../../core/currency/format";
@@ -53,6 +55,9 @@ export function Purse({
   account = ON_HAND,
   single = false,
   transferTo,
+  layout = "inline",
+  header,
+  barHost,
 }: {
   store: CharacterStore;
   character: ResolvedCharacter;
@@ -74,6 +79,12 @@ export function Purse({
    * until a way of typing a transfer is settled.
    */
   transferTo?: { id: string; name: string; icon: string }[];
+  /** `details`: the details view's arrangement, with the transaction in a bar at `barHost`. */
+  layout?: "inline" | "details";
+  /** Over the readouts, on their band, in the details layout: the account dropdown. */
+  header?: ReactNode;
+  /** Where the details layout's transaction bar goes: the foot of the view, outside its scroll. */
+  barHost?: HTMLElement | null;
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -102,7 +113,9 @@ export function Purse({
   // in, so it is already laid out under the field when the field shrinks off it. Electrum shows
   // only then; any other empty pill gives way when the row is short of room (`purse-layout.ts`).
   const holds = (key: string): boolean => (purse[key] ?? 0) > 0 || (open && (outcome?.after[key] ?? 0) > 0);
-  const shown = denominations().filter((d) => !d.optional || holds(d.key));
+  const inDetails = layout === "details";
+  // The details view always shows all five, however few are held.
+  const shown = inDetails ? denominations() : denominations().filter((d) => !d.optional || holds(d.key));
 
   const coins = useRef<HTMLDivElement>(null);
   const room = useRoom(coins);
@@ -143,8 +156,9 @@ export function Purse({
 
   const confirm = (): void => {
     if (!valid || !outcome) return;
-    // When the closing edge uncovers each pill, from where they are laid out now.
-    const box = field.current?.getBoundingClientRect();
+    // When the closing edge uncovers each pill, from where they are laid out now. The details
+    // bar never covers the coin fields, so there nothing waits to be uncovered.
+    const box = inDetails ? undefined : field.current?.getBoundingClientRect();
     const travel = box && button.current ? button.current.getBoundingClientRect().left - box.left : 0;
     const timing = confirmPlan(
       shown.map((d) => ({
@@ -186,24 +200,139 @@ export function Purse({
   ];
   const details = onDetails !== undefined;
 
+  const head = (
+    <div className="dg-purse-head" data-count={readouts.length}>
+      {readouts.map((r) => (
+        <div key={r.id} className="dg-purse-readout" data-tone={r.tone}>
+          <span className="dg-purse-value">
+            <RollingTotal value={r.value} duration={r.duration} exact={r.exact} />
+            <span className="dg-purse-arrow" data-direction={r.arrow ? (r.arrow > 0 ? "up" : "down") : undefined} aria-hidden="true">
+              {r.arrow ? <Icon name={r.arrow > 0 ? "dg-purse-up" : "dg-purse-down"} /> : null}
+            </span>
+          </span>
+          <span className="dg-purse-label">{r.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+
+  const pill = (d: Denomination, row: number | undefined): ReactNode => (
+    <CoinPill
+      key={d.key}
+      denomination={d}
+      count={purse[d.key] ?? 0}
+      hidden={row === undefined}
+      row={row ?? 0}
+      duration={plan?.pills?.[d.key]}
+      pillRef={(el) => {
+        if (el) pills.current.set(d.key, el);
+        else pills.current.delete(d.key);
+      }}
+      onCommit={(from, to) => move({ kind: "adjustment", change: { [d.key]: to - from } })}
+    />
+  );
+
+  const transactionField = (
+    <TransactionField
+      fieldRef={field}
+      inputRef={input}
+      open={open}
+      text={text}
+      parse={parse}
+      lead={target ? MINUS : "+"}
+      onText={setText}
+      onCommit={confirm}
+      onCancel={cancel}
+    />
+  );
+
+  const transfer = transferTo?.length ? (
+    <div className={open ? "dg-purse-transfer is-open" : "dg-purse-transfer"} inert={!open}>
+      <div className="dg-purse-transfer-inner">
+        <span className="dg-purse-transfer-label">Move to</span>
+        {transferTo.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={target === t.id ? "dg-purse-transfer-chip is-on" : "dg-purse-transfer-chip"}
+            aria-pressed={target === t.id}
+            // Keeps the field's focus, and a phone's keyboard, while a target is picked.
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const next = target === t.id ? undefined : t.id;
+              setTarget(next);
+              // A move takes coins out, so the field's leading sign follows.
+              setText((was) => (next ? was.replace(/^\s*\+/, MINUS) : was.replace(/^\s*[−-]/, "+")));
+              input.current?.focus();
+            }}
+          >
+            <Icon name={`dg-account-${t.icon}`} />
+            {t.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
+  const className = ["dg-purse", single ? "is-single" : "", inDetails ? "is-details" : ""].filter(Boolean).join(" ");
+
+  if (inDetails)
+    return (
+      <section className={className} aria-labelledby={labelId}>
+        <span id={labelId} className="dg-sr-only">
+          Currency
+        </span>
+        <div className="dg-purse-hero">
+          {header}
+          {head}
+        </div>
+        {/* Three over two, the pair centred under the three: the grid is the stylesheet's. */}
+        <div ref={coins} className="dg-purse-coins is-grid">
+          {shown.map((d) => pill(d, 0))}
+        </div>
+        {barHost
+          ? createPortal(
+              // A `dg-purse` of its own, for the field's and the chips' rules and the metal tints.
+              <div className={open ? "dg-purse dg-purse-bar is-open" : "dg-purse dg-purse-bar"}>
+                {transfer}
+                <div className="dg-purse-bar-row">
+                  {transactionField}
+                  <button
+                    ref={button}
+                    type="button"
+                    className="dg-purse-add"
+                    tabIndex={open ? -1 : undefined}
+                    aria-hidden={open || undefined}
+                    onClick={begin}
+                  >
+                    <Icon name="plus" />
+                    Transaction
+                  </button>
+                  <button
+                    type="button"
+                    className="dg-purse-bar-confirm"
+                    aria-disabled={!valid ? true : undefined}
+                    tabIndex={open ? undefined : -1}
+                    aria-hidden={open ? undefined : true}
+                    onClick={confirm}
+                  >
+                    <Icon name="dg-transaction-confirm" />
+                    <span className="dg-sr-only">Confirm transaction</span>
+                  </button>
+                </div>
+              </div>,
+              barHost,
+            )
+          : null}
+      </section>
+    );
+
   return (
-    <section className={single ? "dg-purse is-single" : "dg-purse"} aria-labelledby={labelId}>
+    <section className={className} aria-labelledby={labelId}>
       <span id={labelId} className="dg-sr-only">
         Currency
       </span>
-      <div className="dg-purse-head" data-count={readouts.length}>
-        {readouts.map((r) => (
-          <div key={r.id} className="dg-purse-readout" data-tone={r.tone}>
-            <span className="dg-purse-value">
-              <RollingTotal value={r.value} duration={r.duration} exact={r.exact} />
-              <span className="dg-purse-arrow" data-direction={r.arrow ? (r.arrow > 0 ? "up" : "down") : undefined} aria-hidden="true">
-                {r.arrow ? <Icon name={r.arrow > 0 ? "dg-purse-up" : "dg-purse-down"} /> : null}
-              </span>
-            </span>
-            <span className="dg-purse-label">{r.label}</span>
-          </div>
-        ))}
-      </div>
+      {head}
 
       <div className={["dg-purse-controls", open ? "is-open" : "", details ? "" : "no-details"].filter(Boolean).join(" ")}>
         <div ref={coins} className="dg-purse-coins" inert={open} style={{ "--dg-purse-rows": rows.length } as CSSProperties}>
@@ -211,24 +340,9 @@ export function Purse({
               and a pill that has given way is only hidden: neither loses a roll or an edit. */}
           {shown.flatMap((d) => {
             const row = rowOf.get(d.key);
-            const pill = (
-              <CoinPill
-                key={d.key}
-                denomination={d}
-                count={purse[d.key] ?? 0}
-                hidden={row === undefined}
-                row={row ?? 0}
-                duration={plan?.pills?.[d.key]}
-                pillRef={(el) => {
-                  if (el) pills.current.set(d.key, el);
-                  else pills.current.delete(d.key);
-                }}
-                onCommit={(from, to) => move({ kind: "adjustment", change: { [d.key]: to - from } })}
-              />
-            );
             return row && rows[row][0] === d.key
-              ? [<span key={`break-${d.key}`} className="dg-purse-break" aria-hidden="true" />, pill]
-              : [pill];
+              ? [<span key={`break-${d.key}`} className="dg-purse-break" aria-hidden="true" />, pill(d, row)]
+              : [pill(d, row)];
           })}
           {/* What a pill's width is made of, measured where the pills are so it is in their font. */}
           <span className="dg-purse-probe" aria-hidden="true">
@@ -237,17 +351,7 @@ export function Purse({
           </span>
         </div>
 
-        <TransactionField
-          fieldRef={field}
-          inputRef={input}
-          open={open}
-          text={text}
-          parse={parse}
-          lead={target ? MINUS : "+"}
-          onText={setText}
-          onCommit={confirm}
-          onCancel={cancel}
-        />
+        {transactionField}
         <button
           ref={button}
           type="button"
@@ -275,33 +379,7 @@ export function Purse({
         </button>
       </div>
 
-      {transferTo?.length ? (
-        <div className={open ? "dg-purse-transfer is-open" : "dg-purse-transfer"} inert={!open}>
-          <div className="dg-purse-transfer-inner">
-            <span className="dg-purse-transfer-label">Move to</span>
-            {transferTo.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={target === t.id ? "dg-purse-transfer-chip is-on" : "dg-purse-transfer-chip"}
-                aria-pressed={target === t.id}
-                // Keeps the field's focus, and a phone's keyboard, while a target is picked.
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  const next = target === t.id ? undefined : t.id;
-                  setTarget(next);
-                  // A move takes coins out, so the field's leading sign follows.
-                  setText((was) => (next ? was.replace(/^\s*\+/, MINUS) : was.replace(/^\s*[−-]/, "+")));
-                  input.current?.focus();
-                }}
-              >
-                <Icon name={`dg-account-${t.icon}`} />
-                {t.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      {transfer}
     </section>
   );
 }

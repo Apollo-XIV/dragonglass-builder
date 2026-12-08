@@ -11011,8 +11011,270 @@ body.dg-pane-resizing * {
   display: inline-flex;
 }
 
-.dg-currency > .dg-currency-scope > .dg-purse {
-  margin-bottom: 0;
+/* -- The details layout: a scroll over a pinned transaction bar -- */
+
+/* The view fills its host, the sheet's body or the side panel's, which stops scrolling itself so
+ * the view's own scroll can be everything but the bar. The host's side padding is taken back,
+ * so the band runs to its edges, and given to the scroll and the bar instead. */
+.dg-bottom-sheet.is-tall .dg-sheet-body:has(> .dg-currency-details),
+.dg-dock-body:has(> .dg-currency-details) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dg-bottom-sheet.is-tall .dg-sheet-body:has(> .dg-currency-details) {
+  margin-inline: calc(-1 * var(--size-4-4));
+}
+
+.dg-sheet-body > .dg-currency-details {
+  --dg-cd-pad: var(--size-4-4);
+}
+
+.dg-dock-body > .dg-currency-details {
+  --dg-cd-pad: var(--d-pad);
+}
+
+/* The band behind the readouts: darker than the page in either theme, so a mix towards black
+ * rather than the elevation ladder's towards the text. The sheet's grip sits on it too. */
+.dg-currency-details,
+.dg-bottom-sheet:has(> .dg-sheet-body > .dg-currency-details) {
+  --dg-cd-band: color-mix(in srgb, var(--background-primary) 70%, #000);
+}
+
+.theme-light .dg-currency-details,
+.theme-light .dg-bottom-sheet:has(> .dg-sheet-body > .dg-currency-details) {
+  --dg-cd-band: color-mix(in srgb, var(--background-primary) 94%, #000);
+}
+
+.dg-bottom-sheet:has(> .dg-sheet-body > .dg-currency-details) > .dg-sheet-grip {
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--dg-cd-band);
+}
+
+.dg-currency.dg-currency-details {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 0;
+}
+
+.dg-currency-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+  padding: 0 var(--dg-cd-pad) var(--d-gap);
+}
+
+.dg-purse.is-details {
+  gap: var(--d-gap);
+  margin: 0;
+  border: none;
+  background: transparent;
+  /* A coin field, the bar's button and its field are a thumb's height. */
+  --dg-purse-h: 2.75rem;
+}
+
+/* The dropdown and the readouts on the band, out to the host's edges. */
+.dg-purse.is-details .dg-purse-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+  margin-inline: calc(-1 * var(--dg-cd-pad));
+  padding: 0 var(--dg-cd-pad) var(--d-pad);
+  background: var(--dg-cd-band);
+}
+
+/* On hand the hero, All accts. and Net worth in two columns under it. An account's one balance
+ * is the hero alone. */
+.dg-purse.is-details .dg-purse-head {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: var(--d-gap);
+  padding: 0;
+}
+
+.dg-purse.is-details .dg-purse-head[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dg-purse.is-details .dg-purse-readout:first-child {
+  grid-column: 1 / -1;
+}
+
+.dg-purse.is-details .dg-purse-value {
+  font-size: 1.5rem;
+}
+
+.dg-purse.is-details .dg-purse-readout:first-child .dg-purse-value {
+  font-size: 2.5rem;
+}
+
+/* All five, three over two, the pair centred under the three and every one the same width. */
+.dg-purse-coins.is-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--d-gap-tight);
+  height: auto;
+  margin: 0;
+  transition: none;
+}
+
+.dg-purse-coins.is-grid > .dg-purse-pill {
+  grid-column: span 2;
+  margin: 0;
+  background: var(--dg-cd-band);
+}
+
+.dg-purse-coins.is-grid > .dg-purse-pill:nth-child(4) {
+  grid-column: 2 / span 2;
+}
+
+.dg-purse-coins.is-grid .dg-purse-pill-well {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+/* The bar: "+ Transaction" across it, which becomes the field and its confirm, crossfaded in
+ * place, with the move-to chips over them while it is open. */
+.dg-currency-foot {
+  flex: none;
+  padding: var(--d-gap-tight) var(--dg-cd-pad) 0;
+}
+
+/* The sheet's own padding clears what floats along its bottom; the side panel has none. */
+.dg-dock-body > .dg-currency-details > .dg-currency-foot {
+  padding-bottom: var(--d-pad);
+}
+
+.dg-currency-foot:empty {
+  display: none;
+}
+
+.dg-purse.dg-purse-bar {
+  margin: 0;
+  border: none;
+  background: transparent;
+  container-type: normal;
+  --dg-purse-h: 2.75rem;
+}
+
+.dg-purse-bar .dg-purse-transfer {
+  background: transparent;
+}
+
+.dg-purse-bar .dg-purse-transfer-inner {
+  padding: 0;
+}
+
+.dg-purse-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--dg-purse-h);
+  gap: var(--d-gap-tight);
+}
+
+.dg-purse-bar .dg-purse-field,
+.dg-purse-bar .dg-purse-bar-confirm {
+  grid-row: 1;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 160ms ease,
+    visibility 0s linear 160ms;
+}
+
+.dg-purse-bar.is-open .dg-purse-field,
+.dg-purse-bar.is-open .dg-purse-bar-confirm {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 160ms ease;
+}
+
+.dg-purse-bar .dg-purse-field {
+  grid-column: 1;
+  border-radius: var(--radius-m);
+  background: var(--dg-purse-well);
+  clip-path: none;
+}
+
+.dg-purse-bar .dg-purse-cancel {
+  width: var(--dg-purse-h);
+  height: var(--dg-purse-h);
+  margin-right: -0.25rem;
+}
+
+.dg-purse-bar .dg-purse-add {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: var(--dg-purse-h);
+  padding: 0 1rem;
+  border: none;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--d-accent) 28%, var(--background-primary));
+  box-shadow: none;
+  color: color-mix(in srgb, var(--d-accent) 75%, var(--text-normal));
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  cursor: pointer;
+  transition:
+    opacity 160ms ease,
+    background-color var(--dg-purse-fill) ease;
+  --icon-size: 1.125rem;
+}
+
+.dg-purse-bar .dg-purse-add > .dg-icon {
+  display: flex;
+}
+
+.dg-purse-bar .dg-purse-add:hover {
+  background: color-mix(in srgb, var(--d-accent) 40%, var(--background-primary));
+}
+
+.dg-purse-bar .dg-purse-add:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
+}
+
+.dg-purse-bar.is-open .dg-purse-add {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dg-purse-bar .dg-purse-bar-confirm {
+  grid-column: 2;
+  display: grid;
+  place-items: center;
+  height: var(--dg-purse-h);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--d-accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+  cursor: pointer;
+  --icon-size: 1.25rem;
+}
+
+.dg-purse-bar .dg-purse-bar-confirm > .dg-icon {
+  display: flex;
+}
+
+.dg-purse-bar .dg-purse-bar-confirm:focus-visible {
+  outline: 2px solid var(--d-accent);
+  outline-offset: 2px;
+}
+
+.dg-purse-bar .dg-purse-bar-confirm[aria-disabled="true"] {
+  background: color-mix(in srgb, var(--d-accent) 22%, var(--background-primary));
+  color: color-mix(in srgb, var(--text-on-accent) 45%, transparent);
+  cursor: default;
 }
 
 /* Switching accounts is a view change: the new purse fades in rather than reeling. */
@@ -11320,54 +11582,61 @@ body.dg-pane-resizing * {
 
 .dg-currency-history-head > h3 {
   margin: 0;
-  font-size: var(--font-ui-medium);
-  font-weight: var(--font-semibold, 600);
-  color: var(--text-muted);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-bold, 700);
+  color: var(--text-normal);
 }
 
-/* The thumb is one third of the track, slid to the one picked. */
+/* Icons in a pill, the accent thumb slid behind the one picked. Each button is a whole 44px
+ * target; the track drawn behind them is shorter. */
 .dg-seg {
+  --dg-seg-w: 3rem;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--dg-seg-n, 3), minmax(0, 1fr));
-  flex: 0 1 18rem;
-  padding: 3px;
+  grid-template-columns: repeat(var(--dg-seg-n, 3), var(--dg-seg-w));
+  flex: none;
+}
+
+.dg-seg::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
   border-radius: var(--d-radius-pill);
   background: var(--d-tile);
 }
 
 .dg-seg-thumb {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / var(--dg-seg-n, 3));
+  top: 6px;
+  bottom: 6px;
+  left: 2px;
+  width: calc(var(--dg-seg-w) - 4px);
   border-radius: var(--d-radius-pill);
-  background: var(--background-primary);
-  box-shadow: 0 1px 3px color-mix(in srgb, #000 18%, transparent);
-  transform: translateX(calc(100% * var(--dg-seg-at, 0)));
+  background: var(--d-accent);
+  transform: translateX(calc(var(--dg-seg-w) * var(--dg-seg-at, 0)));
   transition: transform 200ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 .dg-seg .dg-seg-option {
   position: relative;
   z-index: 1;
-  min-height: calc(2.75rem - 6px);
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
   height: auto;
-  padding: 0 0.5rem;
+  padding: 0;
   border: none;
   border-radius: var(--d-radius-pill);
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold, 600);
   cursor: pointer;
   transition: color 200ms ease;
+  --icon-size: 1.125rem;
 }
 
 .dg-seg .dg-seg-option.is-on {
-  color: var(--text-normal);
+  color: var(--text-on-accent);
 }
 
 .dg-seg .dg-seg-option:focus-visible {
@@ -11890,6 +12159,9 @@ body.dg-pane-resizing * {
   .dg-seg-thumb,
   .dg-purse-transfer,
   .dg-purse-controls.no-details,
+  .dg-purse-bar .dg-purse-field,
+  .dg-purse-bar .dg-purse-bar-confirm,
+  .dg-purse-bar .dg-purse-add,
   .dg-shop-switch,
   .dg-shop-switch::after {
     transition: none;

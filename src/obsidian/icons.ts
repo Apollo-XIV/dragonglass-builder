@@ -224,6 +224,10 @@ const ALIASES: Record<string, string> = {
   "dg-account-coins": "coins",
   "dg-account-gem": "gem",
   "dg-account-scroll": "scroll-text",
+  // ...and the switch between its history's three views.
+  "dg-history-list": "list",
+  "dg-history-summary": "chart-pie",
+  "dg-history-graph": "chart-line",
   // The item picker's Shop toggle.
   "dg-shop": "store",
 };

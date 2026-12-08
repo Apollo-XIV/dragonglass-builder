@@ -50,6 +50,11 @@ export interface SheetSpec {
    */
   tall?: boolean;
   /**
+   * No title row: the body heads itself. The title is still the dialog's name, read by a screen
+   * reader, and the docked panel's trail.
+   */
+  headless?: boolean;
+  /**
    * A decision to make before going on — a confirmation. Where sheets open in a panel
    * beside the page (`SheetHost docked`), this one is still a dialog over it, so the
    * page can't be changed under it. Elsewhere it changes nothing.
@@ -300,7 +305,7 @@ function SheetLayer({
           >
             <span className="dg-sheet-handle" />
           </div>
-          <header className="dg-sheet-head">
+          <header className={spec.headless ? "dg-sheet-head dg-sr-only" : "dg-sheet-head"}>
             <h3>{spec.title}</h3>
             {spec.subtitle ? <p className="dg-sheet-subtitle">{spec.subtitle}</p> : null}
           </header>

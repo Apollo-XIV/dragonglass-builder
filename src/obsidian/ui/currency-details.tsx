@@ -2,10 +2,11 @@
  * The currency details view, opened from the purse's details button as a sheet: a phone's
  * bottom sheet, the desktop's side panel, so closing it is the way back to the sheet in both.
  *
- * Top to bottom: the account dropdown (`currency-accounts.tsx`), the purse scoped to what it
- * picked, and the history of that scope as a list, a spending summary or a balance graph
- * (`currency-graph.tsx`). All is the scope each time the view opens; with no other accounts
- * All is On hand, and that is the scope instead.
+ * Top to bottom: the account dropdown (`currency-accounts.tsx`) heading the purse's readouts on
+ * a band, the purse's coin fields, and the transactions of that scope as a list, a spending
+ * summary or a balance graph (`currency-graph.tsx`), all of it scrolling over a "+ Transaction"
+ * bar pinned to the foot. There is no title row: the dropdown heads the view. All is the scope
+ * each time the view opens; with no other accounts All is On hand, and that is the scope instead.
  *
  * Everything shown is derived from the log in `core/currency/history.ts`, and every coin that
  * moves goes through `store.moveCoins`, so it is in the log and undone by the log's undo. A
@@ -44,7 +45,7 @@ import { Amount, Purse } from "./purse";
 /** Opens the details view, one sheet from wherever it is called. */
 export function useCurrencyDetails(store: CharacterStore): () => void {
   const sheet = useSheet();
-  return () => sheet.open({ title: "Currency", tall: true, body: () => <CurrencyDetails store={store} /> });
+  return () => sheet.open({ title: "Currency", tall: true, headless: true, body: () => <CurrencyDetails store={store} /> });
 }
 
 export function CurrencyDetails({ store }: { store: CharacterStore }): ReactNode {
@@ -53,6 +54,8 @@ export function CurrencyDetails({ store }: { store: CharacterStore }): ReactNode
   const accounts = character?.accounts ?? [];
   const hasAccounts = accounts.length > 1;
   const [picked, setPicked] = useState<Scope>(() => (hasAccounts ? "all" : ON_HAND));
+  // The purse's transaction bar is drawn here, under the scroll, so it stays in view.
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
   if (!character) return null;
   // An account deleted while picked, or All once it is the same as On hand, falls back.
   const scope: Scope =
@@ -60,19 +63,24 @@ export function CurrencyDetails({ store }: { store: CharacterStore }): ReactNode
   const account = scope === "all" ? ON_HAND : scope;
 
   return (
-    <div className="dg-currency">
-      <AccountPicker store={store} accounts={accounts} scope={scope} onPick={setPicked} />
-      {/* Switching accounts is a view change, not an update: the purse is a new one, faded in. */}
-      <div key={scope} className="dg-currency-scope">
-        <Purse
-          store={store}
-          character={character}
-          account={account}
-          single={scope !== "all"}
-          transferTo={accounts.filter((a) => a.id !== account)}
-        />
+    <div className="dg-currency dg-currency-details">
+      <div className="dg-currency-scroll">
+        {/* Switching accounts is a view change, not an update: the purse is a new one, faded in. */}
+        <div key={scope} className="dg-currency-scope">
+          <Purse
+            store={store}
+            character={character}
+            account={account}
+            single={scope !== "all"}
+            transferTo={accounts.filter((a) => a.id !== account)}
+            layout="details"
+            header={<AccountPicker store={store} accounts={accounts} scope={scope} onPick={setPicked} />}
+            barHost={bar}
+          />
+        </div>
+        <History store={store} scope={scope} />
       </div>
-      <History store={store} scope={scope} />
+      <div ref={setBar} className="dg-currency-foot" />
     </div>
   );
 }
@@ -106,7 +114,7 @@ function History({ store, scope }: { store: CharacterStore; scope: Scope }): Rea
   return (
     <section className="dg-currency-history" aria-labelledby={headId}>
       <div className="dg-currency-history-head">
-        <h3 id={headId}>History</h3>
+        <h3 id={headId}>Transactions</h3>
         <Segmented value={view} onChange={setView} labelledBy={headId} />
       </div>
       <div key={view} className="dg-currency-view">
@@ -137,7 +145,10 @@ function History({ store, scope }: { store: CharacterStore; scope: Scope }): Rea
   );
 }
 
-/** A three-way switch whose thumb slides to the one picked. */
+/**
+ * A three-way switch of icons whose thumb slides to the one picked. With no text, each is named
+ * by an `aria-label`, which is also what Obsidian shows as its tooltip.
+ */
 function Segmented({ value, onChange, labelledBy }: { value: View; onChange: (view: View) => void; labelledBy: string }): ReactNode {
   const at = VIEWS.findIndex((v) => v.id === value);
   return (
@@ -150,9 +161,11 @@ function Segmented({ value, onChange, labelledBy }: { value: View; onChange: (vi
           role="tab"
           aria-selected={v.id === value}
           className={v.id === value ? "dg-seg-option is-on" : "dg-seg-option"}
+          aria-label={v.label}
+          data-tooltip-position="top"
           onClick={() => onChange(v.id)}
         >
-          {v.label}
+          <Icon name={`dg-history-${v.id}`} />
         </button>
       ))}
     </div>

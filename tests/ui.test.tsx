@@ -450,6 +450,9 @@ describe("panel dispatch by file kind", () => {
     // 15 gp and 4 sp: 19 coins, at fifty to the pound.
     expect(html).toContain("19 coins · 0.38 lb");
     expect(html).toContain("Spend or earn something and it shows up here.");
+    // All five coin fields, electrum too, though none is held; the history is headed Transactions.
+    for (const coin of ["pp", "gp", "ep", "sp", "cp"]) expect(html).toContain(`class="dg-purse-pill" data-coin="${coin}"`);
+    expect(html).toContain("Transactions");
   });
 
   it("puts a Shop toggle in the item picker, off to begin with", () => {
