@@ -11155,10 +11155,12 @@ body.dg-pane-resizing * {
   background: var(--dg-cd-band);
 }
 
-/* Still a thumb's height to press, reaching into the gap above and below. */
+/* Still a thumb's height to press, reaching into the gap above and below. Under the pill, so a
+ * press on the count reaches the input itself and puts the caret where it lands. */
 .dg-purse-coins.is-grid > .dg-purse-pill::after {
   content: "";
   position: absolute;
+  z-index: -1;
   inset: calc(var(--d-gap-tight) / -2) 0;
 }
 

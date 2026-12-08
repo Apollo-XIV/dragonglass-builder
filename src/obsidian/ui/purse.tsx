@@ -554,6 +554,8 @@ function CoinPill({
   const labelId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const reverting = useRef(false);
+  // Whether the focus now arriving came from a press, which places the caret where it landed.
+  const pressed = useRef(false);
   // A count typed here is already showing where it lands, so it doesn't roll there.
   const typed = useRef(false);
   const shown = useRolling(count, denomination.value, typed.current ? 0 : duration);
@@ -596,10 +598,18 @@ function CoinPill({
           aria-labelledby={labelId}
           enterKeyHint="done"
           value={draft ?? String(count)}
+          onPointerDown={() => {
+            pressed.current = true;
+          }}
           onFocus={(e) => {
             setDraft(String(count));
-            const el = e.currentTarget;
-            requestAnimationFrame(() => el.select());
+            // Tabbed to, the whole count is selected to type over; pressed, the caret stays where
+            // the press put it, so a digit can be added or changed.
+            if (!pressed.current) {
+              const el = e.currentTarget;
+              requestAnimationFrame(() => el.select());
+            }
+            pressed.current = false;
           }}
           onChange={(e) => setDraft(e.currentTarget.value)}
           onBlur={commit}
