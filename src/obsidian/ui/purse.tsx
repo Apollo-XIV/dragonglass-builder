@@ -134,6 +134,8 @@ export function Purse({
 
   const field = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const hero = useRef<HTMLDivElement>(null);
+  useBandHeight(hero);
   const input = useRef<HTMLInputElement>(null);
   const pills = useRef(new Map<string, HTMLElement>());
 
@@ -282,7 +284,7 @@ export function Purse({
         <span id={labelId} className="dg-sr-only">
           Currency
         </span>
-        <div className="dg-purse-hero">
+        <div ref={hero} className="dg-purse-hero">
           {header}
           {head}
         </div>
@@ -382,6 +384,31 @@ export function Purse({
       {transfer}
     </section>
   );
+}
+
+/**
+ * The details band's height and the view's scroll offset, given to the scroll as `--dg-cd-band-h`
+ * and `--dg-cd-band-y`: the scroll paints the band's gradient behind itself there too, so it shows
+ * under a desktop's scrollbar, which the band, being content, stops short of. Chromium paints a
+ * `local` background short of the scrollbar as well, hence following the scroll by hand.
+ */
+function useBandHeight(hero: RefObject<HTMLDivElement | null>): void {
+  useLayoutEffect(() => {
+    const el = hero.current;
+    const scroll = el?.closest<HTMLElement>(".dg-currency-scroll");
+    if (!el || !scroll || typeof ResizeObserver === "undefined") return;
+    const measure = (): void => scroll.style.setProperty("--dg-cd-band-h", `${el.offsetHeight}px`);
+    const follow = (): void => scroll.style.setProperty("--dg-cd-band-y", `${-scroll.scrollTop}px`);
+    measure();
+    follow();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    scroll.addEventListener("scroll", follow, { passive: true });
+    return () => {
+      observer.disconnect();
+      scroll.removeEventListener("scroll", follow);
+    };
+  }, [hero]);
 }
 
 /** `120 coins · 2.4 lb`: what the on-hand account weighs, fifty coins to the pound. */

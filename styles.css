@@ -11068,6 +11068,14 @@ body.dg-pane-resizing * {
   gap: 0;
 }
 
+/* The scrollbar's track stays clear, and the scroll paints the band behind itself where the band
+ * is (`useBandHeight` in `purse.tsx`), so the band shows through the track to the edge. */
+.dg-currency-scroll::-webkit-scrollbar,
+.dg-currency-scroll::-webkit-scrollbar-track,
+.dg-currency-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 .dg-currency-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -11076,6 +11084,8 @@ body.dg-pane-resizing * {
   flex-direction: column;
   gap: var(--d-gap);
   padding: 0 var(--dg-cd-pad) var(--d-gap);
+  background: linear-gradient(to bottom, var(--dg-cd-host, var(--background-primary)), var(--dg-cd-band)) 0
+    var(--dg-cd-band-y, 0px) / 100% var(--dg-cd-band-h, 0px) no-repeat;
 }
 
 .dg-purse.is-details {
@@ -11132,11 +11142,24 @@ body.dg-pane-resizing * {
 }
 
 .dg-purse-coins.is-grid > .dg-purse-pill {
+  --dg-pill-inset: 0.4rem;
+  position: relative;
   grid-column: span 2;
   gap: 0.25rem;
+  /* The coin's own height and its inset above and below, the same as at its right, so the
+   * pill's rounded end is the coin's circle grown by that inset: the two curves run parallel.
+   * The 2px are the border, which the padding at the right sits inside too. */
+  height: calc(1.05rem + 2 * var(--dg-pill-inset) + 2px);
   margin: 0;
-  padding: 0 0.4rem 0 0.5rem;
+  padding: 0 var(--dg-pill-inset) 0 0.5rem;
   background: var(--dg-cd-band);
+}
+
+/* Still a thumb's height to press, reaching into the gap above and below. */
+.dg-purse-coins.is-grid > .dg-purse-pill::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--d-gap-tight) / -2) 0;
 }
 
 .dg-purse-coins.is-grid > .dg-purse-pill:nth-child(4) {
