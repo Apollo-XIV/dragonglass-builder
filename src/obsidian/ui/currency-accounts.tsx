@@ -2,13 +2,13 @@
  * The currency details view's account dropdown, and the sheets it opens: an account's own
  * (rename, icon, delete), held from its row, and making a new one.
  *
- * The list opens in the flow and pushes the view down; there is no overlay. A tap picks an
+ * The list opens over the view under the pill, and a tap or Escape anywhere else closes it. A tap picks an
  * account, a hold (a right-click on a desktop) reads it. Making, renaming and re-iconing edit
  * the inventory file and move no money; a delete first moves what the account holds to On hand
  * as one logged entry (`closingMove`), so an undo brings both back.
  */
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { valueOf } from "../../core/currency/denominations";
 import { formatTotal, formatValue } from "../../core/currency/format";
 import {
@@ -51,6 +51,28 @@ export function AccountPicker({
   const hasAccounts = accounts.length > 1;
   const selected = accounts.find((a) => a.id === scope);
   const totals = currencyTotals(accounts, []);
+  const root = useRef<HTMLDivElement>(null);
+
+  // Over the page, so anything outside it closes it. Escape is caught on the way down, before
+  // the sheet's own Escape would close the whole view.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent): void => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent): void => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [open]);
 
   const pick = (next: Scope): void => {
     onPick(next);
@@ -68,7 +90,7 @@ export function AccountPicker({
     });
 
   return (
-    <div className={open ? "dg-acct is-open" : "dg-acct"}>
+    <div ref={root} className={open ? "dg-acct is-open" : "dg-acct"}>
       <button
         id={triggerId}
         type="button"

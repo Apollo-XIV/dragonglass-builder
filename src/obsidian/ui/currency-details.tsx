@@ -193,7 +193,7 @@ function HistoryList({
   return (
     <>
       {category ? (
-        <button type="button" className="dg-currency-filter" onClick={onClearCategory}>
+        <button type="button" className="dg-currency-filter" data-category={category} onClick={onClearCategory}>
           <Icon name={`dg-category-${category}`} />
           {categoryOf(category).name}
           <Icon name="x" className="dg-currency-filter-x" />
@@ -272,7 +272,7 @@ function HistoryRow({
           read();
         }}
       >
-        <span className="dg-currency-tile">
+        <span className="dg-currency-tile" data-category={entry.category}>
           <Icon name={`dg-category-${entry.category}`} />
         </span>
         <span className="dg-currency-row-main">
@@ -330,6 +330,7 @@ function EntrySheet({ store, id }: { store: CharacterStore; id: string }): React
             role="radio"
             aria-checked={entry.category === c.key}
             className={entry.category === c.key ? "dg-currency-category is-on" : "dg-currency-category"}
+            data-category={c.key}
             onClick={() => store.recategorise(entry.id, c.key)}
           >
             <Icon name={`dg-category-${c.key}`} />
@@ -366,7 +367,7 @@ function Summary({ rows, scope, onPick }: { rows: ScopedRow[]; scope: Scope; onP
         <ul className="dg-currency-rows">
           {summary.categories.map((c) => (
             <li key={c.key}>
-              <button type="button" className="dg-currency-row dg-currency-share" onClick={() => onPick(c.key)}>
+              <button type="button" className="dg-currency-row dg-currency-share" data-category={c.key} onClick={() => onPick(c.key)}>
                 <span className="dg-currency-tile">
                   <Icon name={`dg-category-${c.key}`} />
                 </span>
