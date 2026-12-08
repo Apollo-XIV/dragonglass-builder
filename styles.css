@@ -11183,21 +11183,22 @@ body.dg-pane-resizing * {
 }
 
 /* The bar: "+ Transaction" across it, which becomes the field and its confirm, crossfaded in
- * place, with the move-to chips over them while it is open. It floats over the transactions with
- * nothing behind it but the shadows its controls cast on them. */
+ * place, with the move-to chips over them while it is open. It floats over the transactions on a
+ * gradient rising from the bottom edge, which reads as a shadow the rows pass into. */
 .dg-currency-foot {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 3;
-  padding: 0 var(--dg-cd-pad) var(--dg-cd-tail);
+  padding: 2.5rem var(--dg-cd-pad) var(--dg-cd-tail);
+  background: linear-gradient(to top, var(--dg-cd-fade) 30%, transparent);
   pointer-events: none;
-  --dg-cd-shadow: 0 2px 14px 2px color-mix(in srgb, #000 50%, transparent);
+  --dg-cd-fade: color-mix(in srgb, #000 55%, transparent);
 }
 
 .theme-light .dg-currency-foot {
-  --dg-cd-shadow: 0 2px 14px 2px color-mix(in srgb, #000 18%, transparent);
+  --dg-cd-fade: color-mix(in srgb, #000 16%, transparent);
 }
 
 .dg-currency-foot > .dg-purse-bar {
@@ -11229,7 +11230,6 @@ body.dg-pane-resizing * {
   margin-bottom: var(--d-gap-tight);
   border-radius: var(--radius-m);
   background: var(--dg-cd-host, var(--background-primary));
-  box-shadow: var(--dg-cd-shadow);
 }
 
 .dg-purse-bar .dg-purse-transfer.is-open .dg-purse-transfer-inner {
@@ -11263,9 +11263,7 @@ body.dg-pane-resizing * {
   grid-column: 1;
   border-radius: var(--radius-m);
   background: var(--dg-purse-well);
-  box-shadow:
-    inset 0 0 0 1.5px var(--d-accent),
-    var(--dg-cd-shadow);
+  box-shadow: inset 0 0 0 1.5px var(--d-accent);
   clip-path: none;
 }
 
@@ -11287,7 +11285,7 @@ body.dg-pane-resizing * {
   border: none;
   border-radius: var(--radius-m);
   background: var(--dg-cd-accent-soft);
-  box-shadow: var(--dg-cd-shadow);
+  box-shadow: none;
   color: color-mix(in srgb, var(--d-accent) 75%, var(--text-normal));
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold, 600);
@@ -11325,7 +11323,7 @@ body.dg-pane-resizing * {
   border: none;
   border-radius: var(--radius-m);
   background: var(--d-accent);
-  box-shadow: var(--dg-cd-shadow);
+  box-shadow: none;
   color: var(--text-on-accent);
   cursor: pointer;
   --icon-size: 1.25rem;
