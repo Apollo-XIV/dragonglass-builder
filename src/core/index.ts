@@ -9,6 +9,8 @@ export type { InventoryNode } from "./inventory-tree";
 export { ContentIndex, CORE_SOURCE_KEY, ORPHAN_SEVERITY } from "./content/index";
 export type { LoadedSource, ElementOrigin, OverrideRecord, IndexOptions, IndexedSource } from "./content/index";
 export { OverlayCache } from "./content/overlay-cache";
+export { Catalog, DEFAULT_PAGE_SIZE } from "./content/catalog";
+export type * from "./content/catalog";
 export type { OverlayCacheOptions, OverlaySourceIdentity } from "./content/overlay-cache";
 export { validateElement } from "./content/validate";
 export { checkRequirement, describeRequirement, describePredicate } from "./content/requirements";
