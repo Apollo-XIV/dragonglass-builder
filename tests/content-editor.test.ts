@@ -100,7 +100,7 @@ describe("removeElement", () => {
 });
 
 describe("createSource", () => {
-  it("scaffolds source.json and an empty content folder", async () => {
+  it("scaffolds dragonglass.json and an empty content folder", async () => {
     const { manager, adapter } = makeManager();
     const created = await createSource(manager, {
       type: "vault",
@@ -109,10 +109,13 @@ describe("createSource", () => {
       name: "My Homebrew",
     });
     expect(created).toEqual({ id: "new-homebrew", type: "vault", location: "Sources/new-homebrew", name: "My Homebrew", enabled: true });
-    expect(JSON.parse(adapter.files.get("Sources/new-homebrew/source.json")!)).toEqual({
+    expect(JSON.parse(adapter.files.get("Sources/new-homebrew/dragonglass.json")!)).toEqual({
+      format: "dragonglass-source",
+      schemaVersion: 2,
       id: "new-homebrew",
       name: "My Homebrew",
-      description: undefined,
+      sourcebooks: [],
+      patches: [],
     });
   });
 

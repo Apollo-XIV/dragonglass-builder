@@ -1,6 +1,6 @@
 /**
  * SourceManager against an in-memory vault adapter. Covers the one thing that bit
- * the sources panel in practice: a source's own `source.json` id can differ from
+ * the sources panel in practice: a source's own `dragonglass.json` id can differ from
  * the `SourceRef.id` a character or the settings gave it (the manifest's id wins,
  * so ids survive a renamed settings entry) — anything that needs to find "this
  * source's elements" in the built index has to resolve through that, not assume
@@ -29,6 +29,7 @@ import { describeSource, parseSourceInput, suggestSourceId } from "../src/obsidi
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { syntheticManifest } from "../src/core/content/source-bundle";
 
 class MemoryAdapter {
   files = new Map<string, string>();
@@ -61,8 +62,8 @@ describe("SourceStatus.sourceId", () => {
   it("is the manifest's id when it differs from the SourceRef's own id", async () => {
     const { manager, adapter } = makeManager();
     adapter.files.set(
-      "Sources/renamed-copy/source.json",
-      JSON.stringify({ id: "srd", name: "System Reference Document" }),
+      "Sources/renamed-copy/dragonglass.json",
+      JSON.stringify({ format: "dragonglass-source", schemaVersion: 2, id: "srd", name: "System Reference Document" }),
     );
     adapter.files.set(
       "Sources/renamed-copy/content/feats.json",
@@ -298,9 +299,9 @@ describe("a source in a subdirectory of its location", () => {
 
   /** What GitHub's tree API answers: `<pin>` is the whole repo, `<pin>:<dir>` is that folder, paths relative to it. */
   const REPO: Record<string, string> = {
-    "srd/source.json": JSON.stringify({ id: "srd" }),
+    "srd/dragonglass.json": JSON.stringify({ format: "dragonglass-source", schemaVersion: 2, id: "srd", name: "srd" }),
     "srd/content/feats.json": feat("srd"),
-    "srd24/source.json": JSON.stringify({ id: "srd24" }),
+    "srd24/dragonglass.json": JSON.stringify({ format: "dragonglass-source", schemaVersion: 2, id: "srd24", name: "srd24" }),
     "srd24/content/feats.json": feat("srd24"),
     "srd24/content/more/spells.json": JSON.stringify([{ id: "srd24:feat:more", kind: "feat", name: "More", source: "srd24:book" }]),
   };
@@ -384,35 +385,35 @@ describe("a source in a subdirectory of its location", () => {
   describe("vault and path sources", () => {
     it("reads, lists, reads a file, writes and creates inside the folder (vault)", async () => {
       const { manager, adapter } = makeManager();
-      adapter.files.set("Repo/srd24/source.json", JSON.stringify({ id: "srd24" }));
+      adapter.files.set("Repo/srd24/dragonglass.json", JSON.stringify({ format: "dragonglass-source", schemaVersion: 2, id: "srd24", name: "srd24" }));
       adapter.files.set("Repo/srd24/content/feats.json", feat("srd24"));
       adapter.files.set("Repo/srd/content/feats.json", feat("srd"));
       const ref: SourceRef = { id: "v", type: "vault", location: "Repo", dir: "srd24/", enabled: true };
       await manager.buildIndex([ref]);
       expect(manager.statusFor("v")).toMatchObject({ state: "loaded", sourceId: "srd24", elementCount: 1 });
       expect(await manager.listFiles(ref)).toEqual(["content/feats.json"]);
-      expect(await manager.fileExists(ref, "source.json")).toBe(true);
+      expect(await manager.fileExists(ref, "dragonglass.json")).toBe(true);
       expect(JSON.parse(await manager.readFile(ref, "content/feats.json"))[0].id).toBe("srd24:feat:lucky");
       await manager.writeFile(ref, "content/new.json", "[]");
       expect(adapter.files.has("Repo/srd24/content/new.json")).toBe(true);
       const made: SourceRef = { id: "m", type: "vault", location: "Repo", dir: "mine", enabled: true };
-      await manager.createSource(made, { id: "m" });
-      expect(adapter.files.has("Repo/mine/source.json")).toBe(true);
-      await expect(manager.createSource(made, { id: "m" })).rejects.toThrow("already exists");
+      await manager.createSource(made, syntheticManifest("m"));
+      expect(adapter.files.has("Repo/mine/dragonglass.json")).toBe(true);
+      await expect(manager.createSource(made, syntheticManifest("m"))).rejects.toThrow("already exists");
     });
 
     it("does the same for a path outside the vault", async () => {
       const { manager } = makeManager();
       const root = mkdtempSync(join(tmpdir(), "dg-dir-"));
       const ref: SourceRef = { id: "p", type: "path", location: root, dir: "srd24", enabled: true };
-      await manager.createSource(ref, { id: "srd24" });
+      await manager.createSource(ref, syntheticManifest("srd24"));
       expect(existsSync(join(root, "srd24", "content"))).toBe(true);
       await manager.writeFile(ref, "content/feats.json", feat("srd24"));
       expect(readFileSync(join(root, "srd24", "content", "feats.json"), "utf8")).toBe(feat("srd24"));
       await manager.buildIndex([ref]);
       expect(manager.statusFor("p")).toMatchObject({ state: "loaded", sourceId: "srd24", elementCount: 1 });
       expect(await manager.listFiles(ref)).toEqual([join("content", "feats.json")]);
-      expect(await manager.fileExists(ref, "source.json")).toBe(true);
+      expect(await manager.fileExists(ref, "dragonglass.json")).toBe(true);
       manager.invalidate("p");
       await manager.buildIndex([{ ...ref, dir: "missing" }]);
       expect(manager.statusFor("p")?.diagnostics[0].message).toContain('"missing" is not a folder');

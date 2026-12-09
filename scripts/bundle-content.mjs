@@ -18,7 +18,8 @@ function walk(dir) {
   return files;
 }
 
-const manifest = JSON.parse(readFileSync(join(root, "source.json"), "utf8"));
+const manifest = JSON.parse(readFileSync(join(root, "dragonglass.json"), "utf8"));
+if (manifest.format !== "dragonglass-source") throw new Error(`${root}/dragonglass.json: format must be "dragonglass-source"`);
 const elements = [];
 for (const file of walk(join(root, "content"))) {
   const parsed = JSON.parse(readFileSync(file, "utf8"));
