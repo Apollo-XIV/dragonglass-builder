@@ -7,7 +7,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Notice } from "obsidian";
 import type { ContentIndex } from "../../core/content";
-import type { Element, SourceRef } from "../../core/types";
+import type { Element } from "../../core/types";
+import type { SourceTarget } from "../sources";
 import { isWritableSource } from "../sources";
 import { removeElement } from "../content-editor";
 import { usePlugin } from "./context";
@@ -18,26 +19,25 @@ type Target = { mode: "new" } | { mode: "edit"; element: Element; file?: string 
 
 export function SourceBrowser({
   index,
-  sourceRef,
+  source,
   startNew,
   onClose,
 }: {
   index: ContentIndex;
-  sourceRef: SourceRef;
+  source: SourceTarget;
   /** Opens straight into "new entry", for a source just created from scratch. */
   startNew?: boolean;
   onClose: () => void;
 }): ReactNode {
   const { plugin } = usePlugin();
-  const writable = isWritableSource(sourceRef);
+  const writable = isWritableSource(source.location);
   const [kindFilter, setKindFilter] = useState("");
   const [text, setText] = useState("");
   const [target, setTarget] = useState<Target | undefined>(startNew ? { mode: "new" } : undefined);
 
-  // A source's own source.json id wins over its SourceRef.id (so ids survive a
-  // renamed settings entry), so the content index files elements under that id,
-  // not necessarily `sourceRef.id`. `statusFor` is where the two get reconciled.
-  const effectiveId = plugin.sources.statusFor(sourceRef.id)?.sourceId ?? sourceRef.id;
+  // The content index files elements under the manifest id, which two locations may share;
+  // the source's own key settles which loaded source this is.
+  const effectiveId = plugin.sources.statusFor(source.key)?.sourceId ?? source.sourceId;
   const elements = useMemo(
     () => index.all().filter((el) => index.origin(el.id)?.source === effectiveId),
     [index, effectiveId],
@@ -53,7 +53,7 @@ export function SourceBrowser({
     return (
       <ContentWizard
         index={index}
-        sourceRef={sourceRef}
+        target={source}
         initial={target.mode === "edit" ? target.element : undefined}
         originFile={target.mode === "edit" ? target.file : undefined}
         onSaved={() => setTarget(undefined)}
@@ -67,14 +67,14 @@ export function SourceBrowser({
       new Notice(`Can't find which file "${element.id}" lives in.`);
       return;
     }
-    await removeElement(plugin.sources, sourceRef, element.id, file);
+    await removeElement(plugin.sources, source, element.id, file);
     await plugin.reloadSources();
     new Notice(`Removed "${element.name}"`);
   };
 
   return (
     <Section
-      title={`Browse ${sourceRef.name ?? sourceRef.id}`}
+      title={`Browse ${source.name}`}
       action={
         <button className="dg-button is-quiet" onClick={onClose}>
           Close

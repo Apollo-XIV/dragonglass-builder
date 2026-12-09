@@ -6,6 +6,7 @@
  * from the manifest that references it, and the manifest can override a file's kind.
  */
 
+import { parseSourceKey } from "../core/sources/source-key";
 import { normalizePath } from "obsidian";
 import type {
   BuildFile,
@@ -281,6 +282,21 @@ export function blankInventory(): InventoryFile {
 
 export function blankSources(): SourcesFile {
   return { kind: "sources", schemaVersion: SCHEMA_VERSION, sources: [], disabled: [] };
+}
+
+/**
+ * Whether a `sources.5e` is in the shape before locations: `sources` entries with an `id` and a
+ * `type` rather than a `source` key, or `disabled` naming source ids rather than keys. Such a
+ * file is reset to `blankSources()` with a notice, not migrated (sources rework: no
+ * backwards-compatibility commitments).
+ */
+export function hasOldSourcesShape(file: Partial<SourcesFile> | undefined): boolean {
+  if (!file) return false;
+  const raw = file as { sources?: unknown; disabled?: unknown };
+  if (raw.sources !== undefined && (!Array.isArray(raw.sources) || raw.sources.some((e) => !e || typeof (e as { source?: unknown }).source !== "string")))
+    return true;
+  if (raw.disabled !== undefined && (!Array.isArray(raw.disabled) || raw.disabled.some((d) => typeof d !== "string" || !parseSourceKey(d)))) return true;
+  return false;
 }
 
 export function blankDetails(name: string): string {

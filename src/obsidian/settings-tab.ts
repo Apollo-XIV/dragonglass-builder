@@ -13,9 +13,10 @@ import {
 } from "./github-auth";
 import { GithubLoginModal, PasswordModal, ensureLogin, updateFromGithub } from "./github-login-modal";
 import { fetchGithubUser } from "./github-user";
-import type { SourceRef } from "../core/types";
-import { normalizeDir } from "../core/source-dir";
-import { describeSource, parseSourceInput, RULESETS, suggestSourceId, type CacheTier, type NarrowSettings } from "./settings";
+import type { LocationRef, SourceAuth } from "../core/types";
+import { describeLocation, inLocation, locationKey, parseLocationInput, parseSourceKey } from "../core/sources";
+import { removeLocation } from "./source-config";
+import { describeLocationRef, RULESETS, type CacheTier, type NarrowSettings } from "./settings";
 import { HOLD } from "./ui/narrow/constants";
 import { rollMethod, ROLL_METHODS } from "./ui/builder/roll-methods";
 
@@ -42,14 +43,17 @@ export class DragonglassSettingTab extends PluginSettingTab {
     containerEl.createEl("p", {
       cls: "setting-item-description",
       text:
-        "Sources load in order, highest priority first. A character can add its own sources and switch these off " +
-        "in its sources file. The plugin's own core definitions always load last, so any source can replace them.",
+        "A location is where content comes from: a GitHub repo, a vault folder, a path, a zip or a URL. Each holds one or " +
+        "more sources, found by their dragonglass.json. Sources load in order, highest priority first. A character can add " +
+        "its own locations and switch these off in its sources file. The plugin's own core definitions always load last, " +
+        "so any source can replace them.",
     });
 
     this.renderGithubAccount(containerEl);
     this.renderSourceAdder(containerEl);
     this.renderUpdates(containerEl.createDiv());
-    this.renderSourceList(containerEl);
+    this.renderLocationList(containerEl);
+    this.renderLocalPatches(containerEl);
     void this.renderRulesets(containerEl.createDiv());
 
     containerEl.createEl("h2", { text: "Content" });
@@ -459,26 +463,18 @@ export class DragonglassSettingTab extends PluginSettingTab {
 
   private renderSourceAdder(containerEl: HTMLElement): void {
     let input = "";
-    let dirInput = "";
     let token = "";
     let useLogin = false;
     new Setting(containerEl)
-      .setName("Add a source")
+      .setName("Add a location")
       .setDesc(
-        "A GitHub repo (owner/repo or a URL), a folder in this vault, or an absolute path (desktop only). " +
-          "GitHub sources should be pinned to a tag or commit.",
+        "A GitHub repo (owner/repo, owner/repo@tag or a URL), a folder in this vault, an absolute path (desktop only), " +
+          "a .zip file, or a URL to one bundle file. Every source in it is found; with one, it is switched on, with " +
+          "several, you pick. GitHub locations should be pinned to a tag or commit.",
       )
       .addText((text) =>
         text.setPlaceholder("owner/repo, Sources/my-homebrew, or /home/me/dnd/my-homebrew").onChange((value) => {
           input = value;
-        }),
-      );
-    new Setting(containerEl)
-      .setName("Folder in the repository")
-      .setDesc("Optional. For a repository that holds several sources, the folder with this one's source.json, such as srd24.")
-      .addText((text) =>
-        text.setPlaceholder("srd24").onChange((value) => {
-          dirInput = value;
         }),
       );
     if (sessionLoginToken())
@@ -502,45 +498,48 @@ export class DragonglassSettingTab extends PluginSettingTab {
       });
     if (!secretStorageAvailable(this.app)) tokenSetting.setDisabled(true);
     new Setting(containerEl).addButton((button) =>
-        button
-          .setButtonText("Add")
-          .setCta()
-          .onClick(async () => {
-            const parsed = parseSourceInput(input);
-            if (!parsed) {
-              new Notice("Enter a repo, URL or folder.");
+      button
+        .setButtonText("Add")
+        .setCta()
+        .onClick(async () => {
+          const parsed = parseLocationInput(input);
+          if (!parsed) {
+            new Notice("Enter a repo, URL, folder, path or zip.");
+            return;
+          }
+          let auth: SourceAuth | undefined;
+          if (useLogin) {
+            if (parsed.type !== "github") {
+              new Notice("A GitHub login is only for a GitHub repo.");
               return;
             }
-            const typedDir = normalizeDir(dirInput);
-            if (typedDir.error) {
-              new Notice(typedDir.error);
+            auth = { type: "oauth" };
+          } else if (token.trim()) {
+            if (parsed.type !== "github") {
+              new Notice("A token is only for a private GitHub repo.");
               return;
             }
-            if (typedDir.dir) parsed.dir = typedDir.dir;
-            let auth: SourceRef["auth"];
-            if (useLogin) {
-              if (parsed.type !== "github") {
-                new Notice("A GitHub login is only for a GitHub repo.");
-                return;
-              }
-              auth = { type: "oauth" };
-            } else if (token.trim()) {
-              if (parsed.type !== "github") {
-                new Notice("A token is only for a private GitHub repo.");
-                return;
-              }
-              try {
-                auth = saveGithubToken(this.app, parsed.location, token);
-              } catch (e) {
-                new Notice(e instanceof Error ? e.message : String(e));
-                return;
-              }
+            try {
+              auth = saveGithubToken(this.app, parsed.location, token);
+            } catch (e) {
+              new Notice(e instanceof Error ? e.message : String(e));
+              return;
             }
-            await this.plugin.addSource({ ...parsed, id: suggestSourceId(parsed), ...(auth ? { auth } : {}) } as SourceRef);
-            new Notice(`Added ${describeSource(parsed as SourceRef)}`);
-            this.display();
-          }),
-      );
+          }
+          button.setDisabled(true);
+          const location: LocationRef = { ...parsed, ...(auth ? { auth } : {}) };
+          const read = await this.plugin.addLocation(location);
+          button.setDisabled(false);
+          if (read.error) new Notice(read.error, 10000);
+          else
+            new Notice(
+              read.sources.length === 1
+                ? `Added ${describeLocation(location)}: ${read.sources[0].manifest.name}`
+                : `Added ${describeLocation(location)}: ${read.sources.length} sources found, all off. Switch on the ones you want.`,
+            );
+          this.display();
+        }),
+    );
   }
 
   /**
@@ -566,118 +565,210 @@ export class DragonglassSettingTab extends PluginSettingTab {
         );
   }
 
-  private renderSourceList(containerEl: HTMLElement): void {
-    const sources = this.plugin.settings.sources;
-    if (!sources.length) {
+  /**
+   * The locations, each with the sources found in it as toggles. Order is load order across the
+   * whole list, so raising a source moves it above the source before it wherever that is.
+   */
+  private renderLocationList(containerEl: HTMLElement): void {
+    const { settings } = this.plugin;
+    if (!settings.locations.length) {
       containerEl.createEl("p", {
         cls: "setting-item-description",
-        text: "No sources yet. Without one, the builder has no species, classes or items to offer.",
+        text: "No locations yet. Without one, the builder has no species, classes or items to offer.",
       });
-      return;
     }
 
-    sources.forEach((ref, i) => {
-      const status = this.plugin.sources.statusFor(ref.id);
-      const errors = status?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
+    for (const location of settings.locations) {
+      const status = this.plugin.sources.locationStatus(location);
+      const lKey = locationKey(location);
+      const problem = this.plugin.updateProblems.get(lKey);
       const detail = [
-        describeSource(ref),
-        status ? `${status.state}${status.elementCount ? `, ${status.elementCount} elements` : ""}` : "not loaded yet",
-        errors ? `${errors} errors` : "",
-        this.plugin.updateProblems.has(ref.id) ? `⚠ can't check for updates: ${this.plugin.updateProblems.get(ref.id)}` : "",
+        status ? (status.error ?? status.state) : "not read yet",
+        status?.update ? `${status.update} available` : "",
+        problem ? `⚠ can't check for updates: ${problem}` : "",
       ]
         .filter(Boolean)
         .join(" · ");
-
-      const setting = new Setting(containerEl).setName(ref.name ?? ref.id).setDesc(detail);
+      const setting = new Setting(containerEl).setName(describeLocationRef(location)).setDesc(detail).setHeading();
       setting.settingEl.addClass("dg-source-setting");
-      // The pin and folder sit on a row of their own under the name, so a narrow pane never squeezes the name into a column.
-      const fields = setting.settingEl.createDiv({ cls: "dg-source-fields" });
 
-      new TextComponent(fields)
+      if (location.type === "github") {
+        const fields = setting.settingEl.createDiv({ cls: "dg-source-fields" });
+        new TextComponent(fields)
           .setPlaceholder("pin")
-          .setValue(ref.pin ?? "")
+          .setValue(location.pin ?? "")
           .onChange(async (value) => {
-            this.plugin.settings.sources[i] = { ...this.plugin.settings.sources[i], pin: value.trim() || undefined };
-            this.plugin.sources.invalidate(ref.id);
+            this.updateLocation(lKey, { pin: value.trim() || undefined });
+            this.plugin.sources.invalidate(lKey);
             await this.plugin.saveSettings();
           });
+      }
 
-      if (ref.type !== "url")
-        new TextComponent(fields)
-            .setPlaceholder("folder")
-            .setValue(ref.dir ?? "")
-            .onChange(async (value) => {
-              const { dir, error } = normalizeDir(value);
-              // A rejected folder is kept as typed, so the source reports it instead of reading the root.
-              this.plugin.settings.sources[i] = { ...this.plugin.settings.sources[i], dir: dir ?? (error ? value.trim() : undefined) };
-              this.plugin.sources.invalidate(ref.id);
-              await this.plugin.saveSettings();
-            });
-
-      if (ref.auth?.type === "oauth")
+      if (location.auth?.type === "oauth")
         setting.addExtraButton((button) =>
           button
             .setIcon("refresh-cw")
             .setTooltip("Update from GitHub")
-            .onClick(() => void updateFromGithub(this.plugin, ref)),
+            .onClick(() => void updateFromGithub(this.plugin, location)),
         );
 
-      if (ref.type === "github" && ref.auth?.type !== "oauth")
+      if (location.type === "github" && location.auth?.type !== "oauth")
         setting.addExtraButton((button) =>
           button
             .setIcon("key-round")
-            .setTooltip(ref.auth?.type === "token" ? "Update token" : "Add token")
+            .setTooltip(location.auth?.type === "token" ? "Update token" : "Add token")
             .onClick(() =>
-              new TokenModal(this.app, ref, async (token) => {
-                // Only the secret changes; a source that had no token gains `auth` and nothing else.
-                const auth = saveGithubToken(this.app, ref.location, token, ref.auth);
-                if (ref.auth?.type !== "token") {
-                  this.plugin.settings.sources[i] = { ...ref, auth };
+              new TokenModal(this.app, location, async (token) => {
+                // Only the secret changes; a location that had no token gains `auth` and nothing else.
+                const auth = saveGithubToken(this.app, location.location, token, location.auth);
+                if (location.auth?.type !== "token") {
+                  this.updateLocation(lKey, { auth });
                   await this.plugin.saveSettings();
                 }
-                this.plugin.sources.invalidate(ref.id);
+                this.plugin.sources.invalidate(lKey);
                 await this.plugin.reloadSources();
-                new Notice(`Token saved for "${ref.name ?? ref.id}"`);
+                new Notice(`Token saved for ${describeLocation(location)}`);
                 this.display();
               }).open(),
             ),
         );
 
-      setting.addToggle((toggle) =>
-        toggle
-          .setTooltip("Enabled")
-          .setValue(ref.enabled !== false)
-          .onChange(async (value) => {
-            this.plugin.settings.sources[i] = { ...ref, enabled: value };
-            await this.plugin.saveSettings();
-          }),
-      );
-
-      if (i > 0)
-        setting.addExtraButton((button) =>
-          button
-            .setIcon("arrow-up")
-            .setTooltip("Raise priority")
-            .onClick(async () => {
-              const next = [...this.plugin.settings.sources];
-              [next[i - 1], next[i]] = [next[i], next[i - 1]];
-              this.plugin.settings.sources = next;
-              await this.plugin.saveSettings();
-              this.display();
-            }),
-        );
-
       setting.addExtraButton((button) =>
         button
           .setIcon("trash")
-          .setTooltip("Remove")
+          .setTooltip("Remove this location and its sources")
           .onClick(async () => {
-            this.plugin.settings.sources = this.plugin.settings.sources.filter((s) => s.id !== ref.id);
-            this.plugin.sources.invalidate(ref.id);
+            const next = removeLocation(settings, location);
+            settings.locations = next.locations;
+            settings.sources = next.sources;
+            this.plugin.sources.invalidate(lKey);
             await this.plugin.saveSettings();
             this.display();
           }),
       );
+
+      const entries = settings.sources.filter((e) => inLocation(e.source, location));
+      if (!entries.length && status?.state !== "loading")
+        containerEl.createEl("p", { cls: "setting-item-description", text: status?.error ?? "No sources found here yet." });
+      for (const entry of entries) this.renderSourceEntry(containerEl, entry.source);
+    }
+
+    // Sources whose location is gone (a hand-edited settings file): listed so they can be removed.
+    const orphans = settings.sources.filter((e) => {
+      const parsed = parseSourceKey(e.source);
+      return !parsed || !settings.locations.some((l) => locationKey(l) === locationKey(parsed));
+    });
+    if (orphans.length) {
+      new Setting(containerEl).setName("Sources without a location").setHeading();
+      for (const entry of orphans) this.renderSourceEntry(containerEl, entry.source);
+    }
+  }
+
+  private updateLocation(key: string, change: Partial<LocationRef>): void {
+    this.plugin.settings.locations = this.plugin.settings.locations.map((l) => (locationKey(l) === key ? { ...l, ...change } : l));
+  }
+
+  private renderSourceEntry(containerEl: HTMLElement, key: string): void {
+    const { settings } = this.plugin;
+    const i = settings.sources.findIndex((e) => e.source === key);
+    const entry = settings.sources[i];
+    const status = this.plugin.sources.statusFor(key);
+    const errors = status?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
+    const name = status?.manifest?.name ?? entry.found?.name ?? parseSourceKey(key)?.id ?? key;
+    const detail = [
+      entry.found?.dir ? `in ${entry.found.dir}/` : "",
+      entry.found?.isNew ? "new" : "",
+      entry.found?.missing ? "missing" : "",
+      status && entry.enabled ? `${status.state}${status.elementCount ? `, ${status.elementCount} elements` : ""}` : entry.enabled ? "not loaded yet" : "off",
+      errors ? `${errors} errors` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const setting = new Setting(containerEl).setName(name).setDesc(detail);
+    setting.settingEl.addClass("dg-source-entry");
+    setting.addToggle((toggle) =>
+      toggle
+        .setTooltip("Enabled")
+        .setValue(entry.enabled)
+        .onChange(async (value) => {
+          // Seeing and choosing is what makes a new source no longer new.
+          const found = entry.found ? { ...entry.found } : undefined;
+          if (found) delete found.isNew;
+          settings.sources = settings.sources.map((e) => (e.source === key ? { ...e, enabled: value, ...(found ? { found } : {}) } : e));
+          await this.plugin.saveSettings();
+          this.display();
+        }),
+    );
+    if (i > 0)
+      setting.addExtraButton((button) =>
+        button
+          .setIcon("arrow-up")
+          .setTooltip("Raise priority")
+          .onClick(async () => {
+            const next = [...settings.sources];
+            [next[i - 1], next[i]] = [next[i], next[i - 1]];
+            settings.sources = next;
+            await this.plugin.saveSettings();
+            this.display();
+          }),
+      );
+    if (entry.found?.missing || !parseSourceKey(key))
+      setting.addExtraButton((button) =>
+        button
+          .setIcon("trash")
+          .setTooltip("Forget this source")
+          .onClick(async () => {
+            settings.sources = settings.sources.filter((e) => e.source !== key);
+            await this.plugin.saveSettings();
+            this.display();
+          }),
+      );
+  }
+
+  /** Local `.5epatch` files: found anywhere in the vault, off until switched on, applied in this order. */
+  private renderLocalPatches(containerEl: HTMLElement): void {
+    const { settings } = this.plugin;
+    new Setting(containerEl)
+      .setName("Local patches")
+      .setDesc("Patch files in this vault, applied after every source in this order, the last on top. A new file starts off.")
+      .setHeading();
+    if (!settings.localPatches.length) {
+      containerEl.createEl("p", { cls: "setting-item-description", text: "No .5epatch files in this vault." });
+      return;
+    }
+    settings.localPatches.forEach((entry, i) => {
+      const present = !!this.app.vault.getAbstractFileByPath(entry.path);
+      const setting = new Setting(containerEl).setName(entry.path).setDesc(present ? "" : "not found in the vault");
+      setting.addToggle((toggle) =>
+        toggle.setValue(entry.enabled).onChange(async (value) => {
+          settings.localPatches = settings.localPatches.map((e, j) => (j === i ? { ...e, enabled: value } : e));
+          await this.plugin.saveSettings();
+        }),
+      );
+      if (i > 0)
+        setting.addExtraButton((button) =>
+          button
+            .setIcon("arrow-up")
+            .setTooltip("Apply earlier")
+            .onClick(async () => {
+              const next = [...settings.localPatches];
+              [next[i - 1], next[i]] = [next[i], next[i - 1]];
+              settings.localPatches = next;
+              await this.plugin.saveSettings();
+              this.display();
+            }),
+        );
+      if (!present)
+        setting.addExtraButton((button) =>
+          button
+            .setIcon("trash")
+            .setTooltip("Forget this patch")
+            .onClick(async () => {
+              settings.localPatches = settings.localPatches.filter((_, j) => j !== i);
+              await this.plugin.saveSettings();
+              this.display();
+            }),
+        );
     });
   }
 }
@@ -686,7 +777,7 @@ export class DragonglassSettingTab extends PluginSettingTab {
 class TokenModal extends Modal {
   constructor(
     app: App,
-    private readonly ref: SourceRef,
+    private readonly ref: LocationRef,
     private readonly onSave: (token: string) => Promise<void>,
   ) {
     super(app);

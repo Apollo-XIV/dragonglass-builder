@@ -164,7 +164,13 @@ function makeStore(overrides: Partial<CharacterStore["data"]> = {}): CharacterSt
 
 const plugin = {
   settings: DEFAULT_SETTINGS,
-  sources: { statusFor: () => undefined, statusList: () => [], invalidate: () => undefined },
+  sources: {
+    statusFor: () => undefined,
+    statusList: () => [],
+    locationStatus: () => undefined,
+    targetFor: () => undefined,
+    invalidate: () => undefined,
+  },
   saveSettings: async () => undefined,
   reloadSources: async () => undefined,
   updateOffers: [],
@@ -1139,25 +1145,25 @@ describe("a planned level", () => {
 
 describe("the source browser and entry wizard", () => {
   const store = makeStore();
-  const srdRef = { id: "srd", type: "github" as const, location: "owner/srd", enabled: true };
-  const homebrewRef = { id: "homebrew", type: "vault" as const, location: "Sources/homebrew", enabled: true };
+  const srdRef = { key: "github:owner/srd#srd", location: { type: "github" as const, location: "owner/srd", pin: "v1" }, dir: "", sourceId: "srd", name: "SRD" };
+  const homebrewRef = { key: "vault:Sources#homebrew", location: { type: "vault" as const, location: "Sources" }, dir: "homebrew", sourceId: "homebrew", name: "Homebrew" };
 
   it("lists a read-only source's elements with no add/edit controls", () => {
-    const html = render(createElement(SourceBrowser, { index: content, sourceRef: srdRef, onClose: () => undefined }), store);
+    const html = render(createElement(SourceBrowser, { index: content, source: srdRef, onClose: () => undefined }), store);
     expect(html).toContain("Dwarf");
     expect(html).toContain("read-only");
     expect(html).not.toContain("Add entry");
   });
 
   it("filters by kind and by text", () => {
-    const html = render(createElement(SourceBrowser, { index: content, sourceRef: srdRef, onClose: () => undefined }), store);
+    const html = render(createElement(SourceBrowser, { index: content, source: srdRef, onClose: () => undefined }), store);
     expect(html).toContain("Every kind");
     expect(html).toContain('placeholder="Filter by name or id"');
   });
 
   it("offers Add entry on a writable source and opens the wizard for a new element", () => {
     const html = render(
-      createElement(SourceBrowser, { index: content, sourceRef: homebrewRef, startNew: true, onClose: () => undefined }),
+      createElement(SourceBrowser, { index: content, source: homebrewRef, startNew: true, onClose: () => undefined }),
       store,
     );
     expect(html).toContain("New entry");
@@ -1166,7 +1172,7 @@ describe("the source browser and entry wizard", () => {
 
   it("renders the wizard's form fields for a blank new entry", () => {
     const html = render(
-      createElement(ContentWizard, { index: content, sourceRef: homebrewRef, onSaved: () => undefined, onCancel: () => undefined }),
+      createElement(ContentWizard, { index: content, target: homebrewRef, onSaved: () => undefined, onCancel: () => undefined }),
       store,
     );
     expect(html).toContain("Id");
@@ -1182,7 +1188,7 @@ describe("the source browser and entry wizard", () => {
     const html = render(
       createElement(ContentWizard, {
         index: content,
-        sourceRef: homebrewRef,
+        target: homebrewRef,
         initial: dwarf,
         originFile: "content/species/dwarf.json",
         onSaved: () => undefined,

@@ -1,66 +1,131 @@
 /**
- * Source loading. A source is a location: a vault folder, a path outside the vault
- * (desktop only), or a pinned GitHub repo. Every source resolves to a SourceBundle,
- * which the pure core turns into elements.
+ * Source loading (docs/specs/sources-rework-spec.md §4). A *location* is where bytes come
+ * from: a pinned GitHub repo, a vault folder, a path outside the vault (desktop only), a zip,
+ * or a URL to one bundle file. Discovery (`core/sources/discovery.ts`) finds the *sources* in
+ * it, each a folder holding a `dragonglass.json`, and each enabled source loads its
+ * `content/` and its shipped patches.
  *
- * GitHub sources are pinned to a tag or commit SHA, so a fix pushed upstream can't
+ * Everything here works per location: one listing per location and pin, shared by every
+ * source in it, and one reader that fetches files lazily by path. The rules about which
+ * sources and patches are in force are core's (`effectiveSources`, `effectivePatches`); this
+ * file only reads bytes, keeps statuses and caches.
+ *
+ * GitHub locations are pinned to a tag or commit SHA, so a fix pushed upstream can't
  * silently change anyone's AC.
  */
 
 import { Platform, requestUrl, normalizePath, type App, type DataAdapter } from "obsidian";
-import type { Diagnostic, SourceRef } from "../core/types";
+import type { Diagnostic, LocationRef, SourceEntry, SourceKey } from "../core/types";
 import { LOCKED, NOT_SIGNED_IN, readGithubToken, savedLoginExists } from "./github-auth";
-import { ContentIndex, type LoadedSource } from "../core/content";
+import type { LoadedSource } from "../core/content";
 import { contentHash } from "../core/export/hash";
-import { bundleToLoadedSource, parseManifest, type SourceBundle, type SourceFile } from "../core/content/source-bundle";
+import { bundleToLoadedSource, type SourceFile } from "../core/content/source-bundle";
 import { CORE_ELEMENTS, CORE_SOURCE_ID, CORE_SOURCE_NAME } from "../generated/core-content";
-import { joinRoot, normalizeDir } from "../core/source-dir";
 import { isVersionTag, newerTag } from "../core/source-version";
+import {
+  MANIFEST_FILE,
+  MANIFEST_FORMAT,
+  MANIFEST_SCHEMA_VERSION,
+  MAX_DISCOVERY_DEPTH,
+  describeLocation,
+  discoverSources,
+  effectivePatches,
+  isSkippedFolder,
+  locationKey,
+  parseSourceKey,
+  zipReader,
+  type DiscoveredSource,
+  type EffectiveSources,
+  type LocationReader,
+  type Manifest,
+} from "../core/sources";
+import { parsePatch, type PatchLayer } from "../core/patch";
 import type { CacheTier } from "./settings";
 
-/** vault and path sources are local files the plugin can write back to; github and url are fetched. */
-export function isWritableSource(ref: Pick<SourceRef, "type">): boolean {
-  return ref.type === "vault" || ref.type === "path";
+/** vault and path locations are local files the plugin can write back to; the rest are fetched or packed. */
+export function isWritableSource(location: Pick<LocationRef, "type">): boolean {
+  return location.type === "vault" || location.type === "path";
 }
 
-/** Where a source's own files are read and written: `location` joined with `dir`. Throws on a rejected `dir`. */
-export function sourceRoot(ref: Pick<SourceRef, "type" | "location" | "dir">): string {
-  // A url source is one file; it has no tree to look inside.
-  return ref.type === "url" ? ref.location : joinRoot(ref.location, ref.dir);
+/** A source as the writers and the content browser address it: its location and the folder discovery found it in. */
+export interface SourceTarget {
+  key: SourceKey;
+  location: LocationRef;
+  /** Relative to the location's root; "" for the root. */
+  dir: string;
+  /** The manifest id, which the content index files elements under. */
+  sourceId: string;
+  /** The manifest name. */
+  name: string;
 }
 
-/** Source id, pin and folder, so changing either is a cache miss rather than a silent reuse. */
-function cacheKey(ref: Pick<SourceRef, "id" | "pin" | "dir">): string {
-  return `${ref.id}@${ref.pin ?? ""}#${normalizeDir(ref.dir).dir ?? ""}`;
+export interface LocationStatus {
+  /** `locationKey`: type and normalised location, pin aside. */
+  key: string;
+  location: LocationRef;
+  state: "loading" | "ready" | "error" | "cached";
+  /** "no Dragonglass sources found in me/repo@v1", or a transport failure. */
+  error?: string;
+  diagnostics: Diagnostic[];
+  /** What discovery found, in folder order. Absent until the location has been read. */
+  discovered?: DiscoveredSource[];
+  /** Where the bytes came from, for the sources panel. */
+  origin?: string;
+  /** A newer release tag, when the last update scan found one. */
+  update?: string;
 }
 
 export interface SourceStatus {
-  ref: SourceRef;
-  state: "loaded" | "error" | "loading" | "disabled" | "cached";
+  key: SourceKey;
+  location?: LocationRef;
+  state: "loaded" | "error" | "loading" | "disabled" | "cached" | "missing";
   elementCount: number;
   diagnostics: Diagnostic[];
   /** Where the bytes came from, for the sources panel. */
   origin?: string;
-  /**
-   * The id the content index actually filed this source's elements under — a
-   * source's own `source.json` id wins over its `SourceRef.id` (so ids survive a
-   * renamed settings entry), which means the two can differ. Browsing a source
-   * has to filter by this one, not `ref.id`.
-   */
+  /** The manifest id: what the content index files this source's elements under. Browsing a source filters by it. */
   sourceId: string;
+  /** The manifest name, or the last name discovery saw, or the id. */
+  name: string;
+  manifest?: Manifest;
+  /** Where discovery found it. */
+  found?: SourceEntry["found"];
+  /** The pin, or a content hash. */
+  version?: string;
   /** Files fetched so far, while a GitHub source is `loading`. */
   progress?: { done: number; total: number };
+}
+
+/** What `loadScope` hands the index builder. */
+export interface ScopeLoad {
+  /** The enabled sources in load order, the plugin's core source last. */
+  sources: LoadedSource[];
+  /** The enabled shipped patches: sources in load order, each in manifest order. Local patches are the caller's. */
+  patches: PatchLayer[];
+  diagnostics: Diagnostic[];
+}
+
+/** What a read location yields; `sources` is empty when `error` is set. */
+export interface LocationRead {
+  location: LocationRef;
+  key: string;
+  sources: DiscoveredSource[];
+  diagnostics: Diagnostic[];
+  error?: string;
 }
 
 /** How many requests are in flight at once, across every source being loaded. */
 const MAX_CONCURRENT_REQUESTS = 8;
 
-interface CacheEntry {
-  /** `cacheKey` of the ref it was fetched for. Entries from before `dir` have no `#`, which reads as no `dir`. */
+interface SourceCacheEntry {
+  /** `${SourceKey}@${pin or content hash}` (spec §4.6). */
   key: string;
   fetchedAt: string;
-  manifest: SourceBundle["manifest"];
+  manifest: Manifest;
+  dir: string;
   files: SourceFile[];
+  /** Shipped patch texts by manifest `file`. */
+  patches: Record<string, string>;
   /**
    * Fetched with a session login, so this copy is the only one the user has until they sign in
    * again: it is used without asking GitHub, written whatever the cache tier, and kept by a
@@ -69,11 +134,40 @@ interface CacheEntry {
   private?: boolean;
 }
 
+interface LocationCacheEntry {
+  /** `${locationKey}@${pin}`. Only pinned GitHub listings are kept. */
+  key: string;
+  fetchedAt: string;
+  tree: string[];
+  /** The manifests' texts by path, so discovery from a cached listing needs no request. */
+  manifests: Record<string, string>;
+  private?: boolean;
+}
+
+interface CacheFile {
+  version: 2;
+  sources: SourceCacheEntry[];
+  locations: LocationCacheEntry[];
+}
+
 const CACHE_FILE = "source-cache.json";
 
-interface GithubTree {
-  tree: { path: string; type: string }[];
-  truncated?: boolean;
+interface Discovered extends LocationRead {
+  origin: string;
+  /** The live reader; absent when the listing came from the cache with no way to fetch. */
+  reader: LocationReader;
+  /** The resolved pin (github) or undefined. */
+  pin?: string;
+  fromCache?: boolean;
+}
+
+interface LoadedRecord {
+  loaded: LoadedSource;
+  manifest: Manifest;
+  dir: string;
+  files: SourceFile[];
+  patches: Record<string, string>;
+  location?: LocationRef;
 }
 
 class HttpError extends Error {
@@ -89,7 +183,7 @@ function error(subject: string, message: string): Diagnostic {
   return { severity: "error", code: "invalid-element", message, subject, source: subject };
 }
 
-/** The built-in core source: kind definitions and stat paths. Always highest priority. */
+/** The built-in core source: kind definitions and stat paths. Always lowest priority. */
 export function coreSource(): LoadedSource {
   return { id: CORE_SOURCE_ID, name: CORE_SOURCE_NAME, elements: CORE_ELEMENTS };
 }
@@ -110,16 +204,39 @@ function shortReason(e: unknown): string {
   return "couldn't reach GitHub";
 }
 
+/** A pin that names one tree forever: a version tag or a full commit SHA. A branch can move. */
+function isImmutablePin(pin: string | undefined): boolean {
+  return !!pin && (isVersionTag(pin) || /^[0-9a-f]{40}$/i.test(pin));
+}
+
+/** Whether a source file is content the index reads: JSON under `content/`. */
+function isContentFile(path: string): boolean {
+  return path.startsWith("content/") && path.endsWith(".json");
+}
+
+function joinDir(dir: string, path: string): string {
+  return dir ? `${dir}/${path}` : path;
+}
+
+/** A vault location as an adapter path: the root is "". */
+function vaultRoot(location: string): string {
+  const clean = normalizePath(location);
+  return clean === "/" ? "" : clean;
+}
+
 export class SourceManager {
-  private cache = new Map<string, CacheEntry>();
-  /** Tree listings fetched during the current build, so refs sharing a repo, pin and folder ask once. */
-  private trees = new Map<string, Promise<GithubTree>>();
-  private loaded = new Map<string, LoadedSource>();
-  private statuses = new Map<string, SourceStatus>();
+  private sourceCache = new Map<SourceKey, SourceCacheEntry>();
+  private locationCache = new Map<string, LocationCacheEntry>();
+  /** Discoveries this session, by `${locationKey}@${pin}`; dropped by `invalidate`. */
+  private discoveries = new Map<string, Promise<Discovered>>();
+  private loaded = new Map<SourceKey, LoadedRecord>();
+  private statuses = new Map<SourceKey, SourceStatus>();
+  private locationStatuses = new Map<string, LocationStatus>();
   private cacheLoaded = false;
-  /** Sources whose next load asks GitHub again even though a private copy is cached. */
+  /** Locations whose next read asks GitHub again even though a private copy is cached. By `locationKey`. */
   private refreshing = new Set<string>();
   private progressListeners = new Set<() => void>();
+  private discoveryListeners = new Set<(read: LocationRead) => void>();
   private inFlight = 0;
   private waiting: (() => void)[] = [];
 
@@ -139,6 +256,16 @@ export class SourceManager {
     return () => this.progressListeners.delete(listener);
   }
 
+  /**
+   * Called after every successful read of a location, with what discovery found, so the
+   * owner of the source list can reconcile it (`reconcileSources`): new sources added off,
+   * gone ones marked missing.
+   */
+  onDiscovered(listener: (read: LocationRead) => void): () => void {
+    this.discoveryListeners.add(listener);
+    return () => this.discoveryListeners.delete(listener);
+  }
+
   private reportProgress(): void {
     for (const listener of this.progressListeners) listener();
   }
@@ -155,33 +282,77 @@ export class SourceManager {
     }
   }
 
+  // -- statuses --------------------------------------------------------------
+
   statusList(): SourceStatus[] {
     return [...this.statuses.values()];
   }
 
-  statusFor(id: string): SourceStatus | undefined {
-    return this.statuses.get(id);
+  statusFor(key: SourceKey): SourceStatus | undefined {
+    return this.statuses.get(key);
+  }
+
+  locationStatusList(): LocationStatus[] {
+    return [...this.locationStatuses.values()];
+  }
+
+  locationStatus(location: Pick<LocationRef, "type" | "location">): LocationStatus | undefined {
+    return this.locationStatuses.get(locationKey(location));
+  }
+
+  /** Records what an update scan found for a location, for the sources panel. */
+  setUpdate(location: Pick<LocationRef, "type" | "location">, tag: string | undefined): void {
+    const status = this.locationStatuses.get(locationKey(location));
+    if (status) status.update = tag;
+  }
+
+  /** Where a loaded source lives, for the writers and the content browser. */
+  targetFor(key: SourceKey): SourceTarget | undefined {
+    const record = this.loaded.get(key);
+    const status = this.statuses.get(key);
+    const location = record?.location ?? status?.location;
+    if (!location) return undefined;
+    const parsed = parseSourceKey(key);
+    return {
+      key,
+      location,
+      dir: record?.dir ?? status?.found?.dir ?? "",
+      sourceId: record?.loaded.id ?? status?.sourceId ?? parsed?.id ?? key,
+      name: record?.loaded.name ?? status?.name ?? parsed?.id ?? key,
+    };
   }
 
   /**
-   * Forgets a source so the next build refetches it. A named source loses its cached copy too,
-   * which is what a removal or a new pin wants; with no name, private copies stay, because
-   * a reload shouldn't cost a login.
+   * Forgets what was read so the next build reads again. A location key or a source key loses
+   * its cached copy too, which is what a removal or a new pin wants; with nothing named,
+   * private copies stay, because a reload shouldn't cost a login.
    */
-  invalidate(id?: string): void {
-    if (id) {
-      this.loaded.delete(id);
-      if (this.cache.delete(id)) void this.saveCache();
-    } else {
+  invalidate(key?: string): void {
+    if (key === undefined) {
+      this.discoveries.clear();
       this.loaded.clear();
-      for (const [key, entry] of this.cache) if (!entry.private) this.cache.delete(key);
+      for (const [k, entry] of this.sourceCache) if (!entry.private) this.sourceCache.delete(k);
+      for (const [k, entry] of this.locationCache) if (!entry.private) this.locationCache.delete(k);
+      return;
     }
+    const isLocation = !key.includes("#") || !parseSourceKey(key);
+    const matches = (sourceKey: string) => (isLocation ? sourceKey.startsWith(`${key}#`) : sourceKey === key);
+    let changed = false;
+    for (const k of [...this.loaded.keys()]) if (matches(k)) this.loaded.delete(k);
+    for (const k of [...this.sourceCache.keys()]) if (matches(k)) changed = this.sourceCache.delete(k) || changed;
+    if (isLocation) {
+      for (const k of [...this.discoveries.keys()]) if (k.startsWith(`${key}@`)) this.discoveries.delete(k);
+      changed = this.locationCache.delete(key) || changed;
+    }
+    if (changed) void this.saveCache();
   }
 
-  /** Fetch from GitHub on the next load, keeping the cached copy as the fallback if that fails. */
-  refresh(id: string): void {
-    this.loaded.delete(id);
-    this.refreshing.add(id);
+  /** Read a location from GitHub on the next load, keeping cached copies as the fallback if that fails. */
+  refresh(location: Pick<LocationRef, "type" | "location">): void {
+    const key = locationKey(location);
+    this.refreshing.add(key);
+    for (const k of [...this.discoveries.keys()]) if (k.startsWith(`${key}@`)) this.discoveries.delete(k);
+    for (const k of [...this.loaded.keys()]) if (k.startsWith(`${key}#`)) this.loaded.delete(k);
   }
 
   private get adapter(): DataAdapter {
@@ -197,279 +368,600 @@ export class SourceManager {
     this.cacheLoaded = true;
     try {
       if (!(await this.adapter.exists(this.cachePath()))) return;
-      const raw = JSON.parse(await this.adapter.read(this.cachePath())) as CacheEntry[];
-      for (const entry of raw) {
-        if (!entry.key.includes("#")) entry.key += "#";
-        this.cache.set(entry.key.split("@")[0], entry);
-      }
+      const raw = JSON.parse(await this.adapter.read(this.cachePath())) as CacheFile | unknown[];
+      // A cache from before locations is a plain array keyed by source id: it can't be matched to a key, so it is dropped.
+      if (Array.isArray(raw) || raw?.version !== 2) return;
+      for (const entry of raw.sources ?? []) this.sourceCache.set(entry.key.slice(0, entry.key.lastIndexOf("@")), entry);
+      for (const entry of raw.locations ?? []) this.locationCache.set(entry.key.slice(0, entry.key.lastIndexOf("@")), entry);
     } catch {
       // A corrupt cache is never fatal: refetch instead.
-      this.cache.clear();
+      this.sourceCache.clear();
+      this.locationCache.clear();
     }
   }
 
   private async saveCache(): Promise<void> {
     // With caching off, private copies are still kept: they are the only way back in without a login.
-    const entries = [...this.cache.values()].filter((e) => this.tier !== "none" || e.private);
+    const keep = <T extends { private?: boolean }>(entries: Iterable<T>) => [...entries].filter((e) => this.tier !== "none" || e.private);
+    const file: CacheFile = { version: 2, sources: keep(this.sourceCache.values()), locations: keep(this.locationCache.values()) };
     try {
-      if (this.tier === "none" && !entries.length && !(await this.adapter.exists(this.cachePath()))) return;
-      await this.adapter.write(this.cachePath(), JSON.stringify(entries));
+      if (this.tier === "none" && !file.sources.length && !file.locations.length && !(await this.adapter.exists(this.cachePath()))) return;
+      await this.adapter.write(this.cachePath(), JSON.stringify(file));
     } catch {
       // Caching is an optimisation; failing to write one is not worth an error.
     }
   }
 
+  // -- discovery -------------------------------------------------------------
+
   /**
-   * Builds an index from vault-wide sources plus a character's own.
-   * Per-character sources take priority, and can disable vault-wide ones.
+   * Reads a location and finds its sources. Memoised until `invalidate` or `refresh`, so every
+   * source in a location shares one listing. Never rejects: a failure is `error`.
    */
-  async buildIndex(
-    vaultSources: SourceRef[],
-    characterSources: SourceRef[] = [],
-    disabled: string[] = [],
-  ): Promise<ContentIndex> {
+  async discover(location: LocationRef): Promise<LocationRead> {
     await this.loadCache();
-    // Not kept across builds: a moved branch would be served stale.
-    this.trees.clear();
-    const off = new Set(disabled);
-    const seen = new Set<string>();
-    const ordered: SourceRef[] = [];
+    const d = await this.discovered(location);
+    return { location: d.location, key: d.key, sources: d.sources, diagnostics: d.diagnostics, ...(d.error ? { error: d.error } : {}) };
+  }
 
-    // More specific always wins: the character's own list comes first, and the first
-    // mention of an id settles its pin and settings.
-    for (const ref of [...characterSources, ...vaultSources]) {
-      if (!ref?.id || seen.has(ref.id)) continue;
-      seen.add(ref.id);
-      if (ref.enabled === false || off.has(ref.id)) {
-        this.statuses.set(ref.id, { ref, state: "disabled", elementCount: 0, diagnostics: [], sourceId: ref.id });
-        continue;
+  private discovered(location: LocationRef): Promise<Discovered> {
+    const memoKey = `${locationKey(location)}@${location.pin ?? ""}`;
+    let memo = this.discoveries.get(memoKey);
+    if (!memo) {
+      memo = this.readLocation(location);
+      this.discoveries.set(memoKey, memo);
+    }
+    return memo;
+  }
+
+  private async readLocation(location: LocationRef): Promise<Discovered> {
+    const key = locationKey(location);
+    const where = describeLocation(location);
+    const status: LocationStatus = { key, location, state: "loading", diagnostics: [], update: this.locationStatuses.get(key)?.update };
+    this.locationStatuses.set(key, status);
+    this.reportProgress();
+    try {
+      const { reader, origin, pin, diagnostics, fromCache, cache } = await this.openLocation(location);
+      const found =
+        location.type === "url"
+          ? await this.urlDiscovery(location, reader)
+          : await discoverSources(reader, where);
+      const all = [...diagnostics, ...found.diagnostics];
+      const read: Discovered = { location, key, sources: found.sources, diagnostics: all, origin, reader, ...(pin ? { pin } : {}), ...(fromCache ? { fromCache } : {}) };
+      if (found.error) read.error = found.error;
+      Object.assign(status, {
+        state: found.error ? "error" : fromCache ? "cached" : "ready",
+        diagnostics: all,
+        discovered: found.sources,
+        origin,
+        ...(found.error ? { error: found.error } : {}),
+      });
+      if (!found.error) {
+        if (cache) await cache(found.sources);
+        if (!fromCache) this.refreshing.delete(key);
+        for (const listener of this.discoveryListeners) listener(read);
       }
-      ordered.push(ref);
-    }
-
-    // Concurrently: the sources are independent, and `limited` keeps the requests polite.
-    const sources = await Promise.all(ordered.map((ref) => this.load(ref)));
-    // Core sits at the bottom so any source can replace a kind definition.
-    sources.push(coreSource());
-    return ContentIndex.build(sources);
-  }
-
-  private async readBundle(ref: SourceRef): Promise<{ bundle: SourceBundle; origin: string }> {
-    switch (ref.type) {
-      case "vault":
-        return { bundle: await this.readVaultFolder(ref), origin: ref.location };
-      case "path":
-        return { bundle: await this.readLocalPath(ref), origin: `${ref.location} (outside the vault)` };
-      case "github":
-        return this.readGithub(ref);
-      case "url":
-        return { bundle: await this.readUrl(ref), origin: ref.location };
-    }
-  }
-
-  /**
-   * What pins a loaded source in an export: the git pin of a GitHub source,
-   * otherwise a hash of its files read now. Never a location.
-   */
-  async exportRef(sourceId: string): Promise<{ ref: string; refType: "git" | "hash"; dir?: string } | undefined> {
-    const loaded = [...this.loaded.values()].find((l) => l.id === sourceId);
-    const ref = loaded?.ref;
-    if (!loaded || !ref) return undefined;
-    // A commit names a whole repo, so a source in a folder of it is only identified with the folder.
-    const dir = ref.type === "url" ? undefined : normalizeDir(ref.dir).dir;
-    const folder = dir ? { dir } : {};
-    if (ref.type === "github" && ref.pin) return { ref: ref.pin, refType: "git", ...folder };
-    let files: SourceFile[];
-    try {
-      files = (await this.readBundle(ref)).bundle.files;
-    } catch {
-      const cached = this.cachedFor(ref);
-      if (!cached) return undefined;
-      files = cached.files;
-    }
-    return { ref: await contentHash(files), refType: "hash", ...folder };
-  }
-
-  private async load(ref: SourceRef): Promise<LoadedSource> {
-    try {
-      return await this.loadUncounted(ref);
+      return read;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      Object.assign(status, { state: "error", error: message, diagnostics: [error(where, message)] });
+      return { location, key, sources: [], diagnostics: status.diagnostics, error: message, origin: where, reader: unreadable(where) };
     } finally {
       this.reportProgress();
     }
   }
 
-  private async loadUncounted(ref: SourceRef): Promise<LoadedSource> {
-    const cached = this.loaded.get(ref.id);
-    if (cached) return cached;
+  /** A url location is one bundle file and so exactly one source, named after the file. */
+  private async urlDiscovery(location: LocationRef, reader: LocationReader): Promise<{ sources: DiscoveredSource[]; diagnostics: Diagnostic[]; error?: string }> {
+    const file = (await reader.listTree())[0];
+    const stem = file.replace(/\.json$/i, "");
+    const id = stem.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || "bundle";
+    const manifest: Manifest = { format: MANIFEST_FORMAT, schemaVersion: MANIFEST_SCHEMA_VERSION, id, name: stem || location.location, sourcebooks: [], patches: [] };
+    return { sources: [{ id, dir: "", manifest, files: [`content/${file}`] }], diagnostics: [] };
+  }
 
-    let bundle: SourceBundle | undefined;
-    let diagnostics: Diagnostic[] = [];
-    let origin = ref.location;
-
-    // A source fetched with the session login is read from its cached copy; GitHub is asked
-    // only when there is none for this pin, or the user asked for an update.
-    const isPrivate = ref.auth?.type === "oauth";
-    const copy = this.cachedFor(ref);
-    if (isPrivate && copy?.private && !this.refreshing.has(ref.id))
-      return this.fromCache(ref, copy, [], "loaded", `cached ${copy.fetchedAt}; ${savedLoginExists(this.app) ? "enter password" : "sign in"} to check for updates`);
-
-    const badDir = ref.type === "url" ? undefined : normalizeDir(ref.dir).error;
-    if (!badDir) {
-      this.statuses.set(ref.id, { ref, state: "loading", elementCount: 0, diagnostics: [], sourceId: ref.id });
-      this.reportProgress();
-      try {
-        ({ bundle, origin } = await this.readBundle(ref));
-      } catch (e) {
-        diagnostics = [error(ref.id, e instanceof Error ? e.message : String(e))];
+  private async openLocation(location: LocationRef): Promise<{
+    reader: LocationReader;
+    origin: string;
+    pin?: string;
+    diagnostics: Diagnostic[];
+    fromCache?: boolean;
+    /** Saves the listing once discovery has succeeded. */
+    cache?: (sources: DiscoveredSource[]) => Promise<void>;
+  }> {
+    switch (location.type) {
+      case "vault":
+        return { reader: this.vaultReader(location.location), origin: location.location, diagnostics: [] };
+      case "path":
+        return { reader: this.pathReader(location.location), origin: `${location.location} (outside the vault)`, diagnostics: [] };
+      case "zip": {
+        const bytes = await this.readZipBytes(location.location);
+        return { reader: zipReader(bytes), origin: `${location.location} (zip)`, diagnostics: [] };
       }
-    } else diagnostics = [error(ref.id, badDir)];
+      case "url": {
+        const file = location.location.split(/[?#]/)[0].split("/").pop() || "content.json";
+        let text: Promise<string> | undefined;
+        const fetch = () => (text ??= this.text(location.location));
+        return {
+          reader: {
+            listTree: async () => [file],
+            readFile: async (path) => {
+              if (path !== `content/${file}` && path !== file) throw new Error(`${path}: not in ${location.location}`);
+              return fetch();
+            },
+          },
+          origin: location.location,
+          diagnostics: [],
+        };
+      }
+      case "github":
+        return this.githubLocation(location);
+    }
+  }
 
-    if (!bundle) {
-      const fallback = badDir ? undefined : this.cachedFor(ref);
-      if (fallback) return this.fromCache(ref, fallback, diagnostics, "cached", `cache from ${fallback.fetchedAt}`);
-      const empty: LoadedSource = { id: ref.id, name: ref.name, elements: [], diagnostics };
-      this.statuses.set(ref.id, { ref, state: "error", elementCount: 0, diagnostics, origin, sourceId: ref.id });
-      return empty;
+  private async githubLocation(location: LocationRef): Promise<{
+    reader: LocationReader;
+    origin: string;
+    pin?: string;
+    diagnostics: Diagnostic[];
+    fromCache?: boolean;
+    cache?: (sources: DiscoveredSource[]) => Promise<void>;
+  }> {
+    const [owner, repo] = location.location.split("/");
+    if (!owner || !repo) throw new Error(`"${location.location}" is not an owner/repo pair`);
+    const key = locationKey(location);
+    const isPrivate = location.auth?.type === "oauth";
+    const diagnostics: Diagnostic[] = [];
+    const cached = this.locationCache.get(key);
+    const usable = cached && cached.key === `${key}@${location.pin ?? ""}` ? cached : undefined;
+
+    // The token is only resolved when a request is made, so a cached private listing needs no
+    // login. A failure is kept, so no later request goes out without the credentials it needs.
+    let token: { value?: string; error?: unknown } | undefined;
+    const getToken = (): string | undefined => {
+      if (!token) {
+        try {
+          token = { value: location.auth ? readGithubToken(this.app, location.auth) : undefined };
+        } catch (e) {
+          token = { error: e };
+        }
+      }
+      if (token.error !== undefined) throw token.error;
+      return token.value;
+    };
+
+    const fetchFile = (pin: string) => (path: string): Promise<string> => {
+      const t = getToken();
+      // raw.githubusercontent.com doesn't take a token header reliably, so a private repo's
+      // files come through the contents API, which does.
+      return this.limited(() =>
+        t
+          ? this.text(`https://api.github.com/repos/${owner}/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(pin)}`, t)
+          : this.text(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(pin)}/${path}`),
+      );
+    };
+
+    const origin = (pin: string) => `github.com/${location.location}@${pin}`;
+    const fromListing = (entry: LocationCacheEntry, pin: string): LocationReader => ({
+      listTree: async () => entry.tree,
+      readFile: async (path) => entry.manifests[path] ?? fetchFile(pin)(path),
+    });
+
+    // A private listing is used without asking GitHub; a pinned public one is the same tree forever.
+    if (usable && location.pin && !this.refreshing.has(key) && ((isPrivate && usable.private) || isImmutablePin(location.pin)))
+      return { reader: fromListing(usable, location.pin), origin: origin(location.pin), pin: location.pin, diagnostics, fromCache: !!usable.private };
+
+    try {
+      const pin = location.pin ?? (await this.defaultBranch(owner, repo, getToken()));
+      if (!location.pin)
+        // Not fatal, but worth saying: an unpinned location can change under the user.
+        diagnostics.push({
+          severity: "warning",
+          code: "invalid-element",
+          message: `"${location.location}" is not pinned; it follows ${pin} and can change without warning`,
+          subject: location.location,
+          source: location.location,
+        });
+      const tree = await this.json<{ tree: { path: string; type: string }[]; truncated?: boolean }>(
+        `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(pin)}?recursive=1`,
+        getToken(),
+      );
+      if (tree.truncated) throw new Error(`"${location.location}" is too large to list in one request`);
+      const paths = tree.tree.filter((e) => e.type === "blob").map((e) => e.path);
+      const manifests: Record<string, string> = {};
+      const reader: LocationReader = {
+        listTree: async () => paths,
+        readFile: async (path) => {
+          const text = await fetchFile(pin)(path);
+          if (path === MANIFEST_FILE || path.endsWith(`/${MANIFEST_FILE}`)) manifests[path] = text;
+          return text;
+        },
+      };
+      const cache = async (): Promise<void> => {
+        if (!location.pin || (this.tier === "none" && !isPrivate)) return;
+        this.locationCache.set(key, {
+          key: `${key}@${location.pin}`,
+          fetchedAt: new Date().toISOString(),
+          tree: paths,
+          manifests,
+          ...(isPrivate ? { private: true } : {}),
+        });
+        await this.saveCache();
+      };
+      return { reader, origin: origin(pin), pin, diagnostics, cache };
+    } catch (e) {
+      // A failed read falls back to a listing cached for this pin, if there is one.
+      if (usable && location.pin) {
+        diagnostics.push(error(location.location, e instanceof Error ? e.message : String(e)));
+        return { reader: fromListing(usable, location.pin), origin: `${origin(location.pin)} (cache from ${usable.fetchedAt})`, pin: location.pin, diagnostics, fromCache: true };
+      }
+      throw e;
+    }
+  }
+
+  // -- loading ---------------------------------------------------------------
+
+  /**
+   * Loads every enabled source of a scope, in load order, and gathers their enabled shipped
+   * patches. `known` lists the entries the scope's lists hold that are switched off, so the
+   * sources panel can say so.
+   */
+  async loadScope(scope: EffectiveSources, known: readonly SourceEntry[] = []): Promise<ScopeLoad> {
+    await this.loadCache();
+    const enabled = new Set(scope.sources.map((s) => s.key));
+    for (const entry of known)
+      if (!enabled.has(entry.source) && !this.statuses.has(entry.source)) {
+        const parsed = parseSourceKey(entry.source);
+        this.statuses.set(entry.source, {
+          key: entry.source,
+          state: "disabled",
+          elementCount: 0,
+          diagnostics: [],
+          sourceId: parsed?.id ?? entry.source,
+          name: entry.found?.name ?? parsed?.id ?? entry.source,
+          ...(entry.found ? { found: entry.found } : {}),
+        });
+      }
+
+    // Concurrently: the sources are independent, and `limited` keeps the requests polite.
+    const records = await Promise.all(scope.sources.map((s) => this.load(s.key, s.location, s.found)));
+    const diagnostics: Diagnostic[] = [];
+    const patches: PatchLayer[] = [];
+    scope.sources.forEach((s, i) => {
+      const record = records[i];
+      if (!record) return;
+      for (const state of effectivePatches(record.manifest.patches, s.patchLayers)) {
+        if (!state.enabled) continue;
+        const text = record.patches[state.file];
+        const where = `${record.loaded.name ?? s.key}: ${state.file}`;
+        if (text === undefined) {
+          diagnostics.push({ ...error(s.key, `${where} is listed in the manifest but not in the source`), file: state.file });
+          continue;
+        }
+        const parsed = parsePatch(text);
+        for (const d of parsed.diagnostics) diagnostics.push({ ...d, message: `${where}: ${d.message}`, source: s.key, file: state.file });
+        if (parsed.patch) patches.push({ id: `${s.key}/${state.file}`, name: state.name, patch: parsed.patch });
+      }
+    });
+    const sources = records.map((r, i) => r?.loaded ?? this.emptySource(scope.sources[i].key));
+    // Core sits at the bottom so any source can replace a kind definition.
+    sources.push(coreSource());
+    return { sources, patches, diagnostics };
+  }
+
+  private emptySource(key: SourceKey): LoadedSource {
+    const status = this.statuses.get(key);
+    return { id: status?.sourceId ?? key, name: status?.name, key, elements: [], diagnostics: status?.diagnostics ?? [] };
+  }
+
+  private async load(key: SourceKey, location: LocationRef | undefined, found: SourceEntry["found"]): Promise<LoadedRecord | undefined> {
+    try {
+      return await this.loadUncounted(key, location, found);
+    } finally {
+      this.reportProgress();
+    }
+  }
+
+  private setStatus(status: SourceStatus): void {
+    this.statuses.set(status.key, status);
+  }
+
+  private async loadUncounted(key: SourceKey, location: LocationRef | undefined, found: SourceEntry["found"]): Promise<LoadedRecord | undefined> {
+    const memo = this.loaded.get(key);
+    if (memo) return memo;
+    const parsed = parseSourceKey(key);
+    const id = parsed?.id ?? key;
+    const name = found?.name ?? id;
+    const base = { key, sourceId: id, name, ...(location ? { location } : {}), ...(found ? { found } : {}) };
+
+    if (!location) {
+      const message = `"${name}" has no location in scope (${key}); add its location again`;
+      this.setStatus({ ...base, state: "error", elementCount: 0, diagnostics: [error(key, message)] });
+      return undefined;
+    }
+    const lKey = locationKey(location);
+    const copy = this.sourceCache.get(key);
+    const refreshing = this.refreshing.has(lKey);
+
+    // A source fetched with the session login is read from its cached copy; GitHub is asked only
+    // when there is none for this pin, or the user asked for an update. A source at a version tag
+    // or a commit SHA is the same forever, so its cached copy is used as it is.
+    if (location.type === "github" && copy?.key === `${key}@${location.pin ?? ""}` && !refreshing) {
+      if (location.auth?.type === "oauth" && copy.private)
+        return this.fromCache(base, location, copy, [], "loaded", `cached ${copy.fetchedAt}; ${savedLoginExists(this.app) ? "enter password" : "sign in"} to check for updates`);
+      if (isImmutablePin(location.pin)) return this.fromCache(base, location, copy, [], "loaded", `github.com/${location.location}@${location.pin} (cached)`);
     }
 
-    // The source's own id wins over the settings entry, so ids stay stable when a
-    // user renames a folder.
-    const loaded = bundleToLoadedSource(bundle);
-    loaded.id = bundle.manifest.id || ref.id;
-    loaded.name = bundle.manifest.name ?? ref.name;
-    loaded.ref = ref;
-    loaded.diagnostics = [...(loaded.diagnostics ?? []), ...diagnostics];
+    this.setStatus({ ...base, state: "loading", elementCount: 0, diagnostics: [] });
+    this.reportProgress();
 
-    this.loaded.set(ref.id, loaded);
-    this.refreshing.delete(ref.id);
-    this.statuses.set(ref.id, {
-      ref,
+    const read = await this.discovered(location);
+    const where = describeLocation(location);
+    const fallback = (diagnostics: Diagnostic[], state: SourceStatus["state"] = "error"): LoadedRecord | undefined => {
+      const usable = copy && (location.type !== "github" || copy.key === `${key}@${location.pin ?? ""}`) ? copy : undefined;
+      if (usable) return this.fromCache(base, location, usable, diagnostics, "cached", `cache from ${usable.fetchedAt}`);
+      this.setStatus({ ...base, state, elementCount: 0, diagnostics, origin: read.origin });
+      return undefined;
+    };
+
+    if (read.error) return fallback([error(key, read.error)]);
+    const discovered = read.sources.find((s) => s.id === id);
+    if (!discovered)
+      return fallback(
+        [error(key, `"${name}" is missing from ${where}: no ${MANIFEST_FILE} with the id "${id}" was found${found?.dir ? ` (it was in "${found.dir}")` : ""}`)],
+        "missing",
+      );
+
+    const contentFiles = discovered.files.filter(isContentFile);
+    const patchFiles = discovered.manifest.patches.map((p) => p.file).filter((f) => discovered.files.includes(f));
+    let done = 0;
+    const total = contentFiles.length + patchFiles.length;
+    const progress = (): void => {
+      const current = this.statuses.get(key);
+      if (current?.state === "loading") this.setStatus({ ...current, progress: { done, total } });
+      this.reportProgress();
+    };
+    progress();
+
+    let files: SourceFile[];
+    const patches: Record<string, string> = {};
+    try {
+      // In order, so the bundle is the same whatever finishes first. After one failure the rest stop asking.
+      let failed = false;
+      const readOne = async (path: string): Promise<string> => {
+        if (failed) return "";
+        try {
+          return await read.reader.readFile(joinDir(discovered.dir, path));
+        } catch (e) {
+          failed = true;
+          throw e;
+        } finally {
+          done++;
+          progress();
+        }
+      };
+      files = await Promise.all(contentFiles.map(async (path) => ({ path, text: await readOne(path) })));
+      for (const [i, text] of (await Promise.all(patchFiles.map(readOne))).entries()) patches[patchFiles[i]] = text;
+    } catch (e) {
+      return fallback([error(key, e instanceof Error ? e.message : String(e))]);
+    }
+
+    const pinned = location.type === "github" ? read.pin : undefined;
+    const version = location.type === "github" && location.pin ? location.pin : (pinned && isImmutablePin(pinned) ? pinned : await contentHash([...files, ...Object.entries(patches).map(([path, text]) => ({ path, text }))]));
+    const record = this.record(base, location, discovered.manifest, discovered.dir, files, patches, version, read.diagnostics.filter((d) => d.subject === location.location));
+    this.setStatus({
+      ...base,
+      name: discovered.manifest.name,
       state: "loaded",
-      elementCount: loaded.elements.length,
-      diagnostics: loaded.diagnostics,
-      origin,
-      sourceId: loaded.id,
+      elementCount: record.loaded.elements.length,
+      diagnostics: record.loaded.diagnostics ?? [],
+      origin: read.origin,
+      manifest: discovered.manifest,
+      found: { ...(found ?? {}), dir: discovered.dir, name: discovered.manifest.name },
+      version,
     });
+
+    const isPrivate = location.auth?.type === "oauth";
     if (this.tier !== "none" || isPrivate) {
-      this.cache.set(ref.id, {
-        key: cacheKey(ref),
+      this.sourceCache.set(key, {
+        key: `${key}@${location.type === "github" ? (location.pin ?? "") : version}`,
         fetchedAt: new Date().toISOString(),
-        manifest: bundle.manifest,
-        files: bundle.files,
+        manifest: discovered.manifest,
+        dir: discovered.dir,
+        files,
+        patches,
         ...(isPrivate ? { private: true } : {}),
       });
       void this.saveCache();
     }
-    return loaded;
+    return record;
   }
 
-  /** The cached copy for this ref's id, only if it was fetched for the same pin and folder. */
-  private cachedFor(ref: SourceRef): CacheEntry | undefined {
-    const entry = this.cache.get(ref.id);
-    return entry?.key === cacheKey(ref) ? entry : undefined;
+  private record(
+    base: { key: SourceKey; sourceId: string; name: string },
+    location: LocationRef,
+    manifest: Manifest,
+    dir: string,
+    files: SourceFile[],
+    patches: Record<string, string>,
+    version: string | undefined,
+    extra: Diagnostic[],
+  ): LoadedRecord {
+    const loaded = bundleToLoadedSource({ manifest: { id: manifest.id, name: manifest.name, sourcebooks: manifest.sourcebooks }, files });
+    loaded.id = manifest.id;
+    loaded.name = manifest.name;
+    loaded.key = base.key;
+    if (version) loaded.version = version;
+    loaded.diagnostics = [...(loaded.diagnostics ?? []), ...extra];
+    const record: LoadedRecord = { loaded, manifest, dir, files, patches, location };
+    this.loaded.set(base.key, record);
+    return record;
   }
 
-  /** Builds a source from a cached copy, with whatever `diagnostics` explain why it isn't a fresh fetch. */
+  /** Builds a source from a cached copy, with whatever `diagnostics` explain why it isn't a fresh read. */
   private fromCache(
-    ref: SourceRef,
-    entry: CacheEntry,
+    base: { key: SourceKey; sourceId: string; name: string; found?: SourceEntry["found"] },
+    location: LocationRef,
+    entry: SourceCacheEntry,
     diagnostics: Diagnostic[],
     state: SourceStatus["state"],
     origin: string,
-  ): LoadedSource {
-    const loaded = bundleToLoadedSource({ manifest: entry.manifest, files: entry.files });
-    loaded.id = entry.manifest.id || ref.id;
-    loaded.name = entry.manifest.name ?? ref.name;
-    loaded.ref = ref;
-    loaded.diagnostics = [...(loaded.diagnostics ?? []), ...diagnostics];
-    this.loaded.set(ref.id, loaded);
-    this.statuses.set(ref.id, {
-      ref,
+  ): LoadedRecord {
+    const version = entry.key.slice(entry.key.lastIndexOf("@") + 1) || undefined;
+    const record = this.record(base, location, entry.manifest, entry.dir, entry.files, entry.patches ?? {}, version, diagnostics);
+    this.setStatus({
+      ...base,
+      location,
+      name: entry.manifest.name,
       state,
-      elementCount: loaded.elements.length,
-      diagnostics: loaded.diagnostics,
+      elementCount: record.loaded.elements.length,
+      diagnostics: record.loaded.diagnostics ?? [],
       origin,
-      sourceId: loaded.id,
+      manifest: entry.manifest,
+      found: { ...(base.found ?? {}), dir: entry.dir, name: entry.manifest.name },
+      ...(version ? { version } : {}),
     });
-    return loaded;
+    return record;
   }
 
-  // -- writers (vault and path sources only; github and url are read-only) --
-
-  /** Every content JSON file in a source, as paths relative to the source root. */
-  async listFiles(ref: SourceRef): Promise<string[]> {
-    if (ref.type === "vault") {
-      const root = normalizePath(sourceRoot(ref));
-      const out: string[] = [];
-      const walk = async (dir: string): Promise<void> => {
-        if (!(await this.adapter.exists(dir))) return;
-        const listing = await this.adapter.list(dir);
-        for (const file of listing.files)
-          if (file.endsWith(".json") && !file.endsWith("source.json")) out.push(file.slice(root.length + 1));
-        for (const folder of listing.folders) await walk(folder);
-      };
-      await walk(normalizePath(`${root}/content`));
-      return out;
-    }
-    if (ref.type === "path") {
-      if (!Platform.isDesktopApp) return [];
-      const fs: typeof import("node:fs") = require("node:fs");
-      const path: typeof import("node:path") = require("node:path");
-      const root = sourceRoot(ref);
-      const out: string[] = [];
-      const walk = (dir: string): void => {
-        if (!fs.existsSync(dir)) return;
-        for (const entry of fs.readdirSync(dir).sort()) {
-          const full = path.join(dir, entry);
-          if (fs.statSync(full).isDirectory()) walk(full);
-          else if (entry.endsWith(".json") && entry !== "source.json") out.push(path.relative(root, full));
-        }
-      };
-      walk(path.join(root, "content"));
-      return out;
-    }
-    return [];
+  /**
+   * What pins a loaded source in an export: the git pin of a GitHub source, otherwise a hash of
+   * its files as loaded. Never a location. `sourceId` is what an element's origin names: the
+   * manifest id (the first loaded source with it), or a source key.
+   */
+  async exportRef(sourceId: string): Promise<{ ref: string; refType: "git" | "hash"; key?: SourceKey; dir?: string } | undefined> {
+    const record = this.loaded.get(sourceId) ?? [...this.loaded.values()].find((r) => r.loaded.id === sourceId);
+    if (!record?.location || !record.loaded.key) return undefined;
+    const { location } = record;
+    // A key names a place; only GitHub's and a URL's mean the same thing on another machine.
+    const portable = location.type === "github" || location.type === "url";
+    const extra = { ...(portable ? { key: record.loaded.key } : {}), ...(record.dir ? { dir: record.dir } : {}) };
+    if (location.type === "github" && location.pin) return { ref: location.pin, refType: "git", ...extra };
+    const ref = record.loaded.version?.startsWith("sha256:") ? record.loaded.version : await contentHash([...record.files, ...filesOf(record)]);
+    return { ref, refType: "hash", ...extra };
   }
 
-  /** Whether a file exists, by path relative to the source root. */
-  async fileExists(ref: SourceRef, relPath: string): Promise<boolean> {
-    if (ref.type === "vault") return this.adapter.exists(normalizePath(`${sourceRoot(ref)}/${relPath}`));
-    if (ref.type === "path") {
-      const fs: typeof import("node:fs") = require("node:fs");
-      const path: typeof import("node:path") = require("node:path");
-      return fs.existsSync(path.join(sourceRoot(ref), relPath));
-    }
-    return false;
+  // -- readers ---------------------------------------------------------------
+
+  /** A vault folder, walked with the discovery skip rules. */
+  vaultReader(location: string): LocationReader {
+    const root = vaultRoot(location);
+    return {
+      listTree: async () => {
+        if (root && !(await this.adapter.exists(root))) throw new Error(`vault folder "${location}" does not exist`);
+        const out: string[] = [];
+        const walk = async (dir: string, depth: number, inRoot: boolean): Promise<void> => {
+          const listing = await this.adapter.list(dir);
+          const here = listing.files.map((f) => (root ? f.slice(root.length + 1) : f));
+          out.push(...here);
+          const isRoot = inRoot || here.some((f) => f === MANIFEST_FILE || f.endsWith(`/${MANIFEST_FILE}`));
+          for (const folder of listing.folders) {
+            const name = folder.split("/").pop() ?? "";
+            if (isSkippedFolder(name)) continue;
+            if (!isRoot && depth + 1 > MAX_DISCOVERY_DEPTH) continue;
+            await walk(folder, depth + 1, isRoot);
+          }
+        };
+        await walk(root, 0, false);
+        return out;
+      },
+      readFile: (path) => this.adapter.read(normalizePath(joinDir(root, path))),
+    };
   }
 
-  /** Reads one file's raw text, by path relative to the source root. */
-  async readFile(ref: SourceRef, relPath: string): Promise<string> {
-    if (ref.type === "vault") return this.adapter.read(normalizePath(`${sourceRoot(ref)}/${relPath}`));
-    if (ref.type === "path") {
+  /** A folder outside the vault (desktop only), walked with the same rules. */
+  pathReader(location: string): LocationReader {
+    return {
+      listTree: async () => {
+        if (!Platform.isDesktopApp) throw new Error("paths outside the vault need the desktop app; use a vault folder or a GitHub source");
+        // Required lazily so the mobile bundle never reaches for node builtins.
+        const fs: typeof import("node:fs") = require("node:fs");
+        const path: typeof import("node:path") = require("node:path");
+        if (!fs.existsSync(location)) throw new Error(`"${location}" does not exist`);
+        const out: string[] = [];
+        const walk = (dir: string, rel: string, depth: number, inRoot: boolean): void => {
+          const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+          const files = entries.filter((e) => !e.isDirectory()).map((e) => joinDir(rel, e.name));
+          out.push(...files);
+          const isRoot = inRoot || entries.some((e) => !e.isDirectory() && e.name === MANIFEST_FILE);
+          for (const e of entries) {
+            if (!e.isDirectory() || isSkippedFolder(e.name)) continue;
+            if (!isRoot && depth + 1 > MAX_DISCOVERY_DEPTH) continue;
+            walk(path.join(dir, e.name), joinDir(rel, e.name), depth + 1, isRoot);
+          }
+        };
+        walk(location, "", 0, false);
+        return out;
+      },
+      readFile: async (rel) => {
+        const fs: typeof import("node:fs") = require("node:fs");
+        const path: typeof import("node:path") = require("node:path");
+        return fs.readFileSync(path.join(location, ...rel.split("/")), "utf8");
+      },
+    };
+  }
+
+  private async readZipBytes(location: string): Promise<Uint8Array> {
+    if (/^(\/|\\|[A-Za-z]:[\\/])/.test(location)) {
+      if (!Platform.isDesktopApp) throw new Error("a zip outside the vault needs the desktop app; put it in the vault instead");
       const fs: typeof import("node:fs") = require("node:fs");
-      const path: typeof import("node:path") = require("node:path");
-      return fs.readFileSync(path.join(sourceRoot(ref), relPath), "utf8");
+      return new Uint8Array(fs.readFileSync(location));
     }
-    throw new Error(`"${ref.id}" is read-only`);
+    return new Uint8Array(await this.adapter.readBinary(normalizePath(location)));
+  }
+
+  // -- writers (vault and path locations only; the rest are read-only) --------
+
+  private rootOf(target: Pick<SourceTarget, "location" | "dir">): string {
+    if (!isWritableSource(target.location)) throw new Error(`${describeLocation(target.location)} is read-only; only a vault folder or a local path can be edited`);
+    if (target.location.type === "vault") return normalizePath(joinDir(vaultRoot(target.location.location), target.dir)) || "";
+    const path: typeof import("node:path") = require("node:path");
+    return path.join(target.location.location, ...target.dir.split("/").filter(Boolean));
+  }
+
+  /** Every content JSON file in a source, as paths relative to the source's folder. */
+  async listFiles(target: Pick<SourceTarget, "location" | "dir">): Promise<string[]> {
+    if (!isWritableSource(target.location)) return [];
+    const reader = target.location.type === "vault" ? this.vaultReader(this.rootOf(target) || "/") : this.pathReader(this.rootOf(target));
+    try {
+      return (await reader.listTree()).filter(isContentFile).sort();
+    } catch {
+      return [];
+    }
+  }
+
+  /** Whether a file exists, by path relative to the source's folder. */
+  async fileExists(target: Pick<SourceTarget, "location" | "dir">, relPath: string): Promise<boolean> {
+    const root = this.rootOf(target);
+    if (target.location.type === "vault") return this.adapter.exists(normalizePath(joinDir(root, relPath)));
+    const fs: typeof import("node:fs") = require("node:fs");
+    const path: typeof import("node:path") = require("node:path");
+    return fs.existsSync(path.join(root, ...relPath.split("/")));
+  }
+
+  /** Reads one file's raw text, by path relative to the source's folder. */
+  async readFile(target: Pick<SourceTarget, "location" | "dir">, relPath: string): Promise<string> {
+    const root = this.rootOf(target);
+    if (target.location.type === "vault") return this.adapter.read(normalizePath(joinDir(root, relPath)));
+    const fs: typeof import("node:fs") = require("node:fs");
+    const path: typeof import("node:path") = require("node:path");
+    return fs.readFileSync(path.join(root, ...relPath.split("/")), "utf8");
   }
 
   /** Writes one file's raw text, creating parent folders as needed. */
-  async writeFile(ref: SourceRef, relPath: string, text: string): Promise<void> {
-    if (ref.type === "vault") {
-      const full = normalizePath(`${sourceRoot(ref)}/${relPath}`);
-      await this.ensureVaultFolder(full.slice(0, full.lastIndexOf("/")));
+  async writeFile(target: Pick<SourceTarget, "location" | "dir">, relPath: string, text: string): Promise<void> {
+    const root = this.rootOf(target);
+    if (target.location.type === "vault") {
+      const full = normalizePath(joinDir(root, relPath));
+      await this.ensureVaultFolder(full.slice(0, Math.max(0, full.lastIndexOf("/"))));
       await this.adapter.write(full, text);
       return;
     }
-    if (ref.type === "path") {
-      const fs: typeof import("node:fs") = require("node:fs");
-      const path: typeof import("node:path") = require("node:path");
-      const full = path.join(sourceRoot(ref), relPath);
-      fs.mkdirSync(path.dirname(full), { recursive: true });
-      fs.writeFileSync(full, text, "utf8");
-      return;
-    }
-    throw new Error(`"${ref.id}" is read-only; only a vault folder or a local path can be edited`);
+    const fs: typeof import("node:fs") = require("node:fs");
+    const path: typeof import("node:path") = require("node:path");
+    const full = path.join(root, ...relPath.split("/"));
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, text, "utf8");
   }
 
   private async ensureVaultFolder(dir: string): Promise<void> {
@@ -483,220 +975,53 @@ export class SourceManager {
   }
 
   /**
-   * Scaffolds a brand-new source: `source.json` plus an empty `content/` folder,
-   * for "create a source from scratch" to then populate through the wizard.
+   * Scaffolds a brand-new source: `dragonglass.json` plus an empty `content/` folder, for
+   * "create a source from scratch" to then populate through the wizard. The folder must not exist.
    */
-  async createSource(ref: Omit<SourceRef, "id"> & { id: string }, manifest: SourceBundle["manifest"]): Promise<void> {
-    if (!isWritableSource(ref)) throw new Error("only a vault folder or a local path can be created this way");
-    if (ref.type === "path" && !Platform.isDesktopApp)
+  async createSource(target: Pick<SourceTarget, "location" | "dir">, manifest: { id: string; name?: string; description?: string }): Promise<void> {
+    if (!isWritableSource(target.location)) throw new Error("only a vault folder or a local path can be created this way");
+    if (target.location.type === "path" && !Platform.isDesktopApp)
       throw new Error("paths outside the vault need the desktop app; use a vault folder instead");
-
-    const root = sourceRoot(ref);
-    if (ref.type === "vault") {
-      const vaultRoot = normalizePath(root);
-      if (await this.adapter.exists(vaultRoot)) throw new Error(`"${root}" already exists`);
-      await this.ensureVaultFolder(vaultRoot);
-      await this.ensureVaultFolder(normalizePath(`${vaultRoot}/content`));
-      await this.adapter.write(normalizePath(`${vaultRoot}/source.json`), `${JSON.stringify(manifest, null, 2)}\n`);
+    const text = `${JSON.stringify(
+      {
+        format: MANIFEST_FORMAT,
+        schemaVersion: MANIFEST_SCHEMA_VERSION,
+        id: manifest.id,
+        name: manifest.name ?? manifest.id,
+        ...(manifest.description ? { description: manifest.description } : {}),
+      },
+      null,
+      2,
+    )}\n`;
+    const root = this.rootOf(target);
+    if (target.location.type === "vault") {
+      if (root && (await this.adapter.exists(root))) throw new Error(`"${root}" already exists`);
+      await this.ensureVaultFolder(normalizePath(joinDir(root, "content")));
+      await this.adapter.write(normalizePath(joinDir(root, MANIFEST_FILE)), text);
     } else {
       const fs: typeof import("node:fs") = require("node:fs");
       const path: typeof import("node:path") = require("node:path");
       if (fs.existsSync(root)) throw new Error(`"${root}" already exists`);
       fs.mkdirSync(path.join(root, "content"), { recursive: true });
-      fs.writeFileSync(path.join(root, "source.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+      fs.writeFileSync(path.join(root, MANIFEST_FILE), text, "utf8");
     }
   }
 
-  // -- readers ---------------------------------------------------------------
-
-  private async readVaultFolder(ref: SourceRef): Promise<SourceBundle> {
-    const root = normalizePath(sourceRoot(ref));
-    const manifestPath = normalizePath(`${root}/source.json`);
-    const manifestText = (await this.adapter.exists(manifestPath))
-      ? await this.adapter.read(manifestPath)
-      : "{}";
-    const { manifest } = parseManifest(manifestText, ref.id);
-
-    const files: SourceFile[] = [];
-    const walk = async (dir: string): Promise<void> => {
-      const listing = await this.adapter.list(dir);
-      for (const file of listing.files)
-        if (file.endsWith(".json") && !file.endsWith("source.json"))
-          files.push({ path: file.slice(root.length + 1), text: await this.adapter.read(file) });
-      for (const folder of listing.folders) await walk(folder);
-    };
-
-    const contentRoot = normalizePath(`${root}/content`);
-    if (await this.adapter.exists(contentRoot)) await walk(contentRoot);
-    else if (await this.adapter.exists(root)) await walk(root);
-    else throw new Error(ref.dir ? this.noFolder(ref, `vault folder "${ref.location}"`) : `vault folder "${ref.location}" does not exist`);
-
-    return { manifest: { ...manifest, id: manifest.id || ref.id }, files };
-  }
-
-  private async readLocalPath(ref: SourceRef): Promise<SourceBundle> {
-    if (!Platform.isDesktopApp)
-      throw new Error("paths outside the vault need the desktop app; use a vault folder or a GitHub source");
-    // Required lazily so the mobile bundle never reaches for node builtins.
-    const fs: typeof import("node:fs") = require("node:fs");
-    const path: typeof import("node:path") = require("node:path");
-
-    const root = sourceRoot(ref);
-    if (!fs.existsSync(root)) throw new Error(ref.dir ? this.noFolder(ref, `"${ref.location}"`) : `"${root}" does not exist`);
-    const manifestPath = path.join(root, "source.json");
-    const { manifest } = parseManifest(
-      fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, "utf8") : "{}",
-      ref.id,
-    );
-
-    const files: SourceFile[] = [];
-    const walk = (dir: string): void => {
-      for (const entry of fs.readdirSync(dir).sort()) {
-        const full = path.join(dir, entry);
-        if (fs.statSync(full).isDirectory()) walk(full);
-        else if (entry.endsWith(".json"))
-          files.push({ path: path.relative(root, full), text: fs.readFileSync(full, "utf8") });
-      }
-    };
-    const contentRoot = path.join(root, "content");
-    walk(fs.existsSync(contentRoot) ? contentRoot : root);
-
-    return { manifest: { ...manifest, id: manifest.id || ref.id }, files };
-  }
-
-  private async readGithub(ref: SourceRef): Promise<{ bundle: SourceBundle; origin: string }> {
-    const [owner, repo] = ref.location.split("/");
-    if (!owner || !repo) throw new Error(`"${ref.location}" is not an owner/repo pair`);
-    const { dir, error: badDir } = normalizeDir(ref.dir);
-    if (badDir) throw new Error(badDir);
-    // Resolved up front so a missing token fails with its own message, not a 404.
-    const token = ref.auth ? readGithubToken(this.app, ref.auth) : undefined;
-    const pin = ref.pin ?? (await this.defaultBranch(owner, repo, token));
-    if (!ref.pin) {
-      // Not fatal, but worth saying: an unpinned source can change under the user.
-      this.statuses.set(ref.id, {
-        ref,
-        state: "loading",
-        elementCount: 0,
-        diagnostics: [
-          {
-            severity: "warning",
-            code: "invalid-element",
-            message: `"${ref.id}" is not pinned; it follows ${pin} and can change without warning`,
-            subject: ref.id,
-            source: ref.id,
-          },
-        ],
-        sourceId: ref.id,
-      });
-    }
-
-    const tree = await this.githubTree(ref, owner, repo, pin, dir, token);
-    const where = `${ref.location}${dir ? `/${dir}` : ""}`;
-    if (tree.truncated) throw new Error(`"${where}" is too large to list in one request; split the source`);
-
-    // raw.githubusercontent.com doesn't take a token header reliably, so a private
-    // repo's files come through the contents API, which does. Tree paths are relative to the
-    // source, so a fetch puts the folder back.
-    const fetchFile = (file: string): Promise<string> => {
-      const full = dir ? `${dir}/${file}` : file;
-      return token
-        ? this.text(
-            `https://api.github.com/repos/${owner}/${repo}/contents/${full.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(pin)}`,
-            token,
-          )
-        : this.text(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(pin)}/${full}`);
-    };
-
-    const manifestEntry = tree.tree.find((e) => e.path === "source.json");
-    const { manifest } = parseManifest(
-      manifestEntry ? await fetchFile("source.json") : "{}",
-      ref.id,
-    );
-
-    const contentFiles = tree.tree.filter(
-      (e) => e.type === "blob" && e.path.startsWith("content/") && e.path.endsWith(".json"),
-    );
-    const status = this.statuses.get(ref.id);
-    let done = 0;
-    let failed = false;
-    const progress = (): void => {
-      const current = this.statuses.get(ref.id);
-      if (current?.state === "loading") this.statuses.set(ref.id, { ...current, progress: { done, total: contentFiles.length } });
-      this.reportProgress();
-    };
-    if (status) progress();
-    // In order, so the bundle is the same whatever finishes first. After one failure the rest stop asking.
-    const files: SourceFile[] = await Promise.all(
-      contentFiles.map(async (entry) => {
-        const text = await this.limited(() => {
-          if (failed) return Promise.resolve("");
-          return fetchFile(entry.path).catch((e: unknown) => {
-            failed = true;
-            throw e;
-          });
-        });
-        done++;
-        progress();
-        return { path: entry.path, text };
-      }),
-    );
-
-    return {
-      bundle: { manifest: { ...manifest, id: manifest.id || ref.id }, files },
-      origin: `github.com/${where}@${pin}`,
-    };
-  }
+  // -- updates ---------------------------------------------------------------
 
   /**
-   * The files of a repo at a pin, or of one folder of it when `dir` is set: GitHub lists just
-   * that subtree for `<pin>:<dir>`, so a big repo with a small source in it doesn't truncate, and
-   * its paths come back relative to the folder, as a root source's do.
+   * The newest release tag of a pinned GitHub location that is above its pin, or undefined when
+   * it is current or not pinned to a version (a SHA or branch has no order, so that is not a
+   * failure). Throws an `Error` whose message is a short reason when GitHub can't be asked.
+   * `tags` memoises by repo within one scan.
    */
-  private githubTree(ref: SourceRef, owner: string, repo: string, pin: string, dir: string | undefined, token?: string): Promise<GithubTree> {
-    const key = `${owner}/${repo}@${pin}:${dir ?? ""}`;
-    const memo = this.trees.get(key);
-    if (memo) return memo;
-    const base = `https://api.github.com/repos/${owner}/${repo}/git/trees/`;
-    const subtree = dir ? `:${dir.split("/").map(encodeURIComponent).join("/")}` : "";
-    const fetched = this.json<GithubTree>(`${base}${encodeURIComponent(pin)}${subtree}?recursive=1`, token).catch(async (e: unknown) => {
-      // A 404 is the folder or the pin; the pin alone says which.
-      if (dir && e instanceof HttpError && e.status === 404) {
-        await this.json<GithubTree>(`${base}${encodeURIComponent(pin)}`, token);
-        throw new Error(this.noFolder(ref, `"${ref.location}@${pin}"`));
-      }
-      throw e;
-    });
-    this.trees.set(key, fetched);
-    return fetched;
-  }
-
-  private noFolder(ref: SourceRef, where: string): string {
-    return `"${ref.dir}" is not a folder in ${where}`;
-  }
-
-  private async readUrl(ref: SourceRef): Promise<SourceBundle> {
-    // A single JSON file, for sharing one homebrew element or a small bundle.
-    const text = await this.text(ref.location);
-    return {
-      manifest: { id: ref.id, name: ref.name },
-      files: [{ path: ref.location.split("/").pop() ?? "content.json", text }],
-    };
-  }
-
-  /**
-   * The newest release tag of a pinned GitHub source that is above its pin, or undefined when it is
-   * current or not pinned to a version (a SHA or branch has no order, so that is not a failure).
-   * Throws an `Error` whose message is a short reason when GitHub can't be asked. `tags` memoises
-   * by repo within one scan.
-   */
-  async latestTag(ref: SourceRef, tags: Map<string, Promise<string[]>> = new Map()): Promise<string | undefined> {
-    if (ref.type !== "github" || !isVersionTag(ref.pin)) return undefined;
-    const [owner, repo] = ref.location.split("/");
+  async latestTag(location: LocationRef, tags: Map<string, Promise<string[]>> = new Map()): Promise<string | undefined> {
+    if (location.type !== "github" || !isVersionTag(location.pin)) return undefined;
+    const [owner, repo] = location.location.split("/");
     if (!owner || !repo) return undefined;
     try {
-      const token = ref.auth ? readGithubToken(this.app, ref.auth) : undefined;
-      const key = `${ref.location}|${token ? "auth" : ""}`;
+      const token = location.auth ? readGithubToken(this.app, location.auth) : undefined;
+      const key = `${location.location.toLowerCase()}|${token ? "auth" : ""}`;
       let listed = tags.get(key);
       if (!listed) {
         listed = this.json<{ name: string }[]>(`https://api.github.com/repos/${owner}/${repo}/tags?per_page=100`, token).then((list) =>
@@ -704,7 +1029,7 @@ export class SourceManager {
         );
         tags.set(key, listed);
       }
-      return newerTag(ref.pin, await listed);
+      return newerTag(location.pin, await listed);
     } catch (e) {
       throw new Error(shortReason(e));
     }
@@ -747,4 +1072,19 @@ export class SourceManager {
               : "";
     return `${status} fetching ${url}${hint}`;
   }
+}
+
+function filesOf(record: LoadedRecord): SourceFile[] {
+  return Object.entries(record.patches).map(([path, text]) => ({ path, text }));
+}
+
+function unreadable(where: string): LocationReader {
+  return {
+    listTree: async () => {
+      throw new Error(`${where} could not be read`);
+    },
+    readFile: async () => {
+      throw new Error(`${where} could not be read`);
+    },
+  };
 }

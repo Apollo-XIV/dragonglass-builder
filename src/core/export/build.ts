@@ -25,7 +25,9 @@ import {
 export interface SourceRefInfo {
   ref: string;
   refType: "git" | "hash";
-  /** The folder of the repository the source lives in, when it is not at the root. */
+  /** The source key, when its location means the same thing on another machine (GitHub, a URL). */
+  key?: string;
+  /** The folder of its location the source was found in, when it is not at the root. */
   dir?: string;
 }
 
@@ -41,7 +43,7 @@ export interface BuildExportInput {
   avatar?: string;
   exportedAt: string;
   pluginVersion: string;
-  /** The pin or content hash for a source, by the id its source.json gives it. */
+  /** The pin or content hash for a source, by the id its dragonglass.json gives it. */
   sourceRef: (sourceId: string) => Promise<SourceRefInfo | undefined>;
 }
 
@@ -487,6 +489,7 @@ async function sourcesUsed(
     const name = bySource.get(sourceId);
     out.push({
       id: sourceId,
+      ...(pin.key ? { key: pin.key } : {}),
       ...(name ? { name } : {}),
       ...(version ? { version } : {}),
       ref: pin.ref,

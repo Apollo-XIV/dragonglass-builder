@@ -1,6 +1,7 @@
-import { FileView, Notice, Platform, Plugin, TFile, TFolder, normalizePath } from "obsidian";
+import { FileView, Notice, Platform, Plugin, TFile, TFolder, normalizePath, type TAbstractFile } from "obsidian";
 import type { ContentIndex } from "./core/content";
-import type { FileKind, SourceRef, SourcesFile } from "./core/types";
+import type { FileKind, LocationRef, SourcesFile } from "./core/types";
+import { LOCAL_PATCH_EXTENSION, describeLocation, renameLocalPatch, type EffectiveSources } from "./core/sources";
 import { exportAvatar } from "./obsidian/avatar-actions";
 import { CharacterStore } from "./obsidian/character-store";
 import {
@@ -30,8 +31,11 @@ import { registerExplorerBadges } from "./obsidian/explorer-badges";
 import { EXPORT_VIEW, ExportFileView } from "./obsidian/export-view";
 import { registerGameIcons } from "./obsidian/icons";
 import { DragonglassSettingTab } from "./obsidian/settings-tab";
-import { DEFAULT_SETTINGS, withDefaults, type DragonglassSettings } from "./obsidian/settings";
-import { SourceManager } from "./obsidian/sources";
+import { DEFAULT_SETTINGS, hasOldSources, withDefaults, type DragonglassSettings } from "./obsidian/settings";
+import { SourceManager, type LocationRead } from "./obsidian/sources";
+import { ScopeIndexes } from "./obsidian/scope-index";
+import { addLocation, reconcileRead, renameInSourcesFile, scanLocalPatches } from "./obsidian/source-config";
+import { PATCH_VIEW, PatchFileView } from "./obsidian/patch-view";
 import { UPDATE_CHECK_MS, UpdatesModal, applyUpdates, scanForUpdates, type UpdateOffer } from "./obsidian/source-updates";
 import { DRAGONGLASS_VIEW, DragonglassFileView } from "./obsidian/view";
 import type { Draft, DraftStore } from "./obsidian/ui/builder/drafts";
@@ -64,10 +68,13 @@ export default class DragonglassPlugin extends Plugin {
 
   /** One store per character folder, shared by every view showing that character. */
   private stores = new Map<string, { store: CharacterStore; refs: number }>();
-  private indexCache = new Map<string, ContentIndex>();
+  /** One index per sources configuration; see `scope-index.ts`. */
+  scopes!: ScopeIndexes;
+  /** Set by `loadSettings` when old-shape sources were reset, so the notice is shown once the plugin is up. */
+  private sourcesWereReset = false;
   /** Newer releases found by the last scan; empty until one has run. */
   updateOffers: UpdateOffer[] = [];
-  /** Source id to why the last scan couldn't check it. */
+  /** Location key to why the last scan couldn't check it. */
   updateProblems = new Map<string, string>();
   private updateListeners = new Set<() => void>();
   private scanning = false;
@@ -76,11 +83,25 @@ export default class DragonglassPlugin extends Plugin {
     await this.loadSettings();
     registerGameIcons();
     this.sources = new SourceManager(this.app, this.manifest.dir ?? "", this.settings.caching);
+    this.scopes = new ScopeIndexes({
+      sources: this.sources,
+      config: () => this.settings,
+      readVaultFile: (path) => this.readVaultText(path),
+    });
+    this.sources.onDiscovered((read) => this.onLocationRead(read));
+    if (this.sourcesWereReset) {
+      new Notice("Dragonglass: content sources are now set up by location. Your old source list was reset to the default SRD locations; add your own again in the plugin settings.", 15000);
+      await this.persist();
+    }
 
     // Obsidian binds one view type per extension, so the single view reads each
     // file's `kind` and renders the matching viewer.
     this.registerView(DRAGONGLASS_VIEW, (leaf) => new DragonglassFileView(leaf, this));
     this.registerExtensions(["5e"], DRAGONGLASS_VIEW);
+
+    // Local patches and table profiles open as a plain read-only summary (spec §4.4).
+    this.registerView(PATCH_VIEW, (leaf) => new PatchFileView(leaf, this));
+    this.registerExtensions([LOCAL_PATCH_EXTENSION, "5etable"], PATCH_VIEW);
 
     // Exports get an extension of their own: Obsidian lists no .json file, and
     // registering .json would take every other one in the vault.
@@ -200,12 +221,105 @@ export default class DragonglassPlugin extends Plugin {
 
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
+        if (isLocalPatch(file) || oldPath.toLowerCase().endsWith(`.${LOCAL_PATCH_EXTENSION}`)) void this.onLocalPatchRenamed(oldPath, file.path);
         const entry = this.stores.get(folderOf(oldPath));
         // A renamed folder invalidates the store keyed by its old path.
         if (entry) void this.reloadSources();
-        void file;
       }),
     );
+
+    // Local patches anywhere in the vault are listed, new ones off (spec §4.4). The file index
+    // is only complete once the layout is ready.
+    this.app.workspace.onLayoutReady(() => void this.syncLocalPatches());
+    this.registerEvent(this.app.vault.on("create", (file) => (isLocalPatch(file) ? void this.syncLocalPatches() : undefined)));
+    const patchChanged = (file: TAbstractFile) => (isLocalPatch(file) ? void this.reloadContent() : undefined);
+    this.registerEvent(this.app.vault.on("modify", patchChanged));
+    this.registerEvent(this.app.vault.on("delete", patchChanged));
+  }
+
+  // -- local patches -----------------------------------------------------------
+
+  /** A vault file's text, or undefined when it isn't there. */
+  private async readVaultText(path: string): Promise<string | undefined> {
+    const file = this.app.vault.getAbstractFileByPath(normalizePath(path));
+    return file instanceof TFile ? this.app.vault.cachedRead(file) : undefined;
+  }
+
+  /** Lists every `.5epatch` in the vault into `localPatches`, new ones off, and says which are new. */
+  async syncLocalPatches(): Promise<void> {
+    const paths = this.app.vault.getFiles().filter(isLocalPatch).map((f) => f.path);
+    const { localPatches, added } = scanLocalPatches(this.settings.localPatches, paths);
+    if (!added.length) return;
+    this.settings.localPatches = localPatches;
+    await this.persist();
+    new Notice(
+      `New patch file${added.length === 1 ? "" : "s"} found, off until you enable ${added.length === 1 ? "it" : "them"} in the plugin settings: ${added.join(", ")}`,
+      10000,
+    );
+  }
+
+  /** A patch file moved: its toggle and place follow it, in settings and in every character's `sources.5e`. */
+  private async onLocalPatchRenamed(from: string, to: string): Promise<void> {
+    this.settings.localPatches = renameLocalPatch(this.settings.localPatches, from, to);
+    await this.persist();
+    for (const { folder, file, path } of await this.characterSourcesFiles(true)) {
+      const next = renameInSourcesFile(file as SourcesFile, from, to);
+      if (!next) continue;
+      const store = this.stores.get(folder)?.store;
+      if (store) store.update("sources", next);
+      else if (path) await this.app.vault.adapter.write(path, serialiseJson(next));
+    }
+    await this.syncLocalPatches();
+    await this.reloadContent();
+  }
+
+  /** Every character's `sources.5e` the vault holds, parsed, for the patch summary and renames. */
+  async characterSourcesFiles(withPath = false): Promise<{ folder: string; file: Partial<SourcesFile>; path?: string }[]> {
+    const out: { folder: string; file: Partial<SourcesFile>; path?: string }[] = [];
+    for (const f of this.app.vault.getFiles()) {
+      if (f.name !== DEFAULT_FILE_NAMES.sources) continue;
+      try {
+        const file = JSON.parse(await this.app.vault.cachedRead(f)) as Partial<SourcesFile>;
+        out.push({ folder: folderOf(f.path), file, ...(withPath ? { path: f.path } : {}) });
+      } catch {
+        // An unreadable file says nothing about patches.
+      }
+    }
+    return out;
+  }
+
+  // -- locations -------------------------------------------------------------
+
+  /**
+   * After a location is read: the vault's source list, and the list of each open character
+   * that adds the location, take what discovery found (new sources off, gone ones missing).
+   * Saved without a reload: neither changes what loads.
+   */
+  private onLocationRead(read: LocationRead): void {
+    const vault = reconcileRead(this.settings.locations, this.settings.sources, read.location, read.sources);
+    if (vault.changed) {
+      this.settings.sources = vault.sources;
+      void this.persist();
+      if (vault.added.length) new Notice(`New in ${describeLocation(read.location)}, off until you enable it: ${vault.added.join(", ")}`, 10000);
+      if (vault.missing.length) new Notice(`No longer found in ${describeLocation(read.location)}: ${vault.missing.join(", ")}`, 10000);
+    }
+    for (const { store } of this.stores.values()) {
+      const file = store.data.sources;
+      if (!file?.locations?.length) continue;
+      const own = reconcileRead(file.locations, file.sources ?? [], read.location, read.sources);
+      if (own.changed) store.update("sources", { ...file, sources: own.sources });
+    }
+  }
+
+  /** Adds a location to the vault, reading it first so its sources can be offered. Returns what was read. */
+  async addLocation(location: LocationRef): Promise<LocationRead> {
+    const read = await this.sources.discover(location);
+    if (read.error) return read;
+    const next = addLocation(this.settings, location, read.sources);
+    this.settings.locations = next.locations;
+    this.settings.sources = next.sources;
+    await this.saveSettings();
+    return read;
   }
 
   onunload(): void {
@@ -228,6 +342,7 @@ export default class DragonglassPlugin extends Plugin {
     this.drafts = stored?.drafts ?? {};
     const { drafts, ...settings } = stored ?? {};
     void drafts;
+    this.sourcesWereReset = hasOldSources(settings);
     this.settings = withDefaults(settings);
   }
 
@@ -300,10 +415,15 @@ export default class DragonglassPlugin extends Plugin {
     });
   }
 
-  /** Drops every cached index so the next resolve picks up new content. */
+  /** Drops every cached index and re-reads every location, so the next resolve picks up new content. */
   async reloadSources(): Promise<void> {
     this.sources.invalidate();
-    this.indexCache.clear();
+    this.scopes.clear();
+    for (const { store } of this.stores.values()) await store.reloadContent();
+  }
+
+  /** Has every open character look its index up again: a scope whose configuration is unchanged keeps its index. */
+  async reloadContent(): Promise<void> {
     for (const { store } of this.stores.values()) await store.reloadContent();
   }
 
@@ -355,23 +475,19 @@ export default class DragonglassPlugin extends Plugin {
   // -- content ---------------------------------------------------------------
 
   /**
-   * An index for one character. Per-character sources take priority over vault-wide
-   * ones and can switch vault-wide sources off, so each distinct override set gets
-   * its own cached index.
+   * An index for one character, or the vault with none. A character's `sources.5e` layers over
+   * the vault's configuration (`effectiveSources`), and each distinct configuration gets one
+   * index, built once (`ScopeIndexes`).
    */
   async indexFor(characterSources?: SourcesFile): Promise<ContentIndex> {
-    const own = characterSources?.sources ?? [];
-    const disabled = characterSources?.disabled ?? [];
-    const key = JSON.stringify([this.settings.sources, own, disabled]);
-    const cached = this.indexCache.get(key);
-    if (cached) {
-      cached.setRulesetOverrides(this.settings.rulesets);
-      return cached;
-    }
-    const index = await this.sources.buildIndex(this.settings.sources, own, disabled);
+    const index = await this.scopes.indexFor(characterSources);
     index.setRulesetOverrides(this.settings.rulesets);
-    this.indexCache.set(key, index);
     return index;
+  }
+
+  /** The sources configuration in force for a character, or the vault: what loads, and its sourcebook allow-list. */
+  scopeFor(characterSources?: SourcesFile): EffectiveSources {
+    return this.scopes.scopeFor(characterSources);
   }
 
   /**
@@ -381,7 +497,7 @@ export default class DragonglassPlugin extends Plugin {
   async setRuleset(sourcebookId: string, ruleset: string | undefined): Promise<void> {
     const { [sourcebookId]: _gone, ...rest } = this.settings.rulesets;
     this.settings.rulesets = ruleset ? { ...rest, [sourcebookId]: ruleset } : rest;
-    for (const index of this.indexCache.values()) index.setRulesetOverrides(this.settings.rulesets);
+    for (const index of this.scopes.all()) index.setRulesetOverrides(this.settings.rulesets);
     await this.saveSettings();
   }
 
@@ -397,6 +513,7 @@ export default class DragonglassPlugin extends Plugin {
       {
         app: this.app,
         indexFor: (sources) => this.indexFor(sources),
+        scopeFor: (sources) => this.scopeFor(sources),
         enforceRequirements: () => this.settings.enforceRequirements,
         writeDebounceMs: () => this.settings.writeDebounceMs,
       },
@@ -505,13 +622,8 @@ export default class DragonglassPlugin extends Plugin {
     }
     throw new Error(`too many folders named like "${base}"`);
   }
+}
 
-  /** Adds a source to the top of the vault-wide list, keeping ids unique. */
-  async addSource(ref: SourceRef): Promise<void> {
-    const taken = new Set(this.settings.sources.map((s) => s.id));
-    let id = ref.id;
-    for (let n = 2; taken.has(id); n++) id = `${ref.id}-${n}`;
-    this.settings.sources = [{ ...ref, id }, ...this.settings.sources];
-    await this.saveSettings();
-  }
+function isLocalPatch(file: TAbstractFile): file is TFile {
+  return file instanceof TFile && file.extension === LOCAL_PATCH_EXTENSION;
 }

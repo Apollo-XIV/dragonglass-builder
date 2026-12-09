@@ -11,7 +11,7 @@ import type {
   KindElement,
   MasteryPropertyElement,
   SkillElement,
-  SourceRef,
+  SourceKey,
   SourcebookElement,
   StatPathElement,
   WeaponMasteryElement,
@@ -21,10 +21,14 @@ import { masteryTag } from "./mastery";
 import { validateElement } from "./validate";
 
 export interface LoadedSource {
-  /** Source id, from the source's source.json or its settings entry. */
+  /** The manifest id: what elements' origins name. */
   id: string;
+  /** The manifest name. */
   name?: string;
-  ref?: SourceRef;
+  /** Where it came from: location and manifest id. Absent for the plugin's own core source. */
+  key?: SourceKey;
+  /** The GitHub pin, or a content hash of the source's files for any other location. */
+  version?: string;
   /** Raw elements, straight from JSON. Validated here. */
   elements: unknown[];
   /** Source-relative file each element came from, by index. For error messages. */

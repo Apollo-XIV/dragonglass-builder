@@ -16,7 +16,8 @@ import { Notice } from "obsidian";
 import type { ContentIndex } from "../../core/content";
 import { fillPartKeys } from "../../core/content/part-keys";
 import { validateElement } from "../../core/content/validate";
-import type { Diagnostic, Element, SourceRef } from "../../core/types";
+import type { Diagnostic, Element } from "../../core/types";
+import type { SourceTarget } from "../sources";
 import { upsertElement } from "../content-editor";
 import { ConfirmModal } from "../modals/confirm";
 import { isWritableSource } from "../sources";
@@ -109,14 +110,14 @@ function extraDiagnostics(index: ContentIndex, element: Record<string, unknown>)
 
 export function ContentWizard({
   index,
-  sourceRef,
+  target,
   initial,
   originFile,
   onSaved,
   onCancel,
 }: {
   index: ContentIndex;
-  sourceRef: SourceRef;
+  target: SourceTarget;
   /** Undefined for a brand-new element. */
   initial?: Element;
   /** The file the element was loaded from; undefined for a new entry. */
@@ -125,7 +126,7 @@ export function ContentWizard({
   onCancel: () => void;
 }): ReactNode {
   const { plugin, app } = usePlugin();
-  const readOnly = !isWritableSource(sourceRef);
+  const readOnly = !isWritableSource(target.location);
   const seed = useMemo(() => splitElement((initial as Record<string, unknown>) ?? {}), [initial]);
   const [common, setCommon] = useState<CommonFields>(seed.common);
   const [otherText, setOtherText] = useState(seed.otherText);
@@ -210,7 +211,7 @@ export function ContentWizard({
 
     setBusy(true);
     try {
-      await upsertElement(plugin.sources, sourceRef, element, { file: originFile, previousId: initial?.id });
+      await upsertElement(plugin.sources, target, element, { file: originFile, previousId: initial?.id });
       await plugin.reloadSources();
       new Notice(`Saved "${element.name}"`);
       onSaved();

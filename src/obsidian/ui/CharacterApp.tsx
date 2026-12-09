@@ -166,9 +166,9 @@ function LoadingSources({ path }: { path: string }): ReactNode {
       {sources.length > 0 && (
         <>
           <ul className="dg-loading-sources">
-            {sources.map(({ ref, state, progress }) => (
-              <li key={ref.id} className={state === "loading" ? "is-loading" : undefined}>
-                <span className="dg-loading-name">{ref.name ?? ref.id}</span>
+            {sources.map(({ key, name, state, progress }) => (
+              <li key={key} className={state === "loading" ? "is-loading" : undefined}>
+                <span className="dg-loading-name">{name}</span>
                 <span className="dg-loading-detail">
                   {state === "loading"
                     ? progress

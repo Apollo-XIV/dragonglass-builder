@@ -3,7 +3,7 @@
  * the vault (spec §1, §4.3, §5). This is the one place the layering rules live; the content
  * index and table profiles take its output and don't re-derive any of it.
  *
- * The rules, most specific first, as `SourceRef`s always worked:
+ * The rules, most specific first:
  *
  * - **Locations**: the character's, then the vault's. Two of the same place (the same
  *   `locationKey`, so pin aside) are one, and the first settles its pin and auth.
@@ -18,7 +18,7 @@
  */
 
 import type { SourceFilter } from "../content/source-filter";
-import type { LocalPatchEntry, LocationRef, SourceEntry, SourceKey, SourcesConfig, SourcesFileV2 } from "../types";
+import type { LocalPatchEntry, LocationRef, SourceEntry, SourceKey, SourcesConfig, SourcesFile } from "../types";
 import { normaliseVaultPath, locationKey, parseSourceKey } from "./source-key";
 import { togglesForSource } from "./patch-toggles";
 
@@ -66,7 +66,7 @@ export interface EffectiveSources {
 }
 
 /** The configuration in force for the vault, or for a character when `character` is given. */
-export function effectiveSources(vault: SourcesConfig, character?: Partial<SourcesFileV2>): EffectiveSources {
+export function effectiveSources(vault: SourcesConfig, character?: Partial<SourcesFile>): EffectiveSources {
   const locations = new Map<string, LocationRef>();
   for (const loc of [...(character?.locations ?? []), ...vault.locations]) {
     const key = locationKey(loc);

@@ -13,7 +13,7 @@ export type FilterMode = "include" | "exclude";
 /** `ruleset:2024` or `source:srd` → how it is applied. Absent means no opinion. */
 export type SourceFilter = Record<string, FilterMode>;
 
-/** A sourcebook as a filter sees it. Not `types.ts`'s `SourceRef`, which is a content source. */
+/** A sourcebook as a filter sees it. Not a content source, which is `types.ts`'s `SourceEntry`. */
 export interface SourcebookRef {
   /** Sourcebook id. */
   id: string;

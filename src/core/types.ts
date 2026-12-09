@@ -1097,7 +1097,7 @@ export interface InventoryAccount {
 }
 
 /**
- * How a source proves it may be read. Only ever a *reference*: `SourceRef`s live in
+ * How a source proves it may be read. Only ever a *reference*: a `LocationRef` lives in
  * plugin settings and in a character's `sources.5e`, both of which sync and get shared,
  * so the credential itself goes in Obsidian's secret storage and this names it.
  * `token` is a personal access token for one repo, named by its secret. `oauth` is the
@@ -1106,33 +1106,8 @@ export interface InventoryAccount {
  */
 export type SourceAuth = { type: "token"; secret: string } | { type: "oauth" };
 
-export interface SourceRef {
-  /** Stable id, matching the source's own source.json id where possible. */
-  id: string;
-  type: "github" | "vault" | "path" | "url";
-  /** owner/repo for github; a vault-relative or absolute path otherwise. */
-  location: string;
-  /** Tag or commit SHA. Required for github sources so content can't drift. */
-  pin?: string;
-  /** A folder inside `location` that holds the source (`source.json` and `content/`), relative, with `/` separators. Absent means the root. */
-  dir?: string;
-  /** Credentials for a private GitHub repo. Absent for a public one. */
-  auth?: SourceAuth;
-  enabled?: boolean;
-  name?: string;
-}
-
-export interface SourcesFile extends CharacterFile {
-  kind: "sources";
-  /** Sources this character adds, highest priority first. */
-  sources?: SourceRef[];
-  /** Vault-wide source ids this character switches off. */
-  disabled?: string[];
-}
-
 /*
- * Locations and sources (docs/specs/sources-rework-spec.md §4). These replace `SourceRef`:
- * a *location* is where bytes come from, and discovery finds the *sources* in it, each a
+ * Locations and sources (docs/specs/sources-rework-spec.md §4): a *location* is where bytes come from, and discovery finds the *sources* in it, each a
  * folder holding a `dragonglass.json`. The pure rules for them are `core/sources/`.
  *
  * Priority, once for every list below: **the first source wins.** `sources` is load order,
@@ -1149,7 +1124,7 @@ export interface LocationRef {
   location: string;
   /** github only: a tag or commit SHA, one pin for every source in the location. */
   pin?: string;
-  /** Unchanged semantics from `SourceRef.auth`; never exported. */
+  /** Credentials for a private GitHub repo, absent for a public one. Never exported or written to a table profile. */
   auth?: SourceAuth;
 }
 
@@ -1190,11 +1165,10 @@ export interface SourcesConfig {
 }
 
 /**
- * `sources.5e` in the location model: the same pieces at character scope, each layered over
- * the vault's by `effectiveSources` (`core/sources/scope.ts`). Named for the transition; it
- * replaces `SourcesFile` once the loader moves over.
+ * `sources.5e`: the same pieces as the vault's `SourcesConfig`, at character scope, each
+ * layered over the vault's by `effectiveSources` (`core/sources/scope.ts`).
  */
-export interface SourcesFileV2 extends CharacterFile {
+export interface SourcesFile extends CharacterFile {
   kind: "sources";
   /** Locations this character adds. */
   locations?: LocationRef[];
