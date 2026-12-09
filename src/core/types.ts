@@ -551,7 +551,14 @@ export interface SourcebookElement extends Element {
   license?: string;
   attribution?: string;
   url?: string;
+  /** One line for someone who has never heard of the book. */
+  description?: string;
+  /** What sort of book it is. Setting and playtest books are flagged as "ask your DM". */
+  category?: SourcebookCategory;
 }
+
+export const SOURCEBOOK_CATEGORIES = ["core", "supplement", "setting", "adventure", "playtest", "homebrew"] as const;
+export type SourcebookCategory = (typeof SOURCEBOOK_CATEGORIES)[number];
 
 export interface KindElement extends Element {
   kind: "kind";

@@ -89,6 +89,25 @@ Core kinds ship in a built-in core source (`content/core/`, bundled at build tim
 **never hand-edit it as content**). Any other source may add kinds, and the sheet grows a
 tab for them with no plugin change.
 
+**`creature` is reserved.** Core declares it, not browsable and with no fields beyond an
+element's, only so that no source can define a `creature` kind of its own before creatures
+are designed. Nothing reads it yet: there is no creature schema, content or rendering.
+
+### Sourcebooks
+
+An element's `source` names a `sourcebook` element: the book it is from. One source may carry
+many books. Beside the element fields a sourcebook has `abbreviation` (required: the badge,
+"PHB"), and optionally `ruleset` (`2014`, `2024`: picker filters group by it), `version`,
+`license`, `attribution`, `url`, and:
+
+| Field | Meaning |
+| --- | --- |
+| `description` | One line for someone who has never heard of the book. |
+| `category` | What sort of book it is: `core`, `supplement`, `setting`, `adventure`, `playtest` or `homebrew`. Setting and playtest books are flagged as "ask your DM". An unknown value is a warning and kept. |
+
+Book metadata lives in content, not in a source's manifest, so it can be patched like any
+other element.
+
 ## Parts
 
 | Part | What it does |
@@ -1208,6 +1227,14 @@ type Cost = Record<string, CostAmount>;                 // pool key -> amount
 
 // Modifier.key: string is required in content: see "Part keys". (Optional in types.ts, where
 // content that lacks it still loads.)
+
+interface Sourcebook extends Element {
+  kind: "sourcebook";
+  abbreviation: string; ruleset?: string; version?: string;
+  license?: string; attribution?: string; url?: string;
+  description?: string;              // one line for someone who has never heard of the book
+  category?: "core" | "supplement" | "setting" | "adventure" | "playtest" | "homebrew";
+}
 
 // Modifier.value may be dice ("1d6") only with op "add" on a "damage.*" target: see
 // "Dice riders on damage". Everywhere else it is a number or an expression.

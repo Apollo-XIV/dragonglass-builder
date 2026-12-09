@@ -338,6 +338,19 @@ export const CORE_ELEMENTS: Element[] = [
     "text": "Something a creature can do on its turn, as the rules define it: Dash, Dodge, Help. An element of this kind *is* an action; an element that *grants* one carries an `actions` part instead."
   },
   {
+    "id": "core:kind:creature",
+    "kind": "kind",
+    "name": "Creature",
+    "source": "core",
+    "key": "creature",
+    "label": "Creature",
+    "plural": "Creatures",
+    "tab": null,
+    "browsable": false,
+    "order": 0,
+    "text": "Reserved. Creatures have no schema yet; the kind only holds the key, so no source can declare a conflicting one before they are designed."
+  },
+  {
     "id": "core",
     "kind": "sourcebook",
     "name": "Dragonglass Core Definitions",

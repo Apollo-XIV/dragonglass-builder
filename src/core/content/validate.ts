@@ -12,6 +12,7 @@ import {
   PROFICIENCY_LEVELS,
   RECHARGE_TRIGGERS,
   SCALED_FIELDS,
+  SOURCEBOOK_CATEGORIES,
   SPELL_GRANT_MODES,
   type ChoiceDef,
   type Diagnostic,
@@ -882,6 +883,12 @@ export function validateElement(raw: unknown): ValidationResult {
     out.push(err("invalid-element", "sourcebook needs an abbreviation", subject, "abbreviation"));
   if (el.kind === "sourcebook" && el.ruleset !== undefined && typeof el.ruleset !== "string")
     out.push(err("invalid-element", "sourcebook ruleset must be a string", subject, "ruleset"));
+  if (el.kind === "sourcebook" && el.description !== undefined && typeof el.description !== "string")
+    out.push(warn("invalid-element", "sourcebook description must be a string; ignored", subject, "description"));
+  if (el.kind === "sourcebook" && el.category !== undefined && !(SOURCEBOOK_CATEGORIES as readonly unknown[]).includes(el.category))
+    out.push(
+      warn("invalid-element", `unknown sourcebook category ${JSON.stringify(el.category)}, not one of ${SOURCEBOOK_CATEGORIES.join(", ")}; kept`, subject, "category"),
+    );
 
   // A key a patch can't address leaves the element as usable as it was.
   return { usable: usable && !out.some((d) => d.severity === "error" && d.code !== "invalid-key"), diagnostics: out };
