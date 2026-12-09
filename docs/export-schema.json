@@ -61,7 +61,7 @@
             "properties": {
               "id": {
                 "minLength": 1,
-                "description": "The source's own id, from its source.json.",
+                "description": "The source's own id, from its dragonglass.json.",
                 "type": "string"
               },
               "name": {

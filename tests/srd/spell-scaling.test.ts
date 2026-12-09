@@ -20,7 +20,7 @@ const KNACK: Element = {
   ],
 } as Element;
 
-const content = ContentIndex.build([{ id: "srd", name: "SRD", elements: [...srdIndex().all(), KNACK] }]);
+const content = ContentIndex.build([{ key: "srd", id: "srd", name: "SRD", elements: [...srdIndex().all(), KNACK] }]);
 
 function paladin(level: number, spells: string[] = []) {
   return resolve({

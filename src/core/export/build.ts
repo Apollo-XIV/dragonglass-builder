@@ -41,7 +41,7 @@ export interface BuildExportInput {
   avatar?: string;
   exportedAt: string;
   pluginVersion: string;
-  /** The pin or content hash for a source, by the id its source.json gives it. */
+  /** The pin or content hash for a source, by the id its dragonglass.json gives it. */
   sourceRef: (sourceId: string) => Promise<SourceRefInfo | undefined>;
 }
 

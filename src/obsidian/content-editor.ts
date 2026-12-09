@@ -12,6 +12,7 @@
 import type { Element, SourceRef } from "../core/types";
 import type { SourceManager } from "./sources";
 import { isWritableSource } from "./sources";
+import { syntheticManifest } from "../core/content/source-bundle";
 
 /** The file a new element of this kind lands in, absent an origin to keep. */
 export function defaultFileFor(kind: string): string {
@@ -93,7 +94,7 @@ export interface NewSourceInput {
 export async function createSource(sources: SourceManager, input: NewSourceInput): Promise<SourceRef> {
   await sources.createSource(
     { type: input.type, location: input.location, id: input.id, name: input.name, enabled: true },
-    { id: input.id, name: input.name, description: input.description },
+    syntheticManifest(input.id, input.name ?? input.id, input.description),
   );
   return { id: input.id, type: input.type, location: input.location, name: input.name, enabled: true };
 }

@@ -12,7 +12,10 @@ import type { Diagnostic, SourceRef } from "../core/types";
 import { LOCKED, NOT_SIGNED_IN, readGithubToken, savedLoginExists } from "./github-auth";
 import { ContentIndex, type LoadedSource } from "../core/content";
 import { contentHash } from "../core/export/hash";
-import { bundleToLoadedSource, parseManifest, type SourceBundle, type SourceFile } from "../core/content/source-bundle";
+import { bundleToLoadedSource, syntheticManifest, type SourceBundle, type SourceFile } from "../core/content/source-bundle";
+import { CORE_SOURCE_KEY } from "../core/content/index";
+import { MANIFEST_FILE, parseSourceManifest, type Manifest } from "../core/sources/manifest";
+import { sourceKey } from "../core/sources/source-key";
 import { CORE_ELEMENTS, CORE_SOURCE_ID, CORE_SOURCE_NAME } from "../generated/core-content";
 import { joinRoot, normalizeDir } from "../core/source-dir";
 import { isVersionTag, newerTag } from "../core/source-version";
@@ -91,7 +94,15 @@ function error(subject: string, message: string): Diagnostic {
 
 /** The built-in core source: kind definitions and stat paths. Always highest priority. */
 export function coreSource(): LoadedSource {
-  return { id: CORE_SOURCE_ID, name: CORE_SOURCE_NAME, elements: CORE_ELEMENTS };
+  return { key: CORE_SOURCE_KEY, id: CORE_SOURCE_ID, name: CORE_SOURCE_NAME, elements: CORE_ELEMENTS };
+}
+
+// Stopgaps until the location model replaces `SourceRef` here (sources rework, W3b).
+function legacyKey(ref: SourceRef): string {
+  return sourceKey({ type: ref.type, location: ref.location }, ref.id);
+}
+function legacyManifest(text: string | undefined, ref: SourceRef): Manifest {
+  return (text && parseSourceManifest(text).manifest) || syntheticManifest(ref.id, ref.name ?? ref.id);
 }
 
 /** Why a check for updates failed, in a few words for a pill rather than the full request failure. */
@@ -327,7 +338,7 @@ export class SourceManager {
     if (!bundle) {
       const fallback = badDir ? undefined : this.cachedFor(ref);
       if (fallback) return this.fromCache(ref, fallback, diagnostics, "cached", `cache from ${fallback.fetchedAt}`);
-      const empty: LoadedSource = { id: ref.id, name: ref.name, elements: [], diagnostics };
+      const empty: LoadedSource = { key: legacyKey(ref), id: ref.id, name: ref.name ?? ref.id, elements: [], diagnostics };
       this.statuses.set(ref.id, { ref, state: "error", elementCount: 0, diagnostics, origin, sourceId: ref.id });
       return empty;
     }
@@ -336,7 +347,7 @@ export class SourceManager {
     // user renames a folder.
     const loaded = bundleToLoadedSource(bundle);
     loaded.id = bundle.manifest.id || ref.id;
-    loaded.name = bundle.manifest.name ?? ref.name;
+    loaded.name = bundle.manifest.name;
     loaded.ref = ref;
     loaded.diagnostics = [...(loaded.diagnostics ?? []), ...diagnostics];
 
@@ -377,9 +388,9 @@ export class SourceManager {
     state: SourceStatus["state"],
     origin: string,
   ): LoadedSource {
-    const loaded = bundleToLoadedSource({ manifest: entry.manifest, files: entry.files });
+    const loaded = bundleToLoadedSource({ key: legacyKey(ref), manifest: entry.manifest, files: entry.files });
     loaded.id = entry.manifest.id || ref.id;
-    loaded.name = entry.manifest.name ?? ref.name;
+    loaded.name = entry.manifest.name;
     loaded.ref = ref;
     loaded.diagnostics = [...(loaded.diagnostics ?? []), ...diagnostics];
     this.loaded.set(ref.id, loaded);
@@ -405,7 +416,7 @@ export class SourceManager {
         if (!(await this.adapter.exists(dir))) return;
         const listing = await this.adapter.list(dir);
         for (const file of listing.files)
-          if (file.endsWith(".json") && !file.endsWith("source.json")) out.push(file.slice(root.length + 1));
+          if (file.endsWith(".json") && !file.endsWith(MANIFEST_FILE)) out.push(file.slice(root.length + 1));
         for (const folder of listing.folders) await walk(folder);
       };
       await walk(normalizePath(`${root}/content`));
@@ -422,7 +433,7 @@ export class SourceManager {
         for (const entry of fs.readdirSync(dir).sort()) {
           const full = path.join(dir, entry);
           if (fs.statSync(full).isDirectory()) walk(full);
-          else if (entry.endsWith(".json") && entry !== "source.json") out.push(path.relative(root, full));
+          else if (entry.endsWith(".json") && entry !== MANIFEST_FILE) out.push(path.relative(root, full));
         }
       };
       walk(path.join(root, "content"));
@@ -497,13 +508,13 @@ export class SourceManager {
       if (await this.adapter.exists(vaultRoot)) throw new Error(`"${root}" already exists`);
       await this.ensureVaultFolder(vaultRoot);
       await this.ensureVaultFolder(normalizePath(`${vaultRoot}/content`));
-      await this.adapter.write(normalizePath(`${vaultRoot}/source.json`), `${JSON.stringify(manifest, null, 2)}\n`);
+      await this.adapter.write(normalizePath(`${vaultRoot}/${MANIFEST_FILE}`), `${JSON.stringify(manifest, null, 2)}\n`);
     } else {
       const fs: typeof import("node:fs") = require("node:fs");
       const path: typeof import("node:path") = require("node:path");
       if (fs.existsSync(root)) throw new Error(`"${root}" already exists`);
       fs.mkdirSync(path.join(root, "content"), { recursive: true });
-      fs.writeFileSync(path.join(root, "source.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+      fs.writeFileSync(path.join(root, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
     }
   }
 
@@ -511,17 +522,14 @@ export class SourceManager {
 
   private async readVaultFolder(ref: SourceRef): Promise<SourceBundle> {
     const root = normalizePath(sourceRoot(ref));
-    const manifestPath = normalizePath(`${root}/source.json`);
-    const manifestText = (await this.adapter.exists(manifestPath))
-      ? await this.adapter.read(manifestPath)
-      : "{}";
-    const { manifest } = parseManifest(manifestText, ref.id);
+    const manifestPath = normalizePath(`${root}/${MANIFEST_FILE}`);
+    const manifest = legacyManifest((await this.adapter.exists(manifestPath)) ? await this.adapter.read(manifestPath) : undefined, ref);
 
     const files: SourceFile[] = [];
     const walk = async (dir: string): Promise<void> => {
       const listing = await this.adapter.list(dir);
       for (const file of listing.files)
-        if (file.endsWith(".json") && !file.endsWith("source.json"))
+        if (file.endsWith(".json") && !file.endsWith(MANIFEST_FILE))
           files.push({ path: file.slice(root.length + 1), text: await this.adapter.read(file) });
       for (const folder of listing.folders) await walk(folder);
     };
@@ -531,7 +539,7 @@ export class SourceManager {
     else if (await this.adapter.exists(root)) await walk(root);
     else throw new Error(ref.dir ? this.noFolder(ref, `vault folder "${ref.location}"`) : `vault folder "${ref.location}" does not exist`);
 
-    return { manifest: { ...manifest, id: manifest.id || ref.id }, files };
+    return { key: legacyKey(ref), manifest, files };
   }
 
   private async readLocalPath(ref: SourceRef): Promise<SourceBundle> {
@@ -543,11 +551,8 @@ export class SourceManager {
 
     const root = sourceRoot(ref);
     if (!fs.existsSync(root)) throw new Error(ref.dir ? this.noFolder(ref, `"${ref.location}"`) : `"${root}" does not exist`);
-    const manifestPath = path.join(root, "source.json");
-    const { manifest } = parseManifest(
-      fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, "utf8") : "{}",
-      ref.id,
-    );
+    const manifestPath = path.join(root, MANIFEST_FILE);
+    const manifest = legacyManifest(fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, "utf8") : undefined, ref);
 
     const files: SourceFile[] = [];
     const walk = (dir: string): void => {
@@ -561,7 +566,7 @@ export class SourceManager {
     const contentRoot = path.join(root, "content");
     walk(fs.existsSync(contentRoot) ? contentRoot : root);
 
-    return { manifest: { ...manifest, id: manifest.id || ref.id }, files };
+    return { key: legacyKey(ref), manifest, files };
   }
 
   private async readGithub(ref: SourceRef): Promise<{ bundle: SourceBundle; origin: string }> {
@@ -608,11 +613,8 @@ export class SourceManager {
         : this.text(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(pin)}/${full}`);
     };
 
-    const manifestEntry = tree.tree.find((e) => e.path === "source.json");
-    const { manifest } = parseManifest(
-      manifestEntry ? await fetchFile("source.json") : "{}",
-      ref.id,
-    );
+    const manifestEntry = tree.tree.find((e) => e.path === MANIFEST_FILE);
+    const manifest = legacyManifest(manifestEntry ? await fetchFile(MANIFEST_FILE) : undefined, ref);
 
     const contentFiles = tree.tree.filter(
       (e) => e.type === "blob" && e.path.startsWith("content/") && e.path.endsWith(".json"),
@@ -643,7 +645,7 @@ export class SourceManager {
     );
 
     return {
-      bundle: { manifest: { ...manifest, id: manifest.id || ref.id }, files },
+      bundle: { key: legacyKey(ref), manifest, files },
       origin: `github.com/${where}@${pin}`,
     };
   }
@@ -679,7 +681,8 @@ export class SourceManager {
     // A single JSON file, for sharing one homebrew element or a small bundle.
     const text = await this.text(ref.location);
     return {
-      manifest: { id: ref.id, name: ref.name },
+      key: legacyKey(ref),
+      manifest: syntheticManifest(ref.id, ref.name ?? ref.id),
       files: [{ path: ref.location.split("/").pop() ?? "content.json", text }],
     };
   }

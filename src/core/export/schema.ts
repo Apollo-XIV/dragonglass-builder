@@ -62,7 +62,7 @@ const Abilities = Type.Object({
 
 export const ExportSource = Type.Object(
   {
-    id: Type.String({ minLength: 1, description: "The source's own id, from its source.json." }),
+    id: Type.String({ minLength: 1, description: "The source's own id, from its dragonglass.json." }),
     name: Type.Optional(Type.String()),
     version: Type.Optional(Type.String({ description: "The content version, when the source states one." })),
     ref: Type.String({
