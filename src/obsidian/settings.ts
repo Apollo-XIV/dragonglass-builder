@@ -204,7 +204,7 @@ export function railOrder(stored: readonly string[] | undefined): string[] {
 }
 
 /**
- * Whether stored settings hold sources in the shape before locations (`SourceRef[]`: entries
+ * Whether stored settings hold sources in the shape before locations (the old `SourceRef[]`: entries
  * with an `id` and a `type`, and no `locations` beside them). Those are reset to the defaults,
  * not migrated (spec: no backwards-compatibility commitments); the plugin says so once.
  */

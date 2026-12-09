@@ -124,7 +124,7 @@ function parseGithub(text: string): { location: string; pin?: string } | undefin
 
 /**
  * What a user types or pastes into the "add a location" field, as a location. Replaces
- * `parseSourceInput` (`obsidian/settings.ts`), minus its folder: a `/tree/<ref>/<dir>` URL
+ * the old `parseSourceInput`, minus its folder: a `/tree/<ref>/<dir>` URL
  * keeps `<ref>` as the pin and drops the folder, because discovery finds every source in the
  * repo anyway. The first segment after `tree/` is always the pin; a branch with a `/` in its
  * name can't be read from a URL.
