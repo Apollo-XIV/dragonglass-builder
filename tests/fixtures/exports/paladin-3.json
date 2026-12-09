@@ -9,7 +9,7 @@
         "id": "srd",
         "name": "SRD 5.1 (test slice)",
         "version": "5.1",
-        "ref": "sha256:0dd22489840d8abce1eb440e5f2e68039cad95f7768b26f3222d37e2c45cf150",
+        "ref": "sha256:e1e7b935ecf5e283129148a670a4589eef195df81f1aad589eac639eaecd5696",
         "refType": "hash",
         "sourcebooks": [
           "srd"
@@ -731,6 +731,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "saves.all.advantage",
             "target": "saves.all",
             "op": "advantage",
             "when": {
@@ -743,6 +744,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "resistances.include",
             "target": "resistances",
             "op": "include",
             "value": [
@@ -769,6 +771,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "proficiencies.weapon.include",
             "target": "proficiencies.weapon",
             "op": "include",
             "value": [
@@ -798,6 +801,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "skills.history.proficiency",
             "target": "skills.history",
             "op": "proficiency",
             "value": "expertise",
@@ -1105,6 +1109,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "ac.add",
             "target": "ac",
             "op": "add",
             "value": 1,
@@ -1135,6 +1140,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "conditionImmunities.include",
             "target": "conditionImmunities",
             "op": "include",
             "value": [
@@ -1184,6 +1190,7 @@
             "duration": "1 minute",
             "modifiers": [
               {
+                "key": "attacks.weapon.add",
                 "target": "attacks.weapon",
                 "op": "add",
                 "value": "max(1, @abilities.cha.mod)"

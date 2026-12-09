@@ -338,6 +338,7 @@
         "duration": "10 minutes",
         "modifiers": [
           {
+            "key": "resistances.include",
             "target": "resistances",
             "op": "include",
             "value": [
@@ -349,6 +350,7 @@
             }
           },
           {
+            "key": "resistances.include.2",
             "target": "resistances",
             "op": "include",
             "value": [
@@ -688,6 +690,7 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "resistances.include",
             "target": "resistances",
             "op": "include",
             "value": [
