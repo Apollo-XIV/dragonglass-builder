@@ -158,7 +158,13 @@ describe("the equipment part", () => {
 
   it("accepts items, currency and gold", () => {
     expect(
-      codes({ equipment: [{ item: "a" }, { currency: { gp: 15 } }, { gold: { dice: "5d4", multiplier: 10 } }] }),
+      codes({
+        equipment: [
+          { key: "a", item: "a" },
+          { key: "currency", currency: { gp: 15 } },
+          { key: "gold", gold: { dice: "5d4", multiplier: 10 } },
+        ],
+      }),
     ).toEqual([]);
   });
 

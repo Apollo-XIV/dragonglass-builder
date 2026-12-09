@@ -103,6 +103,13 @@ export interface ChoiceDef {
  * Exactly one of `item`, `currency` and `gold` is set.
  */
 export interface EquipmentEntry {
+  /**
+   * What a patch calls this line: the `item` id, `item#name` with a `name`, else `currency` or
+   * `gold`, suffixed `.2`, `.3` on a repeat. Derived by `content/part-keys.ts`, never from
+   * `quantity` or the amounts. Content must carry it (the validator says so); it is optional here
+   * because content that lacks it still loads, and the engine never reads it.
+   */
+  key?: string;
   /** An item element id. */
   item?: string;
   quantity?: number;
@@ -173,6 +180,13 @@ export interface PartProvenance {
 }
 
 export interface Modifier {
+  /**
+   * What a patch calls this modifier: `${target}.${op}`, suffixed `.2`, `.3` on a repeat within
+   * its array. Derived by `content/part-keys.ts`, never from `value` or `text`. Content must carry
+   * it (the validator says so); it is optional here because content that lacks it still loads,
+   * modifiers made at runtime (armour's AC) are never patched, and the engine never reads it.
+   */
+  key?: string;
   /** A stat path: "saves.str", "ac", "skills.stealth", "resistances". */
   target: string;
   op: ModifierOp;
@@ -1152,7 +1166,9 @@ export type DiagnosticCode =
   | "choice-invalid"
   | "ability-pool-invalid"
   | "spell-action-slot-cost"
-  | "duplicate-id";
+  | "duplicate-id"
+  /** A part key a patch path can't address: a modifier or equipment line's `key` missing, malformed or repeated, or an object key with `.` or `[`. */
+  | "invalid-key";
 
 export interface Diagnostic {
   severity: DiagnosticSeverity;

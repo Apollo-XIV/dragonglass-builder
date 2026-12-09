@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { validateElement } from "../src/core/content/validate";
+import { withPartKeys } from "../src/core/content/part-keys";
 import { weaponAttacks } from "../src/core/resolver/attacks";
 import { resolve } from "../src/core/resolver/resolve";
 import type { Element, InventoryFile, Modifier, StateFile } from "../src/core/types";
@@ -36,7 +37,7 @@ function sword(mark: Element, state?: StateFile) {
 }
 
 describe("validating a dice rider", () => {
-  const el = (mod: Modifier) => ({ id: "hb:feat:x", kind: "feat", name: "X", source: "hb", modifiers: [mod] });
+  const el = (mod: Modifier) => ({ id: "hb:feat:x", kind: "feat", name: "X", source: "hb", modifiers: withPartKeys("modifiers", [mod]) });
 
   it("accepts dice as an add to damage, conditional or not", () => {
     expect(validateElement(el({ target: "damage.melee", op: "add", value: "1d6" })).diagnostics).toHaveLength(0);

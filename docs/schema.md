@@ -106,6 +106,44 @@ Any part may carry its own `text` or `notes` for the part of the rule it does no
 mechanise. A resource `cost` is a map of pool key to amount, or to `{ min, max }` for a
 variable spend.
 
+### Part keys
+
+A patch names one item of a part list by its identifier: `effects[srd:dwarf:darkvision]`. Most
+parts carry an `id` already. Modifiers and equipment lines do not, so each carries a **`key`**
+instead, required wherever they appear: an element's `modifiers` and `equipment`, an effect's
+`modifiers`, and the same in every `levels` entry.
+
+**A key is derived from what names the item, never from what describes it.** Fixing a typo in a
+modifier's `value` or `text` must not change its key, or every patch written against it would
+go stale.
+
+| Item | Key |
+| --- | --- |
+| A modifier | `${target}.${op}`: `abilities.con.score.add`, `senses.darkvision.base`. Not `value`, `text`, `notes`, `when`, `stackKey` or `provenance`. |
+| An equipment line with `item` | The item id: `srd:item:chain-mail`. With a `name`, the id, `#` and the name lower-cased with spaces as hyphens: `srd:item:book#prayer-book`. Not `quantity`. |
+| An equipment line with `currency` | `currency`. Not the amounts. |
+| An equipment line with `gold` | `gold`. Not the dice or multiplier. |
+
+- **A repeat is suffixed in order.** The first item with a given key keeps it; the next is `.2`,
+  then `.3`: two `resistances` includes are `resistances.include` and `resistances.include.2`.
+- **It is unique within its list, non-empty, and has no whitespace or `]`**, which a patch path
+  reads as the end of the key. Derivation turns spaces into `-` and drops `]`, so a derived key
+  always qualifies.
+- **`src/core/content/part-keys.ts` is the derivation**, and the converter carries a copy. Both
+  are tested against `tests/fixtures/part-keys.vectors.json`, which spells the rules out case by
+  case; a change to one is a change to all three. The content wizard fills in a key that was not
+  typed, and a custom item's modifiers are keyed as they are made.
+- **A missing, malformed or repeated key is an error** (`invalid-key`), but the element still
+  loads and resolves: the engine never reads a key, and all it costs is that a patch can't reach
+  that item.
+
+These lists stay id-less and are patched whole: `requires.all`, `multiclassRequires.all` and a
+resource's `recharge`.
+
+For the same reason, **no object key may contain `.` or `[`**, which a patch path reads as
+syntax (`invalid-key` again). A `cost` is the one exception: its keys are pool keys
+(`slots.1`), and a cost is patched whole.
+
 ## The choice model
 
 This is the whole of user-driven decision-making. There is no other mechanism, and
@@ -169,7 +207,7 @@ choices), and it is how any "pick a thing, then configure the thing" rule is mod
 // …and the options its nested choice offers. `ability-point` is an untabbed
 // kind, like skill or language: a mechanism a feature spends, not a feature.
 { "id": "srd:ability-point:str", "kind": "ability-point", "name": "Strength +1",
-  "modifiers": [{ "target": "abilities.str.score", "op": "add", "value": 1 }] }
+  "modifiers": [{ "key": "abilities.str.score.add", "target": "abilities.str.score", "op": "add", "value": 1 }] }
 ```
 
 The player picks ASI (or a feat — a sibling option, so the branch costs no vocabulary),
@@ -289,7 +327,8 @@ for what the player picks:
   "from": { "kind": "equipment-option", "ids": ["srd:paladin:kit", "srd:paladin:gold"] } }
 
 { "id": "srd:paladin:kit", "kind": "equipment-option", "name": "Equipment", "source": "srd",
-  "equipment": [ { "item": "srd:item:chain-mail" }, { "item": "srd:item:javelin", "quantity": 5 } ],
+  "equipment": [ { "key": "srd:item:chain-mail", "item": "srd:item:chain-mail" },
+                 { "key": "srd:item:javelin", "item": "srd:item:javelin", "quantity": 5 } ],
   "choices": [
     { "id": "srd:paladin:kit:weapons", "count": 1,                // an "(a) or (b)" group: more options
       "from": { "kind": "equipment-option", "ids": ["srd:paladin:kit:martial-and-shield", "srd:paladin:kit:two-martial"] } },
@@ -297,11 +336,12 @@ for what the player picks:
       "from": { "kind": "item", "ids": ["srd:item:priests-pack", "srd:item:explorers-pack"] } } ] }
 
 { "id": "srd:paladin:gold", "kind": "equipment-option", "name": "Starting gold", "source": "srd",
-  "equipment": [ { "gold": { "dice": "5d4", "multiplier": 10 } } ] }
+  "equipment": [ { "key": "gold", "gold": { "dice": "5d4", "multiplier": 10 } } ] }
 ```
 
 - **`equipment`** is a list of lines, each exactly one of `{ item, quantity? }` (an item element id),
-  `{ currency: { gp: 15 } }`, or `{ gold: { dice?, multiplier? } }`. `gold` with `dice` is the 2014
+  `{ currency: { gp: 15 } }`, or `{ gold: { dice?, multiplier? } }`, and each with its `key` (see
+  **Part keys**). `gold` with `dice` is the 2014
   alternative: the player types or rolls X on the dice and gets X × `multiplier` gp. Without `dice`,
   `multiplier` is a fixed amount, as the 2024 rules give it. The part is also allowed on a background
   itself, for a fixed list with no alternative (the Acolyte).
@@ -790,7 +830,7 @@ stat path; a `skill` element declares one skill and the ability its checks use:
 ```jsonc
 { "id": "srd:skill:animal-handling", "kind": "skill", "name": "Animal Handling",
   "source": "srd", "ability": "wis",
-  "modifiers": [{ "target": "skills.animal-handling", "op": "proficiency", "value": "proficient" }] }
+  "modifiers": [{ "key": "skills.animal-handling.proficiency", "target": "skills.animal-handling", "op": "proficiency", "value": "proficient" }] }
 ```
 
 `ability` is required and must be one of the six — nothing else knows what a skill
@@ -1166,6 +1206,9 @@ interface Resource {
 type CostAmount = number | { min: Expr; max?: Expr };  // object = chosen when used; max is a cap
 type Cost = Record<string, CostAmount>;                 // pool key -> amount
 
+// Modifier.key: string is required in content: see "Part keys". (Optional in types.ts, where
+// content that lacks it still loads.)
+
 // Modifier.value may be dice ("1d6") only with op "add" on a "damage.*" target: see
 // "Dice riders on damage". Everywhere else it is a number or an expression.
 
@@ -1180,7 +1223,8 @@ interface ExportCost { pool: string; amount?: number; min?: number; max?: number
 
 // Starting equipment (see "Starting equipment"):
 interface EquipmentEntry {
-  item?: string; quantity?: number;                          // exactly one of these three
+  key: string;                                               // see "Part keys"
+  item?: string; quantity?: number; name?: string;           // exactly one of these three
   currency?: { cp?: number; sp?: number; ep?: number; gp?: number; pp?: number };
   gold?: { dice?: string; multiplier?: number };             // dice: 2014's X-times-multiplier; none: fixed
 }

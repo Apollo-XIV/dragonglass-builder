@@ -14,6 +14,7 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import { Notice } from "obsidian";
 import type { ContentIndex } from "../../core/content";
+import { fillPartKeys } from "../../core/content/part-keys";
 import { validateElement } from "../../core/content/validate";
 import type { Diagnostic, Element, SourceRef } from "../../core/types";
 import { upsertElement } from "../content-editor";
@@ -139,17 +140,20 @@ export function ContentWizard({
       setCommon((c) => ({ ...c, [key]: e.currentTarget.value })),
   });
 
+  // A modifier or equipment line typed without a key gets the one it would be derived as, so
+  // nobody has to type one; a key already given is kept.
   const preview = useMemo((): { element?: Record<string, unknown>; error?: string } => {
     if (mode === "json") {
       try {
         const parsed = JSON.parse(fullJson);
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("must be a JSON object");
-        return { element: parsed as Record<string, unknown> };
+        return { element: fillPartKeys(parsed as Record<string, unknown>) };
       } catch (e) {
         return { error: e instanceof Error ? e.message : String(e) };
       }
     }
-    return buildElement(common, otherText);
+    const built = buildElement(common, otherText);
+    return built.element ? { element: fillPartKeys(built.element) } : built;
   }, [mode, fullJson, common, otherText]);
 
   const diagnostics = useMemo(() => {

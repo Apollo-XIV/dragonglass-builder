@@ -20,6 +20,7 @@ import {
   type ResourceDef,
 } from "../types";
 import { checkDice, checkExpression, isDiceNotation, mentionsSpent } from "../expr/evaluate";
+import { isValidPartKey, keyedArrays, partKeys } from "./part-keys";
 
 const KNOWN_PARTS = ["grants", "choices", "modifiers", "resources", "actions", "effects", "innateSpells", "spellListAdditions", "equipment"] as const;
 
@@ -83,6 +84,48 @@ function validateModifier(m: unknown, subject: string | undefined, path: string,
     const w = mod.when as unknown as Record<string, unknown>;
     if (!w || typeof w !== "object" || typeof w.text !== "string")
       out.push(err("invalid-element", "when needs a text description", subject, `${path}.when`));
+  }
+}
+
+/**
+ * Every modifier and equipment line carries a `key` a patch can address it by: present, valid,
+ * and unique within its array. A key problem never makes the element unusable — it only means a
+ * patch can't reach that item — so these are errors the index still loads past.
+ */
+function validatePartKeys(el: Record<string, unknown>, subject: string | undefined, out: Diagnostic[]): void {
+  for (const { part, path, items } of keyedArrays(el)) {
+    const derived = partKeys(part, items);
+    const seen = new Set<string>();
+    const noun = part === "modifiers" ? "modifier" : "equipment entry";
+    items.forEach((item, i) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return;
+      const key = (item as Record<string, unknown>).key;
+      const at = `${path}[${i}].key`;
+      if (key === undefined) out.push(err("invalid-key", `${noun} needs a key: "${derived[i]}"`, subject, at));
+      else if (!isValidPartKey(key))
+        out.push(err("invalid-key", `${noun} key ${JSON.stringify(key)} must be non-empty text with no "]" or whitespace`, subject, at));
+      else if (seen.has(key)) out.push(err("invalid-key", `${noun} key "${key}" is already used in this list`, subject, at));
+      if (typeof key === "string") seen.add(key);
+    });
+  }
+}
+
+/**
+ * A patch path separates segments with `.` and selects from arrays with `[`, so no object key
+ * may contain either. A `cost` is the exception: its keys are pool keys (`slots.1`), and a cost
+ * is patched whole.
+ */
+function validateObjectKeys(v: unknown, subject: string | undefined, path: string, out: Diagnostic[]): void {
+  if (Array.isArray(v)) {
+    v.forEach((x, i) => validateObjectKeys(x, subject, `${path}[${i}]`, out));
+    return;
+  }
+  if (!v || typeof v !== "object") return;
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    const at = path ? `${path}.${k}` : k;
+    if (/[.[]/.test(k))
+      out.push(err("invalid-key", `the key "${k}" can't contain "." or "[", which a patch path reads as syntax`, subject, at));
+    if (k !== "cost") validateObjectKeys(x, subject, at, out);
   }
 }
 
@@ -754,6 +797,8 @@ export function validateElement(raw: unknown): ValidationResult {
   }
 
   validateProvenances(el, subject, out);
+  validatePartKeys(el, subject, out);
+  validateObjectKeys(el, subject, "", out);
 
   if (el.tables !== undefined && (!el.tables || typeof el.tables !== "object" || Array.isArray(el.tables)))
     out.push(err("invalid-element", "tables must be a map of column name to values", subject, "tables"));
@@ -838,7 +883,8 @@ export function validateElement(raw: unknown): ValidationResult {
   if (el.kind === "sourcebook" && el.ruleset !== undefined && typeof el.ruleset !== "string")
     out.push(err("invalid-element", "sourcebook ruleset must be a string", subject, "ruleset"));
 
-  return { usable: usable && !out.some((d) => d.severity === "error"), diagnostics: out };
+  // A key a patch can't address leaves the element as usable as it was.
+  return { usable: usable && !out.some((d) => d.severity === "error" && d.code !== "invalid-key"), diagnostics: out };
 }
 
 export { KNOWN_PARTS };
