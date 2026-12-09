@@ -5,6 +5,7 @@
 
 import { FileView, type WorkspaceLeaf } from "obsidian";
 import { parsePatch } from "../core/patch";
+import { localLayerId } from "../core/content/source-bundle";
 import { normaliseVaultPath } from "../core/sources";
 import type { SourcesFile } from "../core/types";
 import { describeLocationRef } from "./settings";
@@ -28,7 +29,14 @@ export interface PatchUse {
   characters: { folder: string; state: "enabled" | "disabled" | "own patch" }[];
 }
 
-export function summarisePatchFile(text: string, path: string, use?: PatchUse): Summary {
+/** Stale and orphan ops of one layer, from the overlay reports of the indexes built so far; undefined when none applied it. */
+export function layerCounts(reports: readonly { layer: string; stale: unknown[]; orphans: unknown[] }[][], layer: string): { stale: number; orphan: number } | undefined {
+  const mine = reports.flat().filter((r) => r.layer === layer);
+  if (!mine.length) return undefined;
+  return { stale: Math.max(...mine.map((r) => r.stale.length)), orphan: Math.max(...mine.map((r) => r.orphans.length)) };
+}
+
+export function summarisePatchFile(text: string, path: string, use?: PatchUse, layer?: { stale: number; orphan: number }): Summary {
   const parsed = parsePatch(text);
   const title = parsed.patch?.name ?? (path.split("/").pop() ?? path);
   if (!parsed.patch) return { title, lines: [], error: parsed.diagnostics.map((d) => d.message).join("\n") || "Not a patch file" };
@@ -46,9 +54,7 @@ export function summarisePatchFile(text: string, path: string, use?: PatchUse): 
     lines.push(["Vault", use.vault]);
     lines.push(["Characters", use.characters.length ? use.characters.map((c) => `${c.folder} (${c.state})`).join(", ") : "none say anything about it"]);
   }
-  // TODO(sources rework W6): stale and orphan counts come from the overlay report once W4's
-  // index exposes it per layer; until then this line says so rather than guessing.
-  lines.push(["Stale / orphan ops", "not reported yet"]);
+  lines.push(["Stale / orphan ops", layer ? `${layer.stale} stale, ${layer.orphan} orphaned` : "not applied in any loaded scope"]);
   if (parsed.diagnostics.length) lines.push(["Problems", parsed.diagnostics.map((d) => d.message).join("; ")]);
   return { title, lines };
 }
@@ -122,7 +128,12 @@ export class PatchFileView extends FileView {
     const summary =
       file.extension === "5etable"
         ? summariseTableFile(text, file.path)
-        : summarisePatchFile(text, file.path, patchUse(file.path, this.plugin.settings, await this.plugin.characterSourcesFiles()));
+        : summarisePatchFile(
+            text,
+            file.path,
+            patchUse(file.path, this.plugin.settings, await this.plugin.characterSourcesFiles()),
+            layerCounts(this.plugin.scopes.builtScopes().map((b) => b.index.overlayReport()), localLayerId(file.path)),
+          );
     const root = this.contentEl;
     root.empty();
     root.addClass("dg-export-view");

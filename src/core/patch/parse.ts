@@ -15,8 +15,7 @@ export interface ParsedPatch {
   diagnostics: Diagnostic[];
 }
 
-// Patch problems reuse the validator's general code rather than widening DiagnosticCode.
-const CODE: Diagnostic["code"] = "invalid-element";
+const CODE: Diagnostic["code"] = "invalid-patch";
 
 export function parsePatch(text: string): ParsedPatch {
   let raw: unknown;

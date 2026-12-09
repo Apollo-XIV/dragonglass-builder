@@ -1,6 +1,7 @@
 /**
  * The content index: every loaded source flattened into one queryable set, with
- * source priority resolving id collisions and kind aliases normalised on the way in.
+ * source priority resolving id collisions and kind aliases normalised on the way in, and
+ * the enabled patches overlaid on the result before anything is indexed (spec §7).
  */
 
 import type {
@@ -17,46 +18,101 @@ import type {
   WeaponMasteryElement,
 } from "../types";
 import { ABILITIES } from "../types";
+import { applyPatches } from "../patch/apply";
+import { pathContains } from "../patch/path";
+import { isDeleted, type BlameEntry, type LayerReport, type OpIssue, type OverlayResult, type PatchLayer } from "../patch/types";
+import type { Manifest } from "../sources/manifest";
 import { masteryTag } from "./mastery";
+import type { OverlayCache } from "./overlay-cache";
+import type { ShippedPatch } from "./source-bundle";
 import { validateElement } from "./validate";
 
+/**
+ * How an orphaned op is reported. A warning: an orphan in someone's local patch is not a
+ * fault in their content (the entity may come back with another source or pin, and the op
+ * revives). The validate CLI raises orphans in a source's own shipped patches to errors
+ * under `--strict`, since a source ought to ship patches that apply to it.
+ */
+export const ORPHAN_SEVERITY: Diagnostic["severity"] = "warning";
+
 export interface LoadedSource {
-  /** The manifest id: what elements' origins name. */
+  /**
+   * The source's identity: `${type}:${location}#${manifest id}` (`sourceKey`). Unique among
+   * loaded sources; two locations may both offer a source whose manifest id is `srd`, and
+   * their keys still differ. The built-in core is `CORE_SOURCE_KEY`.
+   */
+  key: SourceKey;
+  /** The manifest id. For display and for content that names its source; not unique. */
   id: string;
-  /** The manifest name. */
-  name?: string;
-  /** Where it came from: location and manifest id. Absent for the plugin's own core source. */
-  key?: SourceKey;
-  /** The GitHub pin, or a content hash of the source's files for any other location. */
+  /** The manifest name, which is what every view shows. */
+  name: string;
+  /** The pin or content hash it was read at, for the overlay cache. */
   version?: string;
+  /** Its `dragonglass.json`, when it has one; a URL bundle or a failed read may not. */
+  manifest?: Manifest;
   /** Raw elements, straight from JSON. Validated here. */
   elements: unknown[];
   /** Source-relative file each element came from, by index. For error messages. */
   elementFiles?: string[];
   /** Problems from fetching or parsing, carried through to the sources panel. */
   diagnostics?: Diagnostic[];
+  /** Its shipped patches, read, in manifest order. Which apply is the caller's decision (`shippedPatchLayers`). */
+  patches?: ShippedPatch[];
+}
+
+/** The key the plugin's built-in core source is loaded under. Not a location: nothing configures it. */
+export const CORE_SOURCE_KEY: SourceKey = "builtin:dragonglass#core";
+
+export interface IndexOptions {
+  /**
+   * Patch layers to overlay on the merged sources, in apply order: the enabled shipped
+   * patches (`shippedPatchLayers`), then the enabled local ones. Absent or empty, no overlay.
+   */
+  patches?: readonly PatchLayer[];
+  /** Where to find or keep the overlay, so the same configuration isn't applied twice. */
+  overlayCache?: OverlayCache;
 }
 
 export interface OverrideRecord {
   id: string;
-  /** Source whose element is in use. */
-  winner: string;
-  /** Sources whose element was shadowed. */
-  shadowed: string[];
+  /** Key of the source whose element is in use. */
+  winner: SourceKey;
+  /** Keys of the sources whose element was shadowed, in load order. */
+  shadowed: SourceKey[];
 }
 
 /** Which source an indexed element came from. */
 export interface ElementOrigin {
+  /** The supplying source's manifest id; the layer id for an element only a patch puts. */
   source: string;
+  /** The supplying source's key; the layer id for an element only a patch puts. */
+  key: SourceKey;
   sourceName?: string;
   priority: number;
   /** Source-relative file, when the loader tracked it. */
   file?: string;
+  /** A patch changed it, replaced it, or (with `layer`) created it. */
+  patched?: boolean;
+  /** Set when no source supplies the id and a patch layer `put` it: that layer. */
+  layer?: string;
+}
+
+/** A loaded source as the index records it. */
+export interface IndexedSource {
+  key: SourceKey;
+  id: string;
+  name: string;
+  version?: string;
+  priority: number;
 }
 
 export class ContentIndex {
   private readonly elements = new Map<string, Element>();
   private readonly origins = new Map<string, ElementOrigin>();
+  /** Each id's winning element as the sources had it, before any patch. */
+  private readonly unpatchedMap = new Map<string, Element>();
+  /** Each id's suppliers, by key, winner first. */
+  private readonly suppliersMap = new Map<string, SourceKey[]>();
   private readonly byKindMap = new Map<string, Element[]>();
   private readonly byTag = new Map<string, Element[]>();
   private readonly kindDefinitions = new Map<string, KindElement>();
@@ -81,32 +137,37 @@ export class ContentIndex {
 
   readonly diagnostics: Diagnostic[] = [];
   readonly overrides: OverrideRecord[] = [];
-  readonly sources: { id: string; name?: string; priority: number }[] = [];
+  readonly sources: IndexedSource[] = [];
+  /** The patch layers overlaid, in apply order. */
+  readonly layers: { id: string; name?: string }[] = [];
+  /** What applying them found: per layer, stale, orphan and invalid ops; and blame. Absent without patches. */
+  overlay?: OverlayResult;
 
-  /** Sources in priority order, highest first. */
-  static build(sources: LoadedSource[]): ContentIndex {
+  /**
+   * Sources in priority order, highest first. With `options.patches`, the overlay is laid
+   * over the merged sources before anything is indexed (spec §7).
+   */
+  static build(sources: readonly LoadedSource[], options: IndexOptions = {}): ContentIndex {
     const index = new ContentIndex();
-    index.load(sources);
+    index.load(sources, options);
     return index;
   }
 
-  private load(sources: LoadedSource[]): void {
-    // Pass 1: validate, note which source owns each id, build the alias map.
-    const aliasToKind = new Map<string, string>();
-    const declaredKinds = new Set<string>();
-    const accepted: { el: Element; origin: ElementOrigin }[] = [];
-    const shadowed = new Map<string, string[]>();
+  private load(sources: readonly LoadedSource[], options: IndexOptions): void {
+    // Pass 1: validate, and note which source owns each id. The first source wins.
+    const accepted: Element[] = [];
+    const shadowed = new Map<string, SourceKey[]>();
 
     sources.forEach((src, priority) => {
-      this.sources.push({ id: src.id, name: src.name, priority });
-      for (const d of src.diagnostics ?? []) this.diagnostics.push(d);
+      this.sources.push({ key: src.key, id: src.id, name: src.name, ...(src.version ? { version: src.version } : {}), priority });
+      for (const d of src.diagnostics ?? []) this.diagnostics.push({ ...d, sourceKey: d.sourceKey ?? src.key });
       const seen = new Set<string>();
+      const where = { source: src.id, sourceKey: src.key };
 
       src.elements.forEach((raw, i) => {
         const file = src.elementFiles?.[i];
         const { usable, diagnostics } = validateElement(raw);
-        for (const d of diagnostics)
-          this.diagnostics.push({ ...d, subject: d.subject ?? src.id, source: src.id, file: d.file ?? file });
+        for (const d of diagnostics) this.diagnostics.push({ ...d, subject: d.subject ?? src.id, ...where, file: d.file ?? file });
         if (!usable) return;
         const el = raw as Element;
 
@@ -114,49 +175,60 @@ export class ContentIndex {
           this.diagnostics.push({
             severity: "error",
             code: "duplicate-id",
-            message: `"${el.id}" is defined twice in source "${src.id}"; the first wins`,
+            message: `"${el.id}" is defined twice in ${src.name}; the first wins`,
             subject: el.id,
-            source: src.id,
+            ...where,
             file,
           });
           return;
         }
         seen.add(el.id);
 
-        if (this.origins.has(el.id)) {
+        const suppliers = this.suppliersMap.get(el.id);
+        if (suppliers) {
           // A lower-priority source lost; record it for the "overridden by" badge.
+          suppliers.push(src.key);
           const list = shadowed.get(el.id) ?? [];
-          list.push(src.id);
+          list.push(src.key);
           shadowed.set(el.id, list);
           return;
         }
-        const origin: ElementOrigin = { source: src.id, sourceName: src.name, priority, file };
-        this.origins.set(el.id, origin);
-        accepted.push({ el, origin });
-
-        if (el.kind === "kind") {
-          const kd = el as KindElement;
-          declaredKinds.add(kd.key);
-          for (const alias of kd.aliases ?? []) if (!aliasToKind.has(alias)) aliasToKind.set(alias, kd.key);
-        }
+        this.suppliersMap.set(el.id, [src.key]);
+        this.origins.set(el.id, { source: src.id, key: src.key, sourceName: src.name, priority, file });
+        this.unpatchedMap.set(el.id, el);
+        accepted.push(el);
       });
     });
 
     for (const [id, list] of shadowed) {
-      const winner = this.origins.get(id);
-      this.overrides.push({ id, winner: winner?.source ?? "?", shadowed: list });
+      const winner = this.origins.get(id)!;
+      this.overrides.push({ id, winner: winner.key, shadowed: list });
       this.diagnostics.push({
         severity: "info",
         code: "overridden",
-        message: `"${id}" from ${list.join(", ")} overridden by ${winner?.source}`,
+        message: `"${id}" from ${list.map((k) => this.sourceName(k)).join(", ")} overridden by ${this.sourceName(winner.key)}`,
         subject: id,
       });
+    }
+
+    // The overlay: every enabled patch on top of the winners, before anything below is
+    // built from them, so a patched kind definition's aliases count.
+    const winners = this.applyOverlay(accepted, sources, options);
+
+    // Kinds and their aliases, from the final set.
+    const aliasToKind = new Map<string, string>();
+    const declaredKinds = new Set<string>();
+    for (const el of winners) {
+      if (el.kind !== "kind") continue;
+      const kd = el as KindElement;
+      declaredKinds.add(kd.key);
+      for (const alias of kd.aliases ?? []) if (!aliasToKind.has(alias)) aliasToKind.set(alias, kd.key);
     }
 
     // Pass 2: normalise kinds through aliases, then index. An alias is a legacy spelling,
     // so it never captures a kind some source declares as its own: the SRD's `ancestry`
     // (a Dragonborn's dragon) is not core's legacy `ancestry` (a species).
-    for (const { el } of accepted) {
+    for (const el of winners) {
       const translated = declaredKinds.has(el.kind) ? undefined : aliasToKind.get(el.kind);
       const element: Element = translated && translated !== el.kind ? { ...el, kind: translated } : el;
       this.elements.set(element.id, element);
@@ -208,6 +280,110 @@ export class ContentIndex {
     this.checkReferences();
   }
 
+  /**
+   * Lays the patch layers over the winners and returns the final set, in load order with any
+   * new ids after. A replaced entity keeps its supplier's origin, marked `patched`; a deleted
+   * one loses its origin; one only a patch supplies gets an origin naming that layer. An
+   * entity whose patched form fails validation is left as the sources had it (`applyPatches`
+   * does that), and the failure is reported against the ops that touched it.
+   */
+  private applyOverlay(accepted: Element[], sources: readonly LoadedSource[], options: IndexOptions): Element[] {
+    const layers = options.patches ?? [];
+    if (!layers.length) return accepted;
+    for (const l of layers) this.layers.push({ id: l.id, ...(l.name ? { name: l.name } : {}) });
+
+    const base = (id: string) => this.unpatchedMap.get(id);
+    const apply = { validate: (el: Element) => this.newProblems(el) };
+    const overlay = options.overlayCache ? options.overlayCache.overlay(sources, layers, base, apply) : applyPatches(base, layers, apply);
+    this.overlay = overlay;
+
+    const out: Element[] = [];
+    for (const el of accepted) {
+      const patched = overlay.entities.get(el.id);
+      if (patched === undefined) out.push(el);
+      else if (isDeleted(patched)) this.origins.delete(el.id);
+      else {
+        out.push(patched);
+        this.origins.set(el.id, { ...this.origins.get(el.id)!, patched: true });
+      }
+    }
+
+    // Who put each new id: the op that last set the entity as a whole.
+    const putBy = new Map<string, string>();
+    for (const entry of overlay.blame) if (entry.path === "" && entry.ops.length) putBy.set(entry.id, entry.ops[entry.ops.length - 1].layer);
+    for (const [id, value] of overlay.entities) {
+      if (isDeleted(value) || this.unpatchedMap.has(id)) continue;
+      const layer = putBy.get(id) ?? layers[layers.length - 1].id;
+      out.push(value);
+      this.origins.set(id, {
+        source: layer,
+        key: layer,
+        sourceName: this.layerName(layer),
+        priority: sources.length,
+        patched: true,
+        layer,
+      });
+    }
+
+    this.reportOverlay(overlay);
+    return out;
+  }
+
+  /**
+   * What a patched entity's validation should hold against it: its errors, less any its
+   * unpatched self already had, since a patch is not to blame for what it didn't touch.
+   */
+  private newProblems(el: Element): Diagnostic[] {
+    const after = validateElement(el).diagnostics;
+    const before = this.unpatchedMap.get(el.id);
+    if (!before) return after;
+    const signature = (d: Diagnostic) => `${d.code}|${d.path ?? ""}|${d.message}`;
+    const had = new Set(validateElement(before).diagnostics.map(signature));
+    return after.filter((d) => !had.has(signature(d)));
+  }
+
+  /** The overlay's report as diagnostics, each naming its layer and op. */
+  private reportOverlay(overlay: OverlayResult): void {
+    const ofLayer = (layer: string) => {
+      const owner = this.sources.find((s) => layer.startsWith(`${s.key}/`));
+      return { layer, ...(owner ? { source: owner.id, sourceKey: owner.key } : {}) };
+    };
+    const opLabel = (issue: OpIssue) =>
+      `${this.layerName(issue.layer)} op ${issue.index} (${issue.op} ${issue.id}${issue.path ? ` ${issue.path}` : ""})`;
+    const push = (severity: Diagnostic["severity"], code: Diagnostic["code"], issue: OpIssue, message: string) =>
+      this.diagnostics.push({
+        severity,
+        code,
+        message: `${opLabel(issue)}: ${message}`,
+        subject: issue.id,
+        ...(issue.path ? { path: issue.path } : {}),
+        ...ofLayer(issue.layer),
+        opIndex: issue.index,
+      });
+
+    for (const r of overlay.report) {
+      for (const s of r.stale) push("warning", "stale-op", s, `${s.message}${s.applied ? "; applied anyway" : "; skipped until reviewed"}`);
+      for (const o of r.orphans) push(ORPHAN_SEVERITY, "orphan-op", o, `${o.message}; kept, not applied`);
+      for (const i of r.invalid) push("error", "invalid-patch", i, i.message);
+    }
+    for (const rejected of overlay.rejected.values()) {
+      const last = rejected.ops[rejected.ops.length - 1];
+      const errors = rejected.diagnostics.filter((d) => d.severity === "error").map((d) => (d.path ? `${d.path}: ${d.message}` : d.message));
+      const ops = rejected.ops.map((r) => `${this.layerName(r.layer)} op ${r.index}`).join(", ");
+      this.diagnostics.push({
+        severity: "error",
+        code: "invalid-patch",
+        message: `"${rejected.id}" as patched by ${ops} isn't valid (${errors.join("; ")}), so the unpatched element is used`,
+        subject: rejected.id,
+        ...(last ? { ...ofLayer(last.layer), opIndex: last.index } : {}),
+      });
+    }
+  }
+
+  private layerName(layer: string): string {
+    return this.layers.find((l) => l.id === layer)?.name ?? layer;
+  }
+
   /** A pick must name a mastery property that exists, and carry that property's tag. */
   private checkMasteryPick(pick: Element, where: { source?: string; file?: string }): void {
     const id = (pick as WeaponMasteryElement).mastery;
@@ -227,7 +403,7 @@ export class ContentIndex {
   private checkReferences(): void {
     for (const el of this.elements.values()) {
       const origin = this.origins.get(el.id);
-      const where = { source: origin?.source, file: origin?.file };
+      const where = { source: origin?.source, sourceKey: origin?.key, file: origin?.file, ...(origin?.layer ? { layer: origin.layer } : {}) };
       if (el.kind !== "sourcebook" && !this.sourcebooks.has(el.source))
         this.diagnostics.push({
           severity: "error",
@@ -365,6 +541,57 @@ export class ContentIndex {
 
   overrideFor(id: string): OverrideRecord | undefined {
     return this.overrides.find((o) => o.id === id);
+  }
+
+  /** A loaded source by its key. */
+  source(key: SourceKey): IndexedSource | undefined {
+    return this.sources.find((s) => s.key === key);
+  }
+
+  /** A source's manifest name, for display; the key itself when it isn't loaded. */
+  sourceName(key: SourceKey): string {
+    return this.source(key)?.name ?? key;
+  }
+
+  /** The winning element as the sources had it, before any patch. Present for a deleted id too. */
+  unpatched(id: string): Element | undefined {
+    return this.unpatchedMap.get(id);
+  }
+
+  /** Every source that defines the id, by key, the winner first. Empty for an id only a patch supplies. */
+  suppliers(id: string): SourceKey[] {
+    return this.suppliersMap.get(id) ?? [];
+  }
+
+  /** Whether a patch changed, replaced or created the element in use. */
+  isPatched(id: string): boolean {
+    return this.origins.get(id)?.patched === true;
+  }
+
+  /** Whether a patch deleted an id some source supplies. */
+  isDeleted(id: string): boolean {
+    const v = this.overlay?.entities.get(id);
+    return v !== undefined && isDeleted(v);
+  }
+
+  /**
+   * Who set what on an entity: every blame entry for the id, or with `path`, those at the
+   * path, under it, or above it (a `put` of the whole entity is above every path).
+   */
+  blame(id: string, path?: string): BlameEntry[] {
+    return (this.overlay?.blame ?? []).filter(
+      (e) => e.id === id && (path === undefined || pathContains(path, e.path) || pathContains(e.path, path)),
+    );
+  }
+
+  /** The paths patches set on an entity, `""` meaning the whole of it. */
+  patchedPaths(id: string): string[] {
+    return this.blame(id).map((e) => e.path);
+  }
+
+  /** The overlay's report, one per layer in apply order. Empty without patches. */
+  overlayReport(): LayerReport[] {
+    return this.overlay?.report ?? [];
   }
 
   statPath(path: string): StatPathElement | undefined {

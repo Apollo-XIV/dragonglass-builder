@@ -17,7 +17,7 @@ const kindDefs = [
 ];
 
 function source(id: string, elements: unknown[]): LoadedSource {
-  return { id, elements };
+  return { key: id, id, name: id, elements };
 }
 
 describe("an action element declares what it costs", () => {

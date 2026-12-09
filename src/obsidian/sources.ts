@@ -17,9 +17,10 @@
 import { Platform, requestUrl, normalizePath, type App, type DataAdapter } from "obsidian";
 import type { Diagnostic, LocationRef, SourceEntry, SourceKey } from "../core/types";
 import { LOCKED, NOT_SIGNED_IN, readGithubToken, savedLoginExists } from "./github-auth";
-import type { LoadedSource } from "../core/content";
+import { CORE_SOURCE_KEY, type LoadedSource } from "../core/content";
+import type { LocationStatus as CatalogLocationStatus, SourceLoadStatus } from "../core/content/catalog";
 import { contentHash } from "../core/export/hash";
-import { bundleToLoadedSource, type SourceFile } from "../core/content/source-bundle";
+import { bundleToLoadedSource, shippedPatchLayers, syntheticManifest, type SourceFile } from "../core/content/source-bundle";
 import { CORE_ELEMENTS, CORE_SOURCE_ID, CORE_SOURCE_NAME } from "../generated/core-content";
 import { isVersionTag, newerTag } from "../core/source-version";
 import {
@@ -29,7 +30,6 @@ import {
   MAX_DISCOVERY_DEPTH,
   describeLocation,
   discoverSources,
-  effectivePatches,
   isSkippedFolder,
   locationKey,
   parseSourceKey,
@@ -39,7 +39,7 @@ import {
   type LocationReader,
   type Manifest,
 } from "../core/sources";
-import { parsePatch, type PatchLayer } from "../core/patch";
+import type { PatchLayer } from "../core/patch";
 import type { CacheTier } from "./settings";
 
 /** vault and path locations are local files the plugin can write back to; the rest are fetched or packed. */
@@ -185,7 +185,7 @@ function error(subject: string, message: string): Diagnostic {
 
 /** The built-in core source: kind definitions and stat paths. Always lowest priority. */
 export function coreSource(): LoadedSource {
-  return { id: CORE_SOURCE_ID, name: CORE_SOURCE_NAME, elements: CORE_ELEMENTS };
+  return { key: CORE_SOURCE_KEY, id: CORE_SOURCE_ID, name: CORE_SOURCE_NAME, elements: CORE_ELEMENTS };
 }
 
 /** Why a check for updates failed, in a few words for a pill rather than the full request failure. */
@@ -298,6 +298,36 @@ export class SourceManager {
 
   locationStatus(location: Pick<LocationRef, "type" | "location">): LocationStatus | undefined {
     return this.locationStatuses.get(locationKey(location));
+  }
+
+  /**
+   * Every source status as the catalog reads it (`CatalogInput.sourceStatus`). A source that
+   * is only switched off has no load status, so it is left out.
+   */
+  catalogSourceStatus(): Map<SourceKey, SourceLoadStatus> {
+    const out = new Map<SourceKey, SourceLoadStatus>();
+    for (const s of this.statuses.values()) {
+      if (s.state === "disabled") continue;
+      const errors = s.diagnostics.filter((d) => d.severity === "error");
+      out.set(s.key, {
+        state: s.state,
+        ...(errors.length ? { errors } : {}),
+        elementCount: s.elementCount,
+        ...(s.manifest ? { manifest: s.manifest } : {}),
+        ...(s.version ? { version: s.version } : {}),
+      });
+    }
+    return out;
+  }
+
+  /** Every location status as the catalog reads it (`CatalogInput.locationStatus`), by `locationKey`. */
+  catalogLocationStatus(): Map<string, CatalogLocationStatus> {
+    const out = new Map<string, CatalogLocationStatus>();
+    for (const l of this.locationStatuses.values()) {
+      const errors = [...(l.error ? [l.error] : []), ...l.diagnostics.filter((d) => d.severity === "error" && d.message !== l.error).map((d) => d.message)];
+      out.set(l.key, { ...(l.update ? { updateAvailable: l.update } : {}), ...(errors.length ? { errors } : {}) });
+    }
+    return out;
   }
 
   /** Records what an update scan found for a location, for the sources panel. */
@@ -456,7 +486,7 @@ export class SourceManager {
     const file = (await reader.listTree())[0];
     const stem = file.replace(/\.json$/i, "");
     const id = stem.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || "bundle";
-    const manifest: Manifest = { format: MANIFEST_FORMAT, schemaVersion: MANIFEST_SCHEMA_VERSION, id, name: stem || location.location, sourcebooks: [], patches: [] };
+    const manifest: Manifest = syntheticManifest(id, stem || location.location);
     return { sources: [{ id, dir: "", manifest, files: [`content/${file}`] }], diagnostics: [] };
   }
 
@@ -625,33 +655,19 @@ export class SourceManager {
 
     // Concurrently: the sources are independent, and `limited` keeps the requests polite.
     const records = await Promise.all(scope.sources.map((s) => this.load(s.key, s.location, s.found)));
-    const diagnostics: Diagnostic[] = [];
-    const patches: PatchLayer[] = [];
-    scope.sources.forEach((s, i) => {
-      const record = records[i];
-      if (!record) return;
-      for (const state of effectivePatches(record.manifest.patches, s.patchLayers)) {
-        if (!state.enabled) continue;
-        const text = record.patches[state.file];
-        const where = `${record.loaded.name ?? s.key}: ${state.file}`;
-        if (text === undefined) {
-          diagnostics.push({ ...error(s.key, `${where} is listed in the manifest but not in the source`), file: state.file });
-          continue;
-        }
-        const parsed = parsePatch(text);
-        for (const d of parsed.diagnostics) diagnostics.push({ ...d, message: `${where}: ${d.message}`, source: s.key, file: state.file });
-        if (parsed.patch) patches.push({ id: `${s.key}/${state.file}`, name: state.name, patch: parsed.patch });
-      }
-    });
     const sources = records.map((r, i) => r?.loaded ?? this.emptySource(scope.sources[i].key));
+    const toggles = new Map(scope.sources.map((s) => [s.key, s.patchLayers]));
+    // A shipped patch's own problems are already its source's diagnostics (`bundleToLoadedSource`).
+    const patches = shippedPatchLayers(sources, (src) => toggles.get(src.key));
     // Core sits at the bottom so any source can replace a kind definition.
     sources.push(coreSource());
-    return { sources, patches, diagnostics };
+    return { sources, patches, diagnostics: [] };
   }
 
   private emptySource(key: SourceKey): LoadedSource {
     const status = this.statuses.get(key);
-    return { id: status?.sourceId ?? key, name: status?.name, key, elements: [], diagnostics: status?.diagnostics ?? [] };
+    const id = status?.sourceId ?? parseSourceKey(key)?.id ?? key;
+    return { id, name: status?.name ?? id, key, elements: [], diagnostics: status?.diagnostics ?? [] };
   }
 
   private async load(key: SourceKey, location: LocationRef | undefined, found: SourceEntry["found"]): Promise<LoadedRecord | undefined> {
@@ -787,11 +803,13 @@ export class SourceManager {
     version: string | undefined,
     extra: Diagnostic[],
   ): LoadedRecord {
-    const loaded = bundleToLoadedSource({ manifest: { id: manifest.id, name: manifest.name, sourcebooks: manifest.sourcebooks }, files });
-    loaded.id = manifest.id;
-    loaded.name = manifest.name;
-    loaded.key = base.key;
-    if (version) loaded.version = version;
+    const loaded = bundleToLoadedSource({
+      key: base.key,
+      ...(version ? { version } : {}),
+      manifest,
+      files,
+      patches: Object.entries(patches).map(([path, text]) => ({ path, text })),
+    });
     loaded.diagnostics = [...(loaded.diagnostics ?? []), ...extra];
     const record: LoadedRecord = { loaded, manifest, dir, files, patches, location };
     this.loaded.set(base.key, record);

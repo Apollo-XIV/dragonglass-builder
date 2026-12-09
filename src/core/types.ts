@@ -1231,7 +1231,13 @@ export type DiagnosticCode =
   | "spell-action-slot-cost"
   | "duplicate-id"
   /** A part key a patch path can't address: a modifier or equipment line's `key` missing, malformed or repeated, or an object key with `.` or `[`. */
-  | "invalid-key";
+  | "invalid-key"
+  /** A patch file or op that can't be read or applied, or whose result failed validation (the unpatched element is used). */
+  | "invalid-patch"
+  /** A patch op whose `base` no longer matches what is below it. Applied anyway, flagged for review. */
+  | "stale-op"
+  /** A patch op whose entity, or a keyed element on its path, isn't there. Kept, not applied; it revives if the entity returns. */
+  | "orphan-op";
 
 export interface Diagnostic {
   severity: DiagnosticSeverity;
@@ -1243,8 +1249,14 @@ export interface Diagnostic {
   path?: string;
   /** Source-relative file the element was read from, when known. */
   file?: string;
-  /** Source the problem belongs to, for filtering by source in the UI and CLI. */
+  /** Source the problem belongs to, by manifest id: for display. Two sources may share one. */
   source?: string;
+  /** The same source by its unique key, for filtering by source in the UI and CLI. */
+  sourceKey?: SourceKey;
+  /** A patch problem: the layer (`local:<path>`, or `<sourceKey>/<file>` for a shipped patch). */
+  layer?: string;
+  /** A patch problem: the op's index in its layer's `ops`. */
+  opIndex?: number;
 }
 
 /**
