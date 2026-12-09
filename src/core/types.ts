@@ -5,6 +5,8 @@
  * Nothing in src/core imports from "obsidian" — it all runs in unit tests and the CLI.
  */
 
+import type { SourceFilter } from "./content/source-filter";
+
 export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 export type Ability = (typeof ABILITIES)[number];
 
@@ -1126,6 +1128,86 @@ export interface SourcesFile extends CharacterFile {
   sources?: SourceRef[];
   /** Vault-wide source ids this character switches off. */
   disabled?: string[];
+}
+
+/*
+ * Locations and sources (docs/specs/sources-rework-spec.md §4). These replace `SourceRef`:
+ * a *location* is where bytes come from, and discovery finds the *sources* in it, each a
+ * folder holding a `dragonglass.json`. The pure rules for them are `core/sources/`.
+ *
+ * Priority, once for every list below: **the first source wins.** `sources` is load order,
+ * and where two sources supply the same entity id the earlier one's element is the one
+ * kept, exactly as the content index has always done. Patches apply after every source,
+ * in their own order, the later one landing on top.
+ */
+
+export type LocationType = "github" | "vault" | "path" | "url" | "zip";
+
+export interface LocationRef {
+  type: LocationType;
+  /** owner/repo for github; a vault path (vault, or a zip in the vault); a local path (path, or a zip outside the vault); a URL. */
+  location: string;
+  /** github only: a tag or commit SHA, one pin for every source in the location. */
+  pin?: string;
+  /** Unchanged semantics from `SourceRef.auth`; never exported. */
+  auth?: SourceAuth;
+}
+
+/**
+ * `${type}:${normalised location}#${manifest id}`, stable across vaults and devices. The pin
+ * is not part of it, so moving a pin keeps every toggle. Built by `sourceKey` in
+ * `core/sources/source-key.ts`, which says how each type's location is normalised.
+ */
+export type SourceKey = string;
+
+export interface SourceEntry {
+  source: SourceKey;
+  enabled: boolean;
+  /** Shipped-patch toggles that differ from the manifest's defaults, by manifest `file`. */
+  patches?: Record<string, boolean>;
+  /**
+   * Set by discovery, a cache of the last read: the folder the manifest was found in ("" for
+   * the location's root), its name, and whether it was first seen on that read (`isNew`) or
+   * not seen at all (`missing`). The source's identity is its key, never `dir`.
+   */
+  found?: { dir: string; name?: string; isNew?: boolean; missing?: boolean };
+}
+
+/** A vault path to a `.5epatch` file, applied after every source's shipped patches. */
+export interface LocalPatchEntry {
+  path: string;
+  enabled: boolean;
+}
+
+/** The vault's own sources configuration: what plugin settings hold. */
+export interface SourcesConfig {
+  locations: LocationRef[];
+  /** Load order: the first source wins. */
+  sources: SourceEntry[];
+  /** Apply order: a later patch lands on top of an earlier one. */
+  localPatches: LocalPatchEntry[];
+  sourcebookFilter: SourceFilter;
+}
+
+/**
+ * `sources.5e` in the location model: the same pieces at character scope, each layered over
+ * the vault's by `effectiveSources` (`core/sources/scope.ts`). Named for the transition; it
+ * replaces `SourcesFile` once the loader moves over.
+ */
+export interface SourcesFileV2 extends CharacterFile {
+  kind: "sources";
+  /** Locations this character adds. */
+  locations?: LocationRef[];
+  /** Sources this character adds, in priority order, ahead of the vault's. */
+  sources?: SourceEntry[];
+  /** Vault sources this character switches off. */
+  disabled?: SourceKey[];
+  /** Overrides for the vault's patches: key = a local patch's vault path, or `${SourceKey}/${file}` for a shipped one. */
+  patchToggles?: Record<string, boolean>;
+  /** Character-only local patches, applied after the vault's. */
+  localPatches?: LocalPatchEntry[];
+  /** When present, replaces the vault's filter wholesale (spec §5, Q3). */
+  sourcebookFilter?: SourceFilter;
 }
 
 export interface SheetFile extends CharacterFile {
