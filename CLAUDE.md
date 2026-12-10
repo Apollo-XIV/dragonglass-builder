@@ -4,12 +4,13 @@ An Obsidian plugin for D&D 5e: a data-driven character builder and an interactiv
 character sheet. Built from `docs/specs/design-spec.md`, which is the
 authority on intent — read it before making a design decision.
 
-Four documents are authoritative, each over its own territory:
+Five documents are authoritative, each over its own territory:
 
 | Document | Authority on |
 | --- | --- |
 | `docs/specs/design-spec.md` | Intent, and everything not below |
 | `docs/schema.md` | The content format: elements, parts, choices, stat paths |
+| `docs/patches.md` | The `.5epatch` format: ops, paths, array modes, staleness, evaluation order |
 | `docs/specs/mobile-ux-spec.md` | The narrow layout |
 | `docs/specs/desktop-sheet-spec.md` | The desktop sheet |
 
