@@ -478,7 +478,7 @@ function SourceRow({
         {view?.rulesetBadge ? <Pill>{view.rulesetBadge}</Pill> : null}
         {view?.isNew ? <Pill tone="info">new</Pill> : null}
         {view?.missing ? <Pill tone="error">missing</Pill> : null}
-        {view && view.state !== "disabled" ? (
+        {view && view.state !== "disabled" && !view.missing ? (
           <Pill tone={view.state === "error" || view.state === "missing" ? "error" : view.state === "cached" ? "warn" : undefined}>
             {view.state}
             {loaded ? ` · ${view.elementCount} elements` : ""}

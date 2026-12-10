@@ -6,7 +6,7 @@
 import { FileView, type WorkspaceLeaf } from "obsidian";
 import { parsePatch } from "../core/patch";
 import { localLayerId } from "../core/content/source-bundle";
-import { normaliseVaultPath } from "../core/sources";
+import { normaliseVaultPath, parseSourceKey } from "../core/sources";
 import type { SourcesFile } from "../core/types";
 import { describeLocationRef } from "./settings";
 import type DragonglassPlugin from "../main";
@@ -59,7 +59,11 @@ export function summarisePatchFile(text: string, path: string, use?: PatchUse, l
   return { title, lines };
 }
 
-export function summariseTableFile(text: string, path: string): Summary {
+/**
+ * `nameOf` names a source by its key (its manifest name, when the vault has read it); without
+ * one, a key reads as its manifest id and location, never as a bare key.
+ */
+export function summariseTableFile(text: string, path: string, nameOf?: (key: string) => string | undefined): Summary {
   const title = path.split("/").pop() ?? path;
   let raw: unknown;
   try {
@@ -80,10 +84,17 @@ export function summariseTableFile(text: string, path: string): Summary {
     ["Name", t.name ?? "(none)"],
     ["Description", t.description || "(none)"],
     ["Locations", (t.locations ?? []).map((l) => describeLocationRef(l)).join("; ") || "(none)"],
-    ["Sources", (t.sources ?? []).map((s) => `${s.source}${s.enabled === false ? " (off)" : ""}`).join("; ") || "(none)"],
+    ["Sources", (t.sources ?? []).map((s) => `${sourceLabel(s.source, nameOf)}${s.enabled === false ? " (off)" : ""}`).join("; ") || "(none)"],
     ["Embedded patches", String((t.patches ?? []).length)],
   ];
   return { title: t.name ?? title, lines };
+}
+
+function sourceLabel(key: string, nameOf?: (key: string) => string | undefined): string {
+  const named = nameOf?.(key);
+  if (named) return named;
+  const parsed = parseSourceKey(key);
+  return parsed ? `${parsed.id} (${parsed.location})` : key;
 }
 
 /** What a vault's settings and the characters' `sources.5e` files say about one local patch. */
@@ -127,7 +138,7 @@ export class PatchFileView extends FileView {
     const text = await this.app.vault.read(file);
     const summary =
       file.extension === "5etable"
-        ? summariseTableFile(text, file.path)
+        ? summariseTableFile(text, file.path, (key) => this.plugin.catalog.sources().find((s) => s.key === key)?.name)
         : summarisePatchFile(
             text,
             file.path,

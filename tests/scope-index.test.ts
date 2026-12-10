@@ -165,7 +165,7 @@ describe("the patch and table summaries", () => {
     expect(Object.fromEntries(summary.lines)).toMatchObject({
       Name: "Thursday",
       Locations: "GitHub dave/table-rules@v3",
-      Sources: "github:dave/table-rules#daves-table",
+      Sources: "daves-table (dave/table-rules)",
       "Embedded patches": "1",
     });
   });

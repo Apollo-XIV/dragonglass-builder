@@ -147,7 +147,8 @@ export function PickerSlotProvider({
   return <ArmedSlot.Provider value={armed}>{children}</ArmedSlot.Provider>;
 }
 
-function prepare(spec: PickerSpec, allows: (id: string) => boolean = () => true): PickerSpec {
+/** What a picker offers: every `usePicker` goes through here, which is where the allow-list wall stands. */
+export function prepare(spec: PickerSpec, allows: (id: string) => boolean = () => true): PickerSpec {
   // The sourcebook allow-list is a wall (spec §5): an option it keeps out isn't offered,
   // unless it is already chosen, which stays so the answer can still be read and taken back.
   const options = spec.options.filter(
