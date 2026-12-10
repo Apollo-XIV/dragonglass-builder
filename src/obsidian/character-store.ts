@@ -7,6 +7,7 @@
  * doesn't thrash the file. Changes that span files are staged and flushed together.
  */
 
+import { allowListViolations, allowsId } from "../core/content/allow-list";
 import { Notice, normalizePath, type App, type EventRef, type TAbstractFile } from "obsidian";
 import type { EffectiveSources } from "../core/sources";
 import type { ContentIndex } from "../core/content";
@@ -301,6 +302,16 @@ export class CharacterStore {
       details: this.detailsSummary(),
       options: { enforceRequirements: this.host.enforceRequirements() },
     });
+    // What the character holds from outside its allow-list stays, and says so (spec §5).
+    this.resolved.diagnostics.push(...allowListViolations(this.index, this.sourcebookFilter, this.data));
+  }
+
+  /**
+   * Whether the builder may offer this option id: the allow-list as a wall (spec §5). An id
+   * that isn't content is always offered.
+   */
+  allows(id: string): boolean {
+    return !this.index || allowsId(this.index, this.sourcebookFilter, id);
   }
 
   /** Pool rules for the event log, taken from the resolved character. */

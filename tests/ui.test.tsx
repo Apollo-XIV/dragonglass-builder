@@ -42,6 +42,7 @@ import { RestPane } from "../src/obsidian/ui/rest-pane";
 import { SourceBrowser } from "../src/obsidian/ui/content-browser";
 import { ContentWizard } from "../src/obsidian/ui/content-wizard";
 import { CONTENT_ROOT } from "./helpers";
+import { makeCatalog } from "../src/obsidian/catalog";
 
 const content = indexFromDisk(join(CONTENT_ROOT, "srd"), join(CONTENT_ROOT, "core"));
 
@@ -162,8 +163,18 @@ function makeStore(overrides: Partial<CharacterStore["data"]> = {}): CharacterSt
   return store;
 }
 
+const catalog = makeCatalog({
+  config: () => DEFAULT_SETTINGS,
+  sources: { catalogSourceStatus: () => new Map(), catalogLocationStatus: () => new Map(), locationStatusList: () => [] },
+  localPatches: () => new Map(),
+  characters: () => [["Characters/Ilsa", { index: content }]],
+  vaultIndex: () => content,
+});
+
 const plugin = {
   settings: DEFAULT_SETTINGS,
+  catalog,
+  reloadContent: async () => undefined,
   sources: {
     statusFor: () => undefined,
     statusList: () => [],
@@ -1145,12 +1156,15 @@ describe("a planned level", () => {
 
 describe("the source browser and entry wizard", () => {
   const store = makeStore();
-  const srdRef = { key: "github:owner/srd#srd", location: { type: "github" as const, location: "owner/srd", pin: "v1" }, dir: "", sourceId: "srd", name: "SRD" };
+  const srdRef = { key: content.origin("srd:species:dwarf")!.key, location: { type: "github" as const, location: "owner/srd", pin: "v1" }, dir: "", sourceId: "srd", name: "SRD" };
   const homebrewRef = { key: "vault:Sources#homebrew", location: { type: "vault" as const, location: "Sources" }, dir: "homebrew", sourceId: "homebrew", name: "Homebrew" };
 
   it("lists a read-only source's elements with no add/edit controls", () => {
     const html = render(createElement(SourceBrowser, { index: content, source: srdRef, onClose: () => undefined }), store);
-    expect(html).toContain("Dwarf");
+    // A page at a time, through the catalog, by name.
+    const first = catalog.query({ source: srdRef.key, limit: 1 }).items[0];
+    expect(html).toContain(first.name);
+    expect(html).toContain("Show more");
     expect(html).toContain("read-only");
     expect(html).not.toContain("Add entry");
   });

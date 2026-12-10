@@ -9,6 +9,7 @@
 
 import {
   createContext,
+  useCallback,
   useEffect,
   useContext,
   useRef,
@@ -19,6 +20,7 @@ import {
 import type { Fact } from "../../../core/content/facts";
 import type { ElementPreview } from "../../../core/content/preview";
 import { Icon } from "../components";
+import { StoreContext } from "../context";
 import { ChipRow } from "./chips";
 import {
   activeCount,
@@ -145,17 +147,30 @@ export function PickerSlotProvider({
   return <ArmedSlot.Provider value={armed}>{children}</ArmedSlot.Provider>;
 }
 
-function prepare(spec: PickerSpec): PickerSpec {
-  return spec.enforce
-    ? { ...spec, options: spec.options.filter((o) => o.allowed !== false) }
-    : spec;
+function prepare(spec: PickerSpec, allows: (id: string) => boolean = () => true): PickerSpec {
+  // The sourcebook allow-list is a wall (spec §5): an option it keeps out isn't offered,
+  // unless it is already chosen, which stays so the answer can still be read and taken back.
+  const options = spec.options.filter(
+    (o) => (!spec.enforce || o.allowed !== false) && (spec.selected.includes(o.id) || allows(o.id)),
+  );
+  return options.length === spec.options.length ? spec : { ...spec, options };
+}
+
+/** The allow-list wall for the character in view (`store.allows`), or no wall outside one. */
+export function useAllowList(): (id: string) => boolean {
+  const store = useContext(StoreContext);
+  // Stable while the filter and the index are, so a memoised list isn't refiltered every render.
+  const key = store ? JSON.stringify(store.sourcebookFilter) : "";
+  const index = store?.index;
+  return useCallback((id: string) => (store ? store.allows(id) : true), [store, key, index]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export function usePicker(): (spec: PickerSpec) => void {
   const sheet = useSheet();
   const armed = useContext(ArmedSlot);
+  const allows = useAllowList();
   return (raw) => {
-    const spec = prepare(raw);
+    const spec = prepare(raw, allows);
     // A row that wants its options under it has armed its slot just before asking.
     if (armed?.current) {
       armed.current(spec);

@@ -14,7 +14,9 @@ import {
 import { GithubLoginModal, PasswordModal, ensureLogin, updateFromGithub } from "./github-login-modal";
 import { fetchGithubUser } from "./github-user";
 import type { LocationRef, SourceAuth } from "../core/types";
-import { describeLocation, inLocation, locationKey, parseLocationInput, parseSourceKey } from "../core/sources";
+import { describeLocation, inLocation, locationKey, normaliseVaultPath, parseLocationInput, parseSourceKey } from "../core/sources";
+import type { PatchView } from "../core/content/catalog";
+import { allowListFacets, patchCounts, setFilterMode, shippedBySource, toggleVaultPatch } from "./sources-ui";
 import { removeLocation } from "./source-config";
 import { describeLocationRef, RULESETS, type CacheTier, type NarrowSettings } from "./settings";
 import { HOLD } from "./ui/narrow/constants";
@@ -29,10 +31,13 @@ export class DragonglassSettingTab extends PluginSettingTab {
   }
 
   private stopWatching?: () => void;
+  private stopContent?: () => void;
 
   hide(): void {
     this.stopWatching?.();
     this.stopWatching = undefined;
+    this.stopContent?.();
+    this.stopContent = undefined;
   }
 
   display(): void {
@@ -52,8 +57,7 @@ export class DragonglassSettingTab extends PluginSettingTab {
     this.renderGithubAccount(containerEl);
     this.renderSourceAdder(containerEl);
     this.renderUpdates(containerEl.createDiv());
-    this.renderLocationList(containerEl);
-    this.renderLocalPatches(containerEl);
+    this.renderSourcesArea(containerEl.createDiv());
     void this.renderRulesets(containerEl.createDiv());
 
     containerEl.createEl("h2", { text: "Content" });
@@ -566,6 +570,26 @@ export class DragonglassSettingTab extends PluginSettingTab {
   }
 
   /**
+   * The locations with their sources, the local patches and the allow-list: everything that
+   * reads the catalog. Drawn into a host of its own and redrawn when content reloads, so the
+   * counts follow the index without the fields above losing what is being typed.
+   */
+  private renderSourcesArea(host: HTMLElement): void {
+    this.stopContent?.();
+    const draw = (): void => {
+      host.empty();
+      this.renderLocationList(host);
+      this.renderLocalPatches(host);
+      this.renderAllowList(host);
+    };
+    draw();
+    this.stopContent = this.plugin.onContentReloaded(() => (host.isConnected ? draw() : undefined));
+    // Counts and manifests need the vault's index; build it once, then draw again.
+    if (!this.plugin.vaultIndex)
+      void this.plugin.indexFor().then(() => (host.isConnected ? draw() : undefined));
+  }
+
+  /**
    * The locations, each with the sources found in it as toggles. Order is load order across the
    * whole list, so raising a source moves it above the source before it wherever that is.
    */
@@ -577,15 +601,17 @@ export class DragonglassSettingTab extends PluginSettingTab {
         text: "No locations yet. Without one, the builder has no species, classes or items to offer.",
       });
     }
+    const catalog = this.plugin.catalog;
+    const views = new Map(catalog.locations("vault").map((l) => [l.key, l]));
 
     for (const location of settings.locations) {
       const status = this.plugin.sources.locationStatus(location);
       const lKey = locationKey(location);
-      const problem = this.plugin.updateProblems.get(lKey);
+      const view = views.get(lKey);
       const detail = [
-        status ? (status.error ?? status.state) : "not read yet",
-        status?.update ? `${status.update} available` : "",
-        problem ? `⚠ can't check for updates: ${problem}` : "",
+        status ? status.state : "not read yet",
+        view?.updateAvailable ? `${view.updateAvailable} available` : "",
+        ...(view?.errors ?? []).map((e) => `⚠ ${e}`),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -672,15 +698,14 @@ export class DragonglassSettingTab extends PluginSettingTab {
     const { settings } = this.plugin;
     const i = settings.sources.findIndex((e) => e.source === key);
     const entry = settings.sources[i];
-    const status = this.plugin.sources.statusFor(key);
-    const errors = status?.diagnostics.filter((d) => d.severity === "error").length ?? 0;
-    const name = status?.manifest?.name ?? entry.found?.name ?? parseSourceKey(key)?.id ?? key;
+    const view = this.plugin.catalog.sources("vault").find((s) => s.key === key);
+    const name = view?.name ?? entry.found?.name ?? parseSourceKey(key)?.id ?? key;
     const detail = [
-      entry.found?.dir ? `in ${entry.found.dir}/` : "",
-      entry.found?.isNew ? "new" : "",
-      entry.found?.missing ? "missing" : "",
-      status && entry.enabled ? `${status.state}${status.elementCount ? `, ${status.elementCount} elements` : ""}` : entry.enabled ? "not loaded yet" : "off",
-      errors ? `${errors} errors` : "",
+      view?.isNew ? "new" : "",
+      view?.missing ? "missing" : "",
+      view?.rulesetBadge ?? "",
+      entry.enabled ? (view && view.state !== "disabled" ? `${view.state}${view.elementCount ? `, ${view.elementCount} elements` : ""}` : "not loaded yet") : "off",
+      view?.error ? `⚠ ${view.error}` : "",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -712,7 +737,7 @@ export class DragonglassSettingTab extends PluginSettingTab {
             this.display();
           }),
       );
-    if (entry.found?.missing || !parseSourceKey(key))
+    if (view?.missing || !parseSourceKey(key))
       setting.addExtraButton((button) =>
         button
           .setIcon("trash")
@@ -723,6 +748,55 @@ export class DragonglassSettingTab extends PluginSettingTab {
             this.display();
           }),
       );
+
+    const patches = shippedBySource(this.plugin.catalog, "vault").get(key) ?? [];
+    if (patches.length) this.renderShippedPatches(containerEl, key, patches);
+  }
+
+  /**
+   * A source's shipped patches: a checkbox each, a group as radio buttons with "None", and a
+   * locked patch on and disabled. The group rule is `setPatchEnabled`'s, in core.
+   */
+  private renderShippedPatches(containerEl: HTMLElement, key: string, patches: PatchView[]): void {
+    const list = containerEl.createDiv({ cls: "dg-patch-list" });
+    const save = async (file: string, on: boolean): Promise<void> => {
+      this.plugin.settings.sources = toggleVaultPatch(this.plugin.settings.sources, key, patches, file, on);
+      await this.plugin.saveSettingsAndRefresh();
+      this.display();
+    };
+    const line = (p: PatchView): string =>
+      [p.description ?? "", p.locked ? "always on" : "", patchCounts(p)].filter(Boolean).join(" · ");
+    const groups = new Set<string>();
+    for (const p of patches) {
+      if (p.group && !p.locked) {
+        if (groups.has(p.group)) continue;
+        groups.add(p.group);
+        const members = patches.filter((m) => m.group === p.group && !m.locked);
+        const row = list.createDiv({ cls: "dg-patch-row" });
+        row.createSpan({ cls: "dg-patch-group", text: `${p.group}:` });
+        const name = `dg-group-${key}-${p.group}`;
+        const radio = (label: string, checked: boolean, onPick: () => void, title?: string): void => {
+          const el = row.createEl("label", { cls: "dg-patch-option" });
+          const input = el.createEl("input", { type: "radio", attr: { name } });
+          input.checked = checked;
+          input.addEventListener("change", () => (input.checked ? onPick() : undefined));
+          el.appendText(` ${label}`);
+          if (title) el.createSpan({ cls: "setting-item-description", text: ` (${title})` });
+        };
+        const on = members.find((m) => m.enabled);
+        radio("None", !on, () => void (on ? save(on.file, false) : undefined));
+        for (const m of members) radio(m.name, m.enabled, () => void save(m.file, true), line(m) || undefined);
+        continue;
+      }
+      const el = list.createEl("label", { cls: "dg-patch-row dg-patch-option" });
+      const input = el.createEl("input", { type: "checkbox" });
+      input.checked = p.enabled;
+      input.disabled = p.locked;
+      input.addEventListener("change", () => void save(p.file, input.checked));
+      el.appendText(` ${p.name}`);
+      const desc = line(p);
+      if (desc) el.createSpan({ cls: "setting-item-description", text: ` (${desc})` });
+    }
   }
 
   /** Local `.5epatch` files: found anywhere in the vault, off until switched on, applied in this order. */
@@ -736,28 +810,41 @@ export class DragonglassSettingTab extends PluginSettingTab {
       containerEl.createEl("p", { cls: "setting-item-description", text: "No .5epatch files in this vault." });
       return;
     }
+    const views = new Map(
+      this.plugin.catalog
+        .patches("vault")
+        .filter((p) => p.kind === "local")
+        .map((p) => [p.file, p]),
+    );
+    const move = async (i: number, j: number): Promise<void> => {
+      const next = [...settings.localPatches];
+      [next[i], next[j]] = [next[j], next[i]];
+      settings.localPatches = next;
+      await this.plugin.saveSettingsAndRefresh();
+      this.display();
+    };
     settings.localPatches.forEach((entry, i) => {
       const present = !!this.app.vault.getAbstractFileByPath(entry.path);
-      const setting = new Setting(containerEl).setName(entry.path).setDesc(present ? "" : "not found in the vault");
+      const view = views.get(normaliseVaultPath(entry.path));
+      const desc = [
+        view && view.name !== entry.path ? entry.path : "",
+        present ? "" : "not found in the vault",
+        view ? patchCounts(view) : "",
+        view?.diagnostics.some((d) => d.severity === "error") ? `⚠ ${view.diagnostics.find((d) => d.severity === "error")!.message}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const setting = new Setting(containerEl).setName(view?.name ?? entry.path).setDesc(desc);
       setting.addToggle((toggle) =>
         toggle.setValue(entry.enabled).onChange(async (value) => {
           settings.localPatches = settings.localPatches.map((e, j) => (j === i ? { ...e, enabled: value } : e));
-          await this.plugin.saveSettings();
+          await this.plugin.saveSettingsAndRefresh();
         }),
       );
       if (i > 0)
-        setting.addExtraButton((button) =>
-          button
-            .setIcon("arrow-up")
-            .setTooltip("Apply earlier")
-            .onClick(async () => {
-              const next = [...settings.localPatches];
-              [next[i - 1], next[i]] = [next[i], next[i - 1]];
-              settings.localPatches = next;
-              await this.plugin.saveSettings();
-              this.display();
-            }),
-        );
+        setting.addExtraButton((button) => button.setIcon("arrow-up").setTooltip("Apply earlier").onClick(() => void move(i, i - 1)));
+      if (i < settings.localPatches.length - 1)
+        setting.addExtraButton((button) => button.setIcon("arrow-down").setTooltip("Apply later").onClick(() => void move(i, i + 1)));
       if (!present)
         setting.addExtraButton((button) =>
           button
@@ -770,6 +857,45 @@ export class DragonglassSettingTab extends PluginSettingTab {
             }),
         );
     });
+  }
+
+  /**
+   * The sourcebook allow-list (spec §5): each ruleset and sourcebook the vault's content has,
+   * off, include or exclude. A character can replace it with its own in the builder.
+   */
+  private renderAllowList(containerEl: HTMLElement): void {
+    const { settings } = this.plugin;
+    new Setting(containerEl)
+      .setName("Sourcebook allow-list")
+      .setDesc(
+        "Which rulesets and books the builder offers. Within rulesets or within books, included ones are alternatives and an excluded one is out; " +
+          "the two are then combined. Nothing set offers everything. A character that already has something left out keeps it, with a note.",
+      )
+      .setHeading();
+    const facets = allowListFacets(this.plugin.catalog, "vault");
+    // A remembered entry for a book no longer loaded is still listed, so it can be cleared.
+    const known = new Set([...facets.rulesets, ...facets.sources].map((f) => f.key));
+    const stray = Object.keys(settings.sourcebookFilter)
+      .filter((k) => !known.has(k))
+      .map((key) => ({ key, label: key }));
+    const all = [...facets.rulesets.map((f) => ({ ...f, label: `Ruleset ${f.label}` })), ...facets.sources, ...stray];
+    if (!all.length) {
+      containerEl.createEl("p", { cls: "setting-item-description", text: "No sourcebooks loaded yet." });
+      return;
+    }
+    for (const facet of all)
+      new Setting(containerEl)
+        .setName(facet.label)
+        .setDesc("title" in facet && typeof facet.title === "string" ? facet.title : "")
+        .addDropdown((dropdown) =>
+          dropdown
+            .addOptions({ "": "Off", include: "Include", exclude: "Exclude" })
+            .setValue(settings.sourcebookFilter[facet.key] ?? "")
+            .onChange(async (value) => {
+              settings.sourcebookFilter = setFilterMode(settings.sourcebookFilter, facet.key, value);
+              await this.plugin.saveSettingsAndRefresh();
+            }),
+        );
   }
 }
 

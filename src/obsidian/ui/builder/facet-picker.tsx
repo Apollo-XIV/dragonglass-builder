@@ -15,6 +15,7 @@ import { Icon } from "../components";
 import { useHold } from "../narrow/hold";
 import { useInDock } from "../narrow/sheet";
 import { cycleFilter, type SourceFilter } from "./source-filter";
+import { useAllowList } from "./picker";
 import {
   clearFacet,
   dividesRows,
@@ -87,7 +88,18 @@ export interface FacetPickerProps<Row> {
 }
 
 export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
-  const { rows, facets, added, single } = props;
+  const { facets, added, single } = props;
+  // The sourcebook allow-list is a wall (spec §5): a row it keeps out isn't offered, unless
+  // the character already has it, which stays so it can be read and let go.
+  const allows = useAllowList();
+  const rows = useMemo(
+    () =>
+      props.rows.filter((row) => {
+        const id = props.idOf(row);
+        return allows(id) || (added[id] ?? 0) > 0 || (props.owned?.[id] ?? 0) > 0 || props.toggle?.isOn(row) === true;
+      }),
+    [props.rows, allows], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const inDock = useInDock();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SourceFilter>(() => usableStart(props.initialFilter ?? {}, facets, rows));

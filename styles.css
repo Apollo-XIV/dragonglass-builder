@@ -6211,6 +6211,25 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   min-width: 0;
 }
 
+/* A source's shipped patches, under it: plain checkboxes, and radios for a group (phase 1, plain). */
+.dg-patch-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  padding: 0 0 var(--size-4-2) var(--size-4-6);
+}
+
+.dg-patch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--size-4-2);
+}
+
+.dg-patch-group {
+  color: var(--text-muted);
+}
+
 /* The conditions menu lives on the body, so it is not clipped by a scrolling chip row. */
 .dg-d-menu-portal {
   display: contents;
