@@ -100,10 +100,39 @@ describe("one index per configuration", () => {
     expect(builds).toHaveBeenCalledTimes(2);
     expect(applied).toHaveBeenCalledTimes(2);
 
-    // Back to the first text: a new index, but the overlay cache still holds that configuration.
+    // Back to the first text: the configuration's key is the first one's, so the memo hands back
+    // that index without building anything.
     adapter.files.set("house.5epatch", rename("One"));
-    expect((await scopes.indexFor()).get("hb:feat:lucky")?.name).toBe("One");
+    expect(await scopes.indexFor()).toBe(a);
+    expect(builds).toHaveBeenCalledTimes(2);
     expect(applied).toHaveBeenCalledTimes(2);
+  });
+
+  it("keys the overlay cache the same for every load of an unchanged configuration, so a fresh index reuses the overlay", async () => {
+    const { manager, adapter, vault, scopes, applied, builds } = await setup();
+    adapter.files.set("house.5epatch", rename("One"));
+    vault.localPatches = [{ path: "house.5epatch", enabled: true }];
+
+    // Two loads of the same scope give the same key: every source, core included, is versioned.
+    const scope = scopes.scopeFor();
+    const [first, second] = [await manager.loadScope(scope, vault.sources), await manager.loadScope(scope, vault.sources)];
+    expect(first.sources.every((s) => s.version !== undefined)).toBe(true);
+    expect(scopes.overlayCache.keyFor(second.sources, second.patches)).toBe(scopes.overlayCache.keyFor(first.sources, first.patches));
+
+    // A second set of indexes sharing the plugin-wide cache builds its own index, but not the overlay.
+    const index = await scopes.indexFor();
+    const again = new ScopeIndexes({
+      sources: manager,
+      config: () => vault,
+      readVaultFile: async (path) => adapter.files.get(path),
+      overlayCache: scopes.overlayCache,
+      build: builds,
+    });
+    const rebuilt = await again.indexFor();
+    expect(rebuilt).not.toBe(index);
+    expect(builds).toHaveBeenCalledTimes(2);
+    expect(applied).toHaveBeenCalledTimes(1);
+    expect(rebuilt.get("hb:feat:lucky")?.name).toBe("One");
   });
 
   it("exposes the allow-list in force for a scope: the character's replaces the vault's", async () => {

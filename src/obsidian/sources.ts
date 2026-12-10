@@ -21,7 +21,7 @@ import { CORE_SOURCE_KEY, type LoadedSource } from "../core/content";
 import type { LocationStatus as CatalogLocationStatus, SourceLoadStatus } from "../core/content/catalog";
 import { contentHash } from "../core/export/hash";
 import { bundleToLoadedSource, shippedPatchLayers, syntheticManifest, type SourceFile } from "../core/content/source-bundle";
-import { CORE_ELEMENTS, CORE_SOURCE_ID, CORE_SOURCE_NAME } from "../generated/core-content";
+import { CORE_ELEMENTS, CORE_SOURCE_ID, CORE_SOURCE_NAME, CORE_SOURCE_VERSION } from "../generated/core-content";
 import { isVersionTag, newerTag } from "../core/source-version";
 import {
   MANIFEST_FILE,
@@ -183,9 +183,12 @@ function error(subject: string, message: string): Diagnostic {
   return { severity: "error", code: "invalid-element", message, subject, source: subject };
 }
 
-/** The built-in core source: kind definitions and stat paths. Always lowest priority. */
+/**
+ * The built-in core source: kind definitions and stat paths. Always lowest priority. Its
+ * version is a hash of its content, fixed at build time, so the overlay cache can recognise it.
+ */
 export function coreSource(): LoadedSource {
-  return { key: CORE_SOURCE_KEY, id: CORE_SOURCE_ID, name: CORE_SOURCE_NAME, elements: CORE_ELEMENTS };
+  return { key: CORE_SOURCE_KEY, id: CORE_SOURCE_ID, name: CORE_SOURCE_NAME, version: CORE_SOURCE_VERSION, elements: CORE_ELEMENTS };
 }
 
 /** Why a check for updates failed, in a few words for a pill rather than the full request failure. */
@@ -667,7 +670,8 @@ export class SourceManager {
   private emptySource(key: SourceKey): LoadedSource {
     const status = this.statuses.get(key);
     const id = status?.sourceId ?? parseSourceKey(key)?.id ?? key;
-    return { id, name: status?.name ?? id, key, elements: [], diagnostics: status?.diagnostics ?? [] };
+    // Versioned like any other, so a configuration with a source that failed to load still keys the overlay cache the same way twice.
+    return { id, name: status?.name ?? id, key, version: "empty", elements: [], diagnostics: status?.diagnostics ?? [] };
   }
 
   private async load(key: SourceKey, location: LocationRef | undefined, found: SourceEntry["found"]): Promise<LoadedRecord | undefined> {

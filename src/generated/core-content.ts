@@ -3,6 +3,7 @@ import type { Element } from "../core/types";
 
 export const CORE_SOURCE_ID = "core";
 export const CORE_SOURCE_NAME = "Dragonglass Core";
+export const CORE_SOURCE_VERSION = "sha256:e1d46601375018d9";
 export const CORE_ELEMENTS: Element[] = [
   {
     "id": "core:kind:kind",

@@ -2,6 +2,7 @@
  * Inlines content/core into src/generated/core-content.ts so the plugin ships its
  * kind and stat-path definitions with no setup. Run by `npm run dev` and `npm run build`.
  */
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -27,6 +28,10 @@ for (const file of walk(join(root, "content"))) {
   else elements.push(parsed);
 }
 
+// The core source's version: a hash of what it holds, so the overlay cache can key a
+// configuration on it (an unversioned source keys as a new one every time it is loaded).
+const version = `sha256:${createHash("sha256").update(JSON.stringify(elements)).digest("hex").slice(0, 16)}`;
+
 mkdirSync("src/generated", { recursive: true });
 writeFileSync(
   out,
@@ -34,6 +39,7 @@ writeFileSync(
     `import type { Element } from "../core/types";\n\n` +
     `export const CORE_SOURCE_ID = ${JSON.stringify(manifest.id)};\n` +
     `export const CORE_SOURCE_NAME = ${JSON.stringify(manifest.name)};\n` +
+    `export const CORE_SOURCE_VERSION = ${JSON.stringify(version)};\n` +
     `export const CORE_ELEMENTS: Element[] = ${JSON.stringify(elements, null, 2)} as Element[];\n`,
 );
 console.log(`bundled ${elements.length} core elements into ${out}`);
