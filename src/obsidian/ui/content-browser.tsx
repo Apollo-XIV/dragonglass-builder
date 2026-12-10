@@ -6,12 +6,16 @@
  * It reads through the catalog (`Catalog.query`, `Catalog.entity`), a page at a time, never
  * the index's whole list. Its sourcebook filter starts as the scope's allow-list, which the
  * reader can lift: here it is a default, not a wall (spec §5).
+ *
+ * It edits the source itself, so what it hands the wizard is always the source's own element
+ * (`editSeed`), never the patched one the scope uses: saving that would bake every enabled
+ * patch into the source's file. For the same reason it lists what a patch deleted, too.
  */
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Notice } from "obsidian";
 import type { ContentIndex } from "../../core/content";
-import type { CatalogScope, EntitySummary } from "../../core/content/catalog";
+import type { Catalog, CatalogScope } from "../../core/content/catalog";
 import { activeCount, type SourceFilter } from "../../core/content/source-filter";
 import type { Element } from "../../core/types";
 import type { SourceTarget } from "../sources";
@@ -25,6 +29,17 @@ type Target = { mode: "new" } | { mode: "edit"; element: Element; file?: string 
 
 /** How many rows a page adds. */
 const PAGE = 100;
+
+/**
+ * What editing an id in its source starts from: the winning source's element before any patch,
+ * and the file it lives in. Undefined for an id only a patch supplies, which no source holds.
+ */
+export function editSeed(catalog: Catalog, index: ContentIndex, id: string, scope: CatalogScope = "vault"): { element: Element; file?: string } | undefined {
+  const element = catalog.entity(id, scope)?.unpatched;
+  if (!element) return undefined;
+  const file = index.sourceOrigin(id)?.file;
+  return { element, ...(file ? { file } : {}) };
+}
 
 export function SourceBrowser({
   index,
@@ -61,11 +76,15 @@ export function SourceBrowser({
       ...(kindFilter ? { kind: kindFilter } : {}),
       ...(text.trim() ? { text: text.trim() } : {}),
       ...(allowed && allowList ? { filter: allowList } : {}),
+      deleted: true,
       limit,
     },
     scope,
   );
-  const elementOf = (row: EntitySummary): Element | undefined => catalog.entity(row.id, scope)?.element;
+  const edit = (id: string): void => {
+    const seed = editSeed(catalog, index, id, scope);
+    if (seed) setTarget({ mode: "edit", ...seed });
+  };
 
   if (target)
     return (
@@ -79,9 +98,10 @@ export function SourceBrowser({
       />
     );
 
-  const remove = async (element: Element | undefined): Promise<void> => {
-    if (!element) return;
-    const file = index.origin(element.id)?.file;
+  const remove = async (id: string): Promise<void> => {
+    const seed = editSeed(catalog, index, id, scope);
+    if (!seed) return;
+    const { element, file } = seed;
     if (!file) {
       new Notice(`Can't find which file "${element.id}" lives in.`);
       return;
@@ -145,28 +165,20 @@ export function SourceBrowser({
                 {row.abbreviation ? <Pill>{row.abbreviation}</Pill> : null}
                 {row.sourceName ? <span className="dg-muted">{row.sourceName}</span> : null}
                 {row.patched ? <Pill tone="warn">patched</Pill> : null}
+                {row.deleted ? <Pill tone="warn">deleted by a patch</Pill> : null}
                 {writable ? (
                   <>
-                    <button
-                      className="dg-button is-quiet"
-                      onClick={() => {
-                        const element = elementOf(row);
-                        if (element) setTarget({ mode: "edit", element, file: index.origin(row.id)?.file });
-                      }}
-                    >
+                    <button className="dg-button is-quiet" onClick={() => edit(row.id)}>
                       Edit
                     </button>
-                    <button className="dg-button is-quiet is-damage" onClick={() => void remove(elementOf(row))}>
+                    <button className="dg-button is-quiet is-damage" onClick={() => void remove(row.id)}>
                       Remove
                     </button>
                   </>
                 ) : (
                   <button
                     className="dg-button is-quiet"
-                    onClick={() => {
-                      const element = elementOf(row);
-                      if (element) setTarget({ mode: "edit", element });
-                    }}
+                    onClick={() => edit(row.id)}
                     title="Read-only sources can be viewed but not saved"
                   >
                     View

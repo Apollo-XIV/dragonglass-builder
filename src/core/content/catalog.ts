@@ -229,6 +229,8 @@ export interface EntitySummary {
   sourceKey?: SourceKey;
   sourceName?: string;
   patched: boolean;
+  /** A patch deleted it; the summary is of the source's own element (`CatalogQuery.deleted`). */
+  deleted?: true;
 }
 
 export interface CatalogQuery {
@@ -239,6 +241,11 @@ export interface CatalogQuery {
   filter?: SourceFilter;
   /** Only what this source supplies (as the winner), by key: one source's browser. */
   source?: SourceKey;
+  /**
+   * Also list ids a patch deleted, as their unpatched element and supplier, so a source's own
+   * browser can still find what it supplies to edit it. Off by default: the scope doesn't have them.
+   */
+  deleted?: boolean;
   /** Default 50. */
   limit?: number;
   /** The `next` of the previous page. */
@@ -263,6 +270,7 @@ interface Mention {
 export class Catalog {
   /** Per index: elements in query order, and per-source shadow counts. Built once each. */
   private readonly sorted = new WeakMap<ContentIndex, Element[]>();
+  private readonly sortedWithDeleted = new WeakMap<ContentIndex, Element[]>();
   private readonly shadowing = new WeakMap<ContentIndex, Map<SourceKey, { shadows: number; shadowedBy: number }>>();
 
   constructor(private readonly input: CatalogInput) {}
@@ -477,9 +485,11 @@ export class Catalog {
     const text = q.text?.trim().toLowerCase();
     const filter = q.filter && Object.keys(q.filter).length ? q.filter : undefined;
 
-    const matches = this.ordered(index).filter((el) => {
+    const deleted = (el: Element) => q.deleted === true && index.isDeleted(el.id);
+    const originOf = (el: Element) => (deleted(el) ? index.sourceOrigin(el.id) : index.origin(el.id));
+    const matches = this.ordered(index, q.deleted === true).filter((el) => {
       if (kinds && !kinds.has(el.kind)) return false;
-      if (q.source && index.origin(el.id)?.key !== q.source) return false;
+      if (q.source && originOf(el)?.key !== q.source) return false;
       if (text && !el.name.toLowerCase().includes(text) && !el.id.toLowerCase().includes(text)) return false;
       if (filter) {
         const book = index.sourcebook(el.source);
@@ -492,7 +502,7 @@ export class Catalog {
     const limit = Math.max(1, q.limit ?? DEFAULT_PAGE_SIZE);
     const start = decodeCursor(q.cursor);
     const items = matches.slice(start, start + limit).map((el): EntitySummary => {
-      const origin = index.origin(el.id);
+      const origin = originOf(el);
       const book = index.sourcebook(el.source);
       const ruleset = index.ruleset(el.source);
       return {
@@ -505,6 +515,7 @@ export class Catalog {
         ...(ruleset ? { ruleset } : {}),
         ...(origin ? { sourceKey: origin.key, sourceName: origin.sourceName ?? index.sourceName(origin.key) } : {}),
         patched: origin?.patched === true,
+        ...(deleted(el) ? { deleted: true as const } : {}),
       };
     });
     const end = start + items.length;
@@ -534,11 +545,15 @@ export class Catalog {
     ];
   }
 
-  private ordered(index: ContentIndex): Element[] {
-    let list = this.sorted.get(index);
+  /** The scope's elements by name; with `deleted`, the ones a patch deleted among them. */
+  private ordered(index: ContentIndex, deleted = false): Element[] {
+    const cache = deleted ? this.sortedWithDeleted : this.sorted;
+    let list = cache.get(index);
     if (!list) {
-      list = index.all().sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-      this.sorted.set(index, list);
+      list = [...index.all(), ...(deleted ? index.deletedElements() : [])].sort(
+        (a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+      cache.set(index, list);
     }
     return list;
   }

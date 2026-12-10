@@ -111,6 +111,8 @@ export class ContentIndex {
   private readonly origins = new Map<string, ElementOrigin>();
   /** Each id's winning element as the sources had it, before any patch. */
   private readonly unpatchedMap = new Map<string, Element>();
+  /** Where each id a patch deleted came from, which `origins` no longer holds. */
+  private readonly deletedOrigins = new Map<string, ElementOrigin>();
   /** Each id's suppliers, by key, winner first. */
   private readonly suppliersMap = new Map<string, SourceKey[]>();
   private readonly byKindMap = new Map<string, Element[]>();
@@ -301,7 +303,10 @@ export class ContentIndex {
     for (const el of accepted) {
       const patched = overlay.entities.get(el.id);
       if (patched === undefined) out.push(el);
-      else if (isDeleted(patched)) this.origins.delete(el.id);
+      else if (isDeleted(patched)) {
+        this.deletedOrigins.set(el.id, this.origins.get(el.id)!);
+        this.origins.delete(el.id);
+      }
       else {
         out.push(patched);
         this.origins.set(el.id, { ...this.origins.get(el.id)!, patched: true });
@@ -556,6 +561,20 @@ export class ContentIndex {
   /** The winning element as the sources had it, before any patch. Present for a deleted id too. */
   unpatched(id: string): Element | undefined {
     return this.unpatchedMap.get(id);
+  }
+
+  /**
+   * Where the winning source's element lives, for editing it: the origin, or for an id a patch
+   * deleted, the origin it had before. Absent for an id only a patch supplies.
+   */
+  sourceOrigin(id: string): ElementOrigin | undefined {
+    const origin = this.origins.get(id) ?? this.deletedOrigins.get(id);
+    return origin?.layer ? undefined : origin;
+  }
+
+  /** The unpatched elements of every id a patch deleted, in load order. */
+  deletedElements(): Element[] {
+    return [...this.deletedOrigins.keys()].map((id) => this.unpatchedMap.get(id)!);
   }
 
   /** Every source that defines the id, by key, the winner first. Empty for an id only a patch supplies. */

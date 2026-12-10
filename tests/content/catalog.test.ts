@@ -219,4 +219,18 @@ describe("Catalog: content", () => {
     expect(catalog.query({ kind: "feat", filter: { "ruleset:2024": "include" } }, ADA).items.map((e) => e.id)).toEqual(["xphb:feat:lucky"]);
     expect(catalog.query({ kind: "feat" }, { character: "Nobody" })).toEqual({ items: [], total: 0 });
   });
+
+  it("finds what a patch deleted, for its own source's browser, only when asked", () => {
+    expect(catalog.query({ source: A, kind: "feat" }, ADA).items.map((e) => e.id)).toEqual(["srd:feat:alert"]);
+    const withDeleted = catalog.query({ source: A, kind: "feat", deleted: true }, ADA).items;
+    expect(withDeleted.map((e) => [e.id, e.name, e.deleted])).toEqual([
+      ["srd:feat:alert", "Alert!", undefined],
+      ["srd:feat:grappler", "Grappler", true],
+    ]);
+    expect(withDeleted[1]).toMatchObject({ sourceKey: A, sourceName: "SRD 5.1" });
+    expect(indexes.ada.sourceOrigin("srd:feat:grappler")).toMatchObject({ key: A, file: "content/a.json" });
+    // Another source's browser, and an id only a patch supplies, are unaffected.
+    expect(catalog.query({ source: B, deleted: true }, ADA).items).toEqual([]);
+    expect(indexes.ada.sourceOrigin("hb:feat:sturdy")).toBeUndefined();
+  });
 });
