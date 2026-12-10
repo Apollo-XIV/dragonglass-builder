@@ -4,50 +4,32 @@
  *
  *   npx tsx scripts/measure-overlay.ts [location] [runs]
  *
- * The location defaults to ../dragonglass-source-5e-all, from the working directory. It is read only. A folder with a
- * `dragonglass.json` is a source; until that repo is regenerated, a folder with the old
- * `source.json` is read too, with a manifest made from it in memory. Part keys are filled in
- * memory (`fillPartKeys`) so keyed-modifier ops have something to address.
+ * The location defaults to ../dragonglass-source-5e-all, from the working directory. It is read
+ * only, and its sources are found the way the CLI finds them (`loadLocationFromDisk`). Part keys
+ * are filled in memory (`fillPartKeys`) so keyed-modifier ops have something to address in
+ * content converted before keys were written.
  *
  * For a phone-class figure, run it under a CPU quota, e.g.:
  *
  *   systemd-run --user --scope -p CPUQuota=25% -p AllowedCPUs=0 npx tsx scripts/measure-overlay.ts
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { ContentIndex, type LoadedSource } from "../src/core/content";
 import { fillPartKeys } from "../src/core/content/part-keys";
-import { bundleToLoadedSource, syntheticManifest } from "../src/core/content/source-bundle";
 import { validateElement } from "../src/core/content/validate";
 import { applyPatches, hashValue, type PatchLayer, type PatchOp } from "../src/core/patch";
-import { parseSourceManifest } from "../src/core/sources/manifest";
 import type { Element } from "../src/core/types";
-import { diskSourceKey, listJsonFiles } from "../src/node/load-source";
+import { loadLocationFromDisk } from "../src/node/load-source";
 
 const location = resolve(process.argv[2] ?? "../dragonglass-source-5e-all");
 const RUNS = Number(process.argv[3] ?? 9);
 
-function loadAll(root: string): LoadedSource[] {
-  const out: LoadedSource[] = [];
-  for (const dir of readdirSync(root).sort()) {
-    const full = join(root, dir);
-    if (!statSync(full).isDirectory() || dir.startsWith(".")) continue;
-    const modern = join(full, "dragonglass.json");
-    const legacy = join(full, "source.json");
-    let manifest = existsSync(modern) ? parseSourceManifest(readFileSync(modern, "utf8")).manifest : undefined;
-    if (!manifest && existsSync(legacy)) {
-      const old = JSON.parse(readFileSync(legacy, "utf8")) as { id: string; name?: string; sourcebooks?: string[] };
-      manifest = { ...syntheticManifest(old.id, old.name ?? old.id), sourcebooks: old.sourcebooks ?? [] };
-    }
-    if (!manifest) continue;
-    const files = listJsonFiles(join(full, "content")).map((path) => ({ path, text: readFileSync(path, "utf8") }));
-    const loaded = bundleToLoadedSource({ key: diskSourceKey(root, manifest.id), version: "measure", manifest, files });
-    loaded.elements = loaded.elements.map((el) => fillPartKeys(el));
-    out.push(loaded);
-  }
-  return out;
+async function loadAll(root: string): Promise<LoadedSource[]> {
+  const { sources } = await loadLocationFromDisk(root);
+  for (const loaded of sources) loaded.elements = loaded.elements.map((el) => fillPartKeys(el));
+  return sources;
 }
 
 /** A few hundred ops of the kinds a real patch carries, spread over four layers. */
@@ -101,32 +83,36 @@ function time(fn: () => unknown): number[] {
   return out;
 }
 
-const t0 = performance.now();
-const sources = loadAll(location);
-const readMs = performance.now() - t0;
-const plain = ContentIndex.build(sources);
-const layers = makeLayers(plain);
-const opCount = layers.reduce((n, l) => n + l.patch.ops.length, 0);
-const patched = ContentIndex.build(sources, { patches: layers });
-const report = patched.overlayReport();
-const base = (id: string) => plain.unpatched(id);
-const validate = (el: Element) => validateElement(el).diagnostics;
+async function main(): Promise<void> {
+  const t0 = performance.now();
+  const sources = await loadAll(location);
+  const readMs = performance.now() - t0;
+  const plain = ContentIndex.build(sources);
+  const layers = makeLayers(plain);
+  const opCount = layers.reduce((n, l) => n + l.patch.ops.length, 0);
+  const patched = ContentIndex.build(sources, { patches: layers });
+  const report = patched.overlayReport();
+  const base = (id: string) => plain.unpatched(id);
+  const validate = (el: Element) => validateElement(el).diagnostics;
 
-const without = time(() => ContentIndex.build(sources));
-const withOverlay = time(() => ContentIndex.build(sources, { patches: layers }));
-const applyOnly = time(() => applyPatches(base, layers, { validate }));
-const applyNoValidate = time(() => applyPatches(base, layers));
+  const without = time(() => ContentIndex.build(sources));
+  const withOverlay = time(() => ContentIndex.build(sources, { patches: layers }));
+  const applyOnly = time(() => applyPatches(base, layers, { validate }));
+  const applyNoValidate = time(() => applyPatches(base, layers));
 
-const fmt = (ms: number) => `${ms.toFixed(1)} ms`;
-console.log(`location: ${location}`);
-console.log(`sources: ${sources.map((s) => `${s.id} (${s.elements.length})`).join(", ")}; read + parse + key fill ${fmt(readMs)}`);
-console.log(`elements indexed: ${plain.all().length}; ops: ${opCount} in ${layers.length} layers`);
-console.log(
-  `report: applied ${report.reduce((n, r) => n + r.applied.length, 0)}, stale ${report.reduce((n, r) => n + r.stale.length, 0)}, ` +
-    `orphan ${report.reduce((n, r) => n + r.orphans.length, 0)}, invalid ${report.reduce((n, r) => n + r.invalid.length, 0)}, rejected ${patched.overlay?.rejected.size ?? 0}`,
-);
-console.log(`runs: ${RUNS} (median)`);
-console.log(`ContentIndex.build, no patches:   ${fmt(median(without))}`);
-console.log(`ContentIndex.build, with overlay: ${fmt(median(withOverlay))}`);
-console.log(`applyPatches alone, validating:   ${fmt(median(applyOnly))}`);
-console.log(`applyPatches alone, no validate:  ${fmt(median(applyNoValidate))}`);
+  const fmt = (ms: number) => `${ms.toFixed(1)} ms`;
+  console.log(`location: ${location}`);
+  console.log(`sources: ${sources.map((s) => `${s.id} (${s.elements.length})`).join(", ")}; read + parse + key fill ${fmt(readMs)}`);
+  console.log(`elements indexed: ${plain.all().length}; ops: ${opCount} in ${layers.length} layers`);
+  console.log(
+    `report: applied ${report.reduce((n, r) => n + r.applied.length, 0)}, stale ${report.reduce((n, r) => n + r.stale.length, 0)}, ` +
+      `orphan ${report.reduce((n, r) => n + r.orphans.length, 0)}, invalid ${report.reduce((n, r) => n + r.invalid.length, 0)}, rejected ${patched.overlay?.rejected.size ?? 0}`,
+  );
+  console.log(`runs: ${RUNS} (median)`);
+  console.log(`ContentIndex.build, no patches:   ${fmt(median(without))}`);
+  console.log(`ContentIndex.build, with overlay: ${fmt(median(withOverlay))}`);
+  console.log(`applyPatches alone, validating:   ${fmt(median(applyOnly))}`);
+  console.log(`applyPatches alone, no validate:  ${fmt(median(applyNoValidate))}`);
+}
+
+void main();
