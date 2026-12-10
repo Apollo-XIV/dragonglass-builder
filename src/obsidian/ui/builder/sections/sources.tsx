@@ -603,14 +603,14 @@ function LocalPatches({ store }: { store: CharacterStore }): ReactNode {
                 <strong>{v.name}</strong>
                 <span className="dg-muted">{v.file}</span>
                 <Pill tone="info">{v.from === "vault" ? "vault" : "this character"}</Pill>
-                {patchCounts(v) ? <Pill tone="warn">{patchCounts(v)}</Pill> : null}
+                {patchCounts(v) ? <span className="dg-muted">{patchCounts(v)}</span> : null}
                 {v.from === "character" ? (
                   <button className="dg-button is-quiet" onClick={() => void remove(v.file)}>
                     Remove
                   </button>
                 ) : null}
               </div>
-              {v.diagnostics.length ? <Diagnostics diagnostics={v.diagnostics} title="Patch problems" /> : null}
+              {v.diagnostics.length ? <Diagnostics diagnostics={uniqueDiagnostics(v.diagnostics)} title="Patch problems" /> : null}
             </li>
           ))}
         </ul>
@@ -640,6 +640,17 @@ function LocalPatches({ store }: { store: CharacterStore }): ReactNode {
       ) : null}
     </>
   );
+}
+
+/** A local patch's parse problems reach its view twice (read, then applied); each is shown once. */
+function uniqueDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
+  const seen = new Set<string>();
+  return diagnostics.filter((d) => {
+    const key = `${d.severity}|${d.code}|${d.opIndex ?? ""}|${d.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /**
