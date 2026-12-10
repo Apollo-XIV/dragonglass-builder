@@ -163,7 +163,8 @@ it is the value at `path` (for a keyed-element path, the element).
   stale if a source later starts supplying that id.
 
 `hashValue` in `src/core/patch/hash.ts` computes it. Don't work a base out by hand: write the ops
-with `diff` or `squash` (below), which fill in every base from the content in hand.
+with `diff` or `squash` (below), which fill in every base from the content in hand, or write them
+without one and [stamp](#stamping) the file.
 
 When an op is applied and the hash of what is actually below it differs from its `base`, the op is
 **stale**: the content changed under it since it was written, an upstream fix, a new version, or
@@ -352,10 +353,45 @@ A shipped patch's layer is `<source key>/<file>`; a local one's is `local:<path>
 | --- | --- | --- |
 | `stale-op` | warning | Applied, but what it was written against has changed. Review it, then rewrite its `base` (or the op). |
 | `orphan-op` | warning; **error under `--strict`** for an op in a source's own shipped patch | Its entity or keyed element isn't there. Kept, not applied. A source ought to ship patches that apply to it. |
-| `invalid-patch` | error (a missing `base` is a warning) | The file or op is malformed, an op can't apply structurally, or a patched entity failed validation and the unpatched one is used. A malformed op is reported twice: once when the file is read (`ops[3]`) and once when it is applied (`op 3`). |
+| `invalid-patch` | error (a missing `base` is a warning) | The file or op is malformed, an op can't apply structurally, or a patched entity failed validation and the unpatched one is used. A malformed op is reported once, as the op of its layer (`op 3`). |
 
 `--strict` fails on any warning, so a stale op fails a strict run too. `--json` prints the same
 findings as data, with the patch layers applied and the patches checked switched on.
+
+## Stamping
+
+An op written without a `base` (by hand, or by an LLM, which can't compute a SHA-256) is never
+reported stale, so an upstream change under it goes unnoticed. **Stamping** gives it the base it
+would be compared against:
+
+```sh
+npm run validate -- ../dragonglass-source-5e-srd-5.1 --stamp my-fixes.5epatch   # a local patch
+npm run validate -- ../dragonglass-source-5e-srd-5.1 --stamp                     # the source's shipped patches
+```
+
+Each op's base is taken exactly as applying compares it: below the op, after the sources, the patches
+before this one, and the ops before it in the file. For a local patch that is every source with its
+default shipped patches and any `--patch` named before it; for a shipped patch, the defaults, or the
+defaults with it switched on when it is off by default. `--stamp <file>` is a `--patch` too, so
+validation then runs as usual over the stamped file.
+
+- **Only an op with no `base` is stamped**, and only one that takes a base (`include` and `exclude`
+  never do). The base goes after the op's `path`, or its `id` when it has none, spaced like that
+  member; the rest of the file is left as written. A file that can't be edited in place is
+  re-serialised, and the count line says so.
+- **An op that has a base is never touched**, stale or not. A stale one is listed (`keep`): re-basing
+  it is a person's review, not a tool's.
+- **An orphaned or invalid op isn't stamped** (`skip`): there is nothing below it to hash.
+
+Stamping twice changes nothing. A stamped op then reports `stale-op` once the field under it changes.
+The 5etools converter stamps an output repository's shipped patches each time it regenerates one.
+
+```
+stamp  local:my-fixes.5epatch op 0 · srd:species:dwarf · speed: h:5b0e1f9c2a7d
+keep   local:my-fixes.5epatch op 1 · srd:spell:wish: has a base, written against h:0a6f3b81d2c4, now h:91c3d07e4f20; left for review
+skip   local:my-fixes.5epatch op 2 · srd:species:elf: orphaned, not stamped: no enabled source supplies "srd:species:elf"
+stamped my-fixes.5epatch: 1 stamped · 0 already based · 1 stale, kept · 1 orphaned · 0 invalid
+```
 
 ## Table profiles
 

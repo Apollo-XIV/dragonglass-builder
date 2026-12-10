@@ -41,6 +41,8 @@ export interface ApplyOptions {
    * the overlay so the scope keeps the unpatched one (spec §3.6).
    */
   validate?: (el: Element) => Diagnostic[];
+  /** Record each base-taking op's hash of what it found (`LayerReport.below`), for stamping. */
+  hashBelow?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -123,8 +125,10 @@ export function applyPatches(base: EntityLookup, layers: readonly PatchLayer[], 
         target = located;
       }
 
-      if ("base" in op && op.base !== undefined) {
-        const actual = hashValue(below);
+      const takesBase = op.op !== "include" && op.op !== "exclude";
+      if (takesBase && options.hashBelow) (r.below ??= {})[index] = hashValue(below);
+      if (takesBase && op.base !== undefined) {
+        const actual = r.below?.[index] ?? hashValue(below);
         if (actual !== op.base) {
           r.stale.push({ ...describe("what this op was written against has changed"), expected: op.base, actual, applied: APPLY_STALE_OPS });
           if (!APPLY_STALE_OPS) return;

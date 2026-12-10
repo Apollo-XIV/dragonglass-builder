@@ -20,13 +20,14 @@
  * shipped patch), `invalid-patch` (an error). Every text line names its code in brackets.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { ContentIndex, type LoadedSource } from "../core/content";
 import { localLayerId, shippedPatchLayers } from "../core/content/source-bundle";
 import { checkExpression } from "../core/expr/evaluate";
 import { parsePatch } from "../core/patch/parse";
-import type { PatchLayer } from "../core/patch/types";
+import { planStamp, stampsOf, stampText, type StampOutcome } from "../core/patch/stamp";
+import type { LayerReport, PatchLayer } from "../core/patch/types";
 import { effectivePatches } from "../core/sources/patch-toggles";
 import type { Diagnostic, Element } from "../core/types";
 import { loadLocationFromDisk } from "./load-source";
@@ -37,6 +38,10 @@ interface Options {
   with: string[];
   /** Local patch files laid over everything, in order. */
   patches: string[];
+  /** Local patch files to stamp (each is in `patches` too). */
+  stamp: string[];
+  /** Stamp the roots' shipped patches. */
+  stampShipped: boolean;
   json: boolean;
   strict: boolean;
   quiet: boolean;
@@ -50,9 +55,20 @@ export interface ValidateIO {
 }
 
 function parseArgs(argv: string[]): Options | { error: string } {
-  const opts: Options = { roots: [], with: [], patches: [], json: false, strict: false, quiet: false };
+  const opts: Options = { roots: [], with: [], patches: [], stamp: [], stampShipped: false, json: false, strict: false, quiet: false };
   let mode: "root" | "with" | "patch" = "root";
-  for (const arg of argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--stamp") {
+      // With a .5epatch after it, that local patch; on its own, the roots' shipped patches.
+      const next = argv[i + 1];
+      if (next !== undefined && !next.startsWith("-") && next.endsWith(".5epatch")) {
+        opts.stamp.push(next);
+        opts.patches.push(next);
+        i++;
+      } else opts.stampShipped = true;
+      continue;
+    }
     if (arg === "--with" || arg === "--patch") {
       mode = arg === "--with" ? "with" : "patch";
       continue;
@@ -87,6 +103,11 @@ export const USAGE = `Usage: validate <dir> [more-dirs...] [options]
   --with <dir>    Load another location for reference checks without reporting on it.
                   Repeat the flag for several. Defaults to content/core when present.
   --patch <file>  Lay a local .5epatch over the sources and check it. Repeatable.
+  --stamp <file>  As --patch, and first give each of its ops that has no "base" the one
+                  it would be compared against, written into the file in place.
+  --stamp         On its own (no .5epatch after it): stamp the roots' shipped patches.
+                  Stamping never touches an op that has a base, stale or not, nor an
+                  orphaned or invalid op; it reports them. Validation follows as usual.
   --strict        Exit non-zero on warnings as well as errors; an orphaned op in a
                   source's own shipped patch is an error.
   --json          Machine-readable output.
@@ -102,6 +123,10 @@ Checks performed:
   * no duplicate ids within a source
   * shipped and --patch patches parse and apply: [stale-op], [orphan-op] and
     [invalid-patch] findings, and patched elements pass all of the above
+
+Stamping prints "stamp  <where>: <base>" for each op stamped, "keep   <where>: ..." for an
+op whose base is stale and "skip   <where>: ..." for an orphaned or invalid one, then a
+"stamped <file>: ..." count per file, before the findings.
 
 Every finding is "<severity>  [<code>] <where>: <message>", with "error", "warn " or
 "info " as the severity; a shipped patch that is off by default gets a "note" line; the
@@ -222,23 +247,14 @@ export async function validate(argv: string[], io: ValidateIO): Promise<number> 
       return 2;
     }
 
-  const found: Diagnostic[] = [];
-  const reportedSources: LoadedSource[] = [];
-  for (const root of opts.roots) {
-    const location = await loadLocationFromDisk(resolvePath(cwd, root));
-    found.push(...location.discovery.diagnostics);
-    reportedSources.push(...location.sources);
+  let stamped: StampResult[] | undefined;
+  if (opts.stamp.length || opts.stampShipped) {
+    const phase = await stampPhase(opts, cwd, io);
+    if (typeof phase === "number") return phase;
+    stamped = phase;
   }
-  const support: LoadedSource[] = [];
-  for (const root of opts.with) support.push(...(await loadLocationFromDisk(resolvePath(cwd, root))).sources);
 
-  const local: PatchLayer[] = [];
-  for (const file of opts.patches) {
-    const layer = localLayerId(file);
-    const { patch, diagnostics } = parsePatch(readFileSync(resolvePath(cwd, file), "utf8"));
-    found.push(...diagnostics.map((d) => ({ ...d, file, layer })));
-    if (patch) local.push({ id: layer, name: patch.name ?? file, patch });
-  }
+  const { found, reportedSources, support, local } = await load(opts, cwd);
 
   const reported: Reported = {
     sources: new Set(reportedSources.map((s) => s.key)),
@@ -286,7 +302,125 @@ export async function validate(argv: string[], io: ValidateIO): Promise<number> 
   const final = withoutParsedOpErrors(diagnostics).map((d) =>
     opts.strict && d.code === "orphan-op" && d.layer !== undefined && shippedLayers.has(d.layer) ? { ...d, severity: "error" as const } : d,
   );
-  return report(final, opts, combined!, io, defaultOff);
+  return report(final, opts, combined!, io, defaultOff, stamped);
+}
+
+interface Loaded {
+  found: Diagnostic[];
+  reportedSources: LoadedSource[];
+  support: LoadedSource[];
+  local: PatchLayer[];
+  /** Each reported source's folder on disk, by key, for writing its patches back. */
+  dirOf: Map<string, string>;
+}
+
+/** The roots, the `--with` locations and the local patches, read from disk. */
+async function load(opts: Options, cwd: string): Promise<Loaded> {
+  const found: Diagnostic[] = [];
+  const reportedSources: LoadedSource[] = [];
+  const dirOf = new Map<string, string>();
+  for (const root of opts.roots) {
+    const location = await loadLocationFromDisk(resolvePath(cwd, root));
+    found.push(...location.discovery.diagnostics);
+    reportedSources.push(...location.sources);
+    for (const [key, dir] of location.dirs) dirOf.set(key, resolvePath(cwd, root, ...dir.split("/").filter(Boolean)));
+  }
+  const support: LoadedSource[] = [];
+  for (const root of opts.with) support.push(...(await loadLocationFromDisk(resolvePath(cwd, root))).sources);
+
+  const local: PatchLayer[] = [];
+  for (const file of opts.patches) {
+    const layer = localLayerId(file);
+    const { patch, diagnostics } = parsePatch(readFileSync(resolvePath(cwd, file), "utf8"));
+    found.push(...diagnostics.map((d) => ({ ...d, file, layer })));
+    if (patch) local.push({ id: layer, name: patch.name ?? file, patch });
+  }
+  return { found, reportedSources, support, local, dirOf };
+}
+
+/**
+ * Stamps the `--stamp` files and, with a bare `--stamp`, the roots' shipped patches, against
+ * what is below each: for a local patch, every source with its default shipped patches and
+ * the local patches before it; for a shipped one, the run that has it on (the defaults, or
+ * the defaults with it switched on). Writes what changed, prints what it did, and returns an
+ * exit code instead if it couldn't go on.
+ */
+async function stampPhase(opts: Options, cwd: string, io: ValidateIO): Promise<StampResult[] | number> {
+  const { reportedSources, support, local, dirOf } = await load(opts, cwd);
+  const all = [...reportedSources, ...support];
+  const reportsFor = (layers: PatchLayer[]) => ContentIndex.build(all, { patches: layers, hashBelow: true }).overlayReport();
+  const defaults = reportsFor([...shippedPatchLayers(all), ...local]);
+
+  const targets: { layer: string; patch: PatchLayer["patch"]; path: string; shown: string; report: LayerReport | undefined }[] = [];
+  for (const file of opts.stamp) {
+    const layer = local.find((l) => l.id === localLayerId(file));
+    if (!layer) continue; // unreadable: the validation that follows reports why
+    targets.push({ layer: layer.id, patch: layer.patch, path: resolvePath(cwd, file), shown: file, report: defaults.find((r) => r.layer === layer.id) });
+  }
+  if (opts.stampShipped)
+    for (const src of reportedSources)
+      for (const state of effectivePatches(src.manifest?.patches ?? [])) {
+        const shipped = src.patches?.find((p) => p.file === state.file);
+        const dir = dirOf.get(src.key);
+        if (!shipped?.patch || !dir) continue;
+        const reports = state.enabled
+          ? defaults
+          : reportsFor(shippedPatchLayers(all, (s) => (s === src ? [{ [state.file]: true }] : [])));
+        targets.push({
+          layer: shipped.layer,
+          patch: shipped.patch,
+          path: resolvePath(dir, ...state.file.split("/")),
+          shown: state.file,
+          report: reports.find((r) => r.layer === shipped.layer),
+        });
+      }
+
+  const results: StampResult[] = [];
+  for (const t of targets) {
+    const plan = planStamp(t.patch, t.report);
+    const stamps = stampsOf(plan);
+    let preserved = true;
+    if (stamps.size) {
+      const before = readFileSync(t.path, "utf8");
+      const after = stampText(before, stamps);
+      preserved = after.preserved;
+      try {
+        writeFileSync(t.path, after.text);
+      } catch (e) {
+        io.stderr(`validate: couldn't write "${t.shown}": ${(e as Error).message}
+`);
+        return 2;
+      }
+    }
+    results.push({ layer: t.layer, file: t.shown, plan, preserved });
+  }
+  if (!opts.json && !opts.quiet) for (const r of results) io.stdout(stampLines(r));
+  if (!opts.json && !results.length) io.stdout("stamp: no patches to stamp\n");
+  return results;
+}
+
+interface StampResult {
+  layer: string;
+  file: string;
+  plan: StampOutcome[];
+  /** False when the file had to be re-serialised rather than edited in place. */
+  preserved: boolean;
+}
+
+function stampLines({ layer, file, plan, preserved }: StampResult): string {
+  const lines: string[] = [];
+  for (const o of plan) {
+    const where = [`${layer} op ${o.index}`, o.id, o.path].filter(Boolean).join(" · ");
+    if (o.outcome === "stamped") lines.push(`stamp  ${where}: ${o.base}`);
+    else if (o.outcome === "stale") lines.push(`keep   ${where}: has a base, written against ${o.expected}, now ${o.actual}; left for review`);
+    else if (o.outcome === "orphan") lines.push(`skip   ${where}: orphaned, not stamped: ${o.message}`);
+    else if (o.outcome === "invalid") lines.push(`skip   ${where}: invalid, not stamped: ${o.message}`);
+  }
+  const count = (outcome: StampOutcome["outcome"]) => plan.filter((o) => o.outcome === outcome).length;
+  lines.push(
+    `stamped ${file}: ${count("stamped")} stamped · ${count("current")} already based · ${count("stale")} stale, kept · ${count("orphan")} orphaned · ${count("invalid")} invalid${preserved ? "" : " (rewritten: its formatting couldn't be kept)"}`,
+  );
+  return `${lines.join("\n")}\n\n`;
 }
 
 /**
@@ -309,6 +443,7 @@ function report(
   index: ContentIndex,
   io: ValidateIO,
   defaultOff: { layer: string; name: string; group?: string }[],
+  stamped?: StampResult[],
 ): number {
   const errors = diagnostics.filter((d) => d.severity === "error");
   const warnings = diagnostics.filter((d) => d.severity === "warning");
@@ -324,6 +459,7 @@ function report(
           patches: index.layers.map((l) => l.id),
           defaultOff,
           counts: { errors: errors.length, warnings: warnings.length, info: infos.length },
+          ...(stamped ? { stamp: stamped } : {}),
           diagnostics,
         },
         null,

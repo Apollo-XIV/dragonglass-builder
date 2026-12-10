@@ -139,6 +139,11 @@ export interface LayerReport {
   invalid: OpIssue[];
   /** Validation diagnostics of entities these ops touched (spec §3.6). */
   diagnostics: OpDiagnostics[];
+  /**
+   * With `hashBelow`, the hash of what each op that takes a base found where it lands, by op
+   * index: the value its `base` is compared against, so the one to stamp on it.
+   */
+  below?: Record<number, string>;
 }
 
 /** Who made a part of an entity what it is. */

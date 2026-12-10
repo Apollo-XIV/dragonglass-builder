@@ -1,6 +1,6 @@
 /** The filesystem loader's discovery and the validate CLI's patch checks, over fake source folders. */
 
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -151,5 +151,117 @@ describe("validate with patches", () => {
   it("keeps passing the in-repo content", async () => {
     expect((await run("content/srd", "--strict")).code).toBe(0);
     expect((await run("content/core", "--strict")).code).toBe(0);
+  });
+});
+
+describe("validate --stamp", () => {
+  const source = (patches: unknown[] = []) => ({
+    "dragonglass.json": manifest("hb", { patches }),
+    "content/a.json": content("hb"),
+  });
+  // Written by hand: two-space indents, a one-line op, and an order of its own.
+  const handWritten = `{
+  "format": "dragonglass-patch",
+  "schemaVersion": 1,
+  "name": "House",
+  "ops": [
+    {
+      "op": "set",
+      "id": "hb:feat:alert",
+      "path": "text",
+      "value": "Never surprised."
+    },
+    { "op": "set", "id": "hb:feat:alert", "path": "name", "value": "Alert!", "base": "h:000000000000" },
+    { "op": "delete", "id": "hb:feat:gone" },
+    { "op": "include", "id": "hb:feat:alert", "path": "tags", "values": ["house"] },
+    { "op": "put", "id": "hb:feat:new", "value": { "id": "hb:feat:new", "kind": "feat", "name": "New", "source": "hb" } }
+  ]
+}
+`;
+
+  it("stamps each op without a base, in place, and leaves a stale op and an orphan as they were", async () => {
+    const root = tree(source());
+    const file = join(tree({ "house.5epatch": handWritten }), "house.5epatch");
+    const { code, out } = await run(root, "--stamp", file);
+    expect(code).toBe(0);
+    const after = readFileSync(file, "utf8");
+    const ops = JSON.parse(after).ops;
+    expect(ops[0].base).toBe(hashValue("Always on guard."));
+    expect(ops[1].base).toBe("h:000000000000");
+    expect(ops[2]).not.toHaveProperty("base");
+    expect(ops[3]).not.toHaveProperty("base");
+    expect(ops[4].base).toBe("h:absent");
+    // Only the bases were added, each placed and spaced like the member it follows.
+    expect(after).toBe(
+      handWritten
+        .replace(`"path": "text",\n`, `"path": "text",\n      "base": "${hashValue("Always on guard.")}",\n`)
+        .replace(`"id": "hb:feat:new", "value"`, `"id": "hb:feat:new", "base": "h:absent", "value"`),
+    );
+    expect(out).toMatch(/^stamp {2}local:.*house\.5epatch op 0 · hb:feat:alert · text: h:[0-9a-f]{12}$/m);
+    expect(out).toMatch(/^keep {3}local:.*op 1 · hb:feat:alert · name: has a base, written against h:000000000000/m);
+    expect(out).toMatch(/^skip {3}local:.*op 2 · hb:feat:gone: orphaned, not stamped/m);
+    expect(out).toMatch(/^stamped .*house\.5epatch: 2 stamped · 0 already based · 1 stale, kept · 1 orphaned · 0 invalid$/m);
+    // Validation follows, over the stamped file.
+    expect(out).toMatch(/^warn {3}\[stale-op\] .*op 1/m);
+    expect(out).not.toContain("has no base");
+  });
+
+  it("is idempotent", async () => {
+    const root = tree(source());
+    const file = join(tree({ "house.5epatch": handWritten }), "house.5epatch");
+    await run(root, "--stamp", file);
+    const once = readFileSync(file, "utf8");
+    const again = await run(root, "--stamp", file);
+    expect(readFileSync(file, "utf8")).toBe(once);
+    expect(again.out).toMatch(/: 0 stamped · 2 already based · 1 stale, kept · 1 orphaned/);
+  });
+
+  it("stamps against what the ops before it left, as applying compares", async () => {
+    const root = tree(source());
+    const file = join(tree({ "two.5epatch": patch([
+      { op: "set", id: "hb:feat:alert", path: "text", value: "First." },
+      { op: "set", id: "hb:feat:alert", path: "text", value: "Second." },
+    ]) }), "two.5epatch");
+    expect((await run(root, "--stamp", file, "--strict")).code).toBe(0);
+    const ops = JSON.parse(readFileSync(file, "utf8")).ops;
+    expect(ops.map((o: { base: string }) => o.base)).toEqual([hashValue("Always on guard."), hashValue("First.")]);
+  });
+
+  it("makes a stamped op report stale once the field under it changes", async () => {
+    const root = tree(source());
+    const file = join(tree({ "house.5epatch": patch([{ op: "set", id: "hb:feat:alert", path: "text", value: "Never surprised." }]) }), "house.5epatch");
+    expect((await run(root, "--stamp", file, "--strict")).code).toBe(0);
+    expect((await run(root, "--patch", file, "--strict")).code).toBe(0);
+    writeFileSync(join(root, "content/a.json"), JSON.stringify([content("hb")[0], { ...content("hb")[1], text: "Rewritten upstream." }]));
+    const { code, out } = await run(root, "--patch", file, "--strict");
+    expect(code).toBe(1);
+    expect(out).toMatch(/^warn {3}\[stale-op\] local:.*house\.5epatch op 0 · hb:feat:alert · text:/m);
+  });
+
+  it("stamps a source's shipped patches, each against the run that has it on, and leaves --patch files alone", async () => {
+    const root = tree({
+      ...source([
+        { file: "patches/fixes.5epatch", name: "Fixes" },
+        { file: "patches/optional.5epatch", name: "Optional", default: false },
+      ]),
+      "patches/fixes.5epatch": patch([{ op: "set", id: "hb:feat:alert", path: "text", value: "Fixed." }]),
+      "patches/optional.5epatch": patch([{ op: "unset", id: "hb:feat:alert", path: "page" }, { op: "set", id: "hb:feat:alert", path: "text", value: "Optional." }]),
+    });
+    const local = join(tree({ "l.5epatch": patch([{ op: "set", id: "hb:feat:alert", path: "name", value: "L" }]) }), "l.5epatch");
+    const { code, out } = await run(root, "--stamp", "--patch", local);
+    expect(code).toBe(0);
+    const read = (f: string) => JSON.parse(readFileSync(join(root, "patches", f), "utf8")).ops.map((o: { base?: string }) => o.base);
+    expect(read("fixes.5epatch")).toEqual([hashValue("Always on guard.")]);
+    // Off by default, so it was stamped over the defaults: Fixes' text is under it.
+    expect(read("optional.5epatch")).toEqual(["h:absent", hashValue("Fixed.")]);
+    expect(JSON.parse(readFileSync(local, "utf8")).ops[0]).not.toHaveProperty("base");
+    expect(out).toMatch(/^stamped patches\/fixes\.5epatch: 1 stamped/m);
+    expect(out).toMatch(/^stamped patches\/optional\.5epatch: 2 stamped/m);
+
+    const json = JSON.parse((await run(root, "--stamp", "--json")).out);
+    expect(json.stamp.map((s: { file: string; plan: { outcome: string }[] }) => [s.file, s.plan.map((o) => o.outcome)])).toEqual([
+      ["patches/fixes.5epatch", ["current"]],
+      ["patches/optional.5epatch", ["current", "current"]],
+    ]);
   });
 });

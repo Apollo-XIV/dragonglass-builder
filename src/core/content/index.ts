@@ -71,6 +71,8 @@ export interface IndexOptions {
   patches?: readonly PatchLayer[];
   /** Where to find or keep the overlay, so the same configuration isn't applied twice. */
   overlayCache?: OverlayCache;
+  /** Record what each op's base is compared against (`LayerReport.below`), for stamping. Bypasses the cache. */
+  hashBelow?: boolean;
 }
 
 export interface OverrideRecord {
@@ -295,8 +297,8 @@ export class ContentIndex {
     for (const l of layers) this.layers.push({ id: l.id, ...(l.name ? { name: l.name } : {}) });
 
     const base = (id: string) => this.unpatchedMap.get(id);
-    const apply = { validate: (el: Element) => this.newProblems(el) };
-    const overlay = options.overlayCache ? options.overlayCache.overlay(sources, layers, base, apply) : applyPatches(base, layers, apply);
+    const apply = { validate: (el: Element) => this.newProblems(el), ...(options.hashBelow ? { hashBelow: true } : {}) };
+    const overlay = options.overlayCache && !options.hashBelow ? options.overlayCache.overlay(sources, layers, base, apply) : applyPatches(base, layers, apply);
     this.overlay = overlay;
 
     const out: Element[] = [];

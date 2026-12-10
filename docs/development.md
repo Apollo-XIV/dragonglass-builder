@@ -48,7 +48,9 @@ every check unpatched ones do. Patch findings carry their own codes:
   (the unpatched one is used).
 
 `--patch <file>` lays a local `.5epatch` over the sources, last, to check it against them; repeat it
-for several. `--json` prints the findings as data, `--quiet` only the summary. `--strict` fails on
+for several. `--stamp <file>` does the same after writing a `base` into each of its ops that has
+none, and a bare `--stamp` does that for the directory's own shipped patches (`docs/patches.md`,
+"Stamping"). `--json` prints the findings as data, `--quiet` only the summary. `--strict` fails on
 any warning, stale ops included. Every text line reads `<severity>  [<code>] <where>: <message>`,
 where `<where>` for a patch finding is its layer and op index (`local:fixes.5epatch op 2`, or
 `<source key>/<file> op 2` for a shipped patch), the entity, and the path. `docs/patches.md` has
