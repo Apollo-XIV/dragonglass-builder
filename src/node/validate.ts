@@ -9,7 +9,11 @@
  * - A source's shipped patches are applied with their manifest defaults. Every patch that
  *   is off by default is then checked too, switched on over the defaults, so nothing a
  *   source ships goes unchecked. Patched entities are validated like any other.
- * - `--patch <file>` lays a local patch over all of that, last.
+ * - `--patch <file>` lays a local patch over all of that, last, in the runs that load every
+ *   source: a local patch is written against the whole location, so applying it to one source
+ *   alone would call an op on another source's id an orphan.
+ * - A malformed op is reported once, when it is applied (which names its layer and op), not
+ *   again from the file's parse.
  *
  * Patch findings carry their codes: `stale-op` (a warning: for a human to review),
  * `orphan-op` (a warning, but an error under `--strict` when the op is in a source's own
@@ -248,7 +252,7 @@ export async function validate(argv: string[], io: ValidateIO): Promise<number> 
   if (reportedSources.length > 1)
     for (const src of reportedSources) {
       const alone = [src, ...support];
-      runs.push({ sources: alone, layers: [...shippedPatchLayers(alone), ...local] });
+      runs.push({ sources: alone, layers: shippedPatchLayers(alone) });
     }
 
   // Patches off by default, each switched on over the defaults (its group's others off).
@@ -279,10 +283,24 @@ export async function validate(argv: string[], io: ValidateIO): Promise<number> 
   }
 
   // A source's own patch ought to apply to it: under --strict an orphan there is an error.
-  const final = diagnostics.map((d) =>
+  const final = withoutParsedOpErrors(diagnostics).map((d) =>
     opts.strict && d.code === "orphan-op" && d.layer !== undefined && shippedLayers.has(d.layer) ? { ...d, severity: "error" as const } : d,
   );
   return report(final, opts, combined!, io, defaultOff);
+}
+
+/**
+ * Drops a malformed op's parse-time error (path `ops[i]`) where applying it reported the same
+ * op (`opIndex` i, same layer): one finding per broken op, the one that names it.
+ */
+function withoutParsedOpErrors(diagnostics: Diagnostic[]): Diagnostic[] {
+  const applied = new Set(
+    diagnostics.filter((d) => d.code === "invalid-patch" && d.layer !== undefined && d.opIndex !== undefined).map((d) => `${d.layer}#${d.opIndex}`),
+  );
+  return diagnostics.filter((d) => {
+    const op = d.code === "invalid-patch" && d.severity === "error" && d.layer !== undefined ? /^ops\[(\d+)\]$/.exec(d.path ?? "") : null;
+    return !op || !applied.has(`${d.layer}#${op[1]}`);
+  });
 }
 
 function report(

@@ -117,6 +117,37 @@ describe("validate with patches", () => {
     expect(json.defaultOff).toEqual([expect.objectContaining({ name: "Optional" })]);
   });
 
+  it("lays a --patch over the whole location only, so an op on one source's id is no orphan", async () => {
+    const root = tree({
+      "srd/dragonglass.json": manifest("srd"),
+      "srd/content/a.json": content("srd"),
+      "srd24/dragonglass.json": manifest("srd24"),
+      "srd24/content/a.json": content("srd24"),
+    });
+    const file = join(tree({ "fixes.5epatch": patch([{ op: "set", id: "srd:feat:alert", path: "text", value: "Wary.", base: hashValue("Always on guard.") }]) }), "fixes.5epatch");
+    const { code, out } = await run(root, "--patch", file, "--strict");
+    expect(out).not.toContain("[orphan-op]");
+    expect(out).not.toContain("[stale-op]");
+    expect(code).toBe(0);
+  });
+
+  it("reports a malformed op once, naming its layer and op", async () => {
+    const root = tree({ "dragonglass.json": manifest("hb"), "content/a.json": content("hb") });
+    const file = join(tree({ "fixes.5epatch": patch([{ op: "frobnicate", id: "hb:feat:alert" }]) }), "fixes.5epatch");
+    const { code, out } = await run(root, "--patch", file);
+    expect(code).toBe(1);
+    const lines = out.split("\n").filter((l) => l.includes("[invalid-patch]"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(new RegExp(`^error {2}\\[invalid-patch\\] local:.*fixes\\.5epatch op 0 · hb:feat:alert`));
+
+    const shipped = tree({
+      "dragonglass.json": manifest("hb", { patches: [{ file: "patches/fixes.5epatch", name: "Fixes" }] }),
+      "content/a.json": content("hb"),
+      "patches/fixes.5epatch": patch([{ op: "frobnicate", id: "hb:feat:alert" }]),
+    });
+    expect((await run(shipped)).out.split("\n").filter((l) => l.includes("[invalid-patch]"))).toHaveLength(1);
+  });
+
   it("keeps passing the in-repo content", async () => {
     expect((await run("content/srd", "--strict")).code).toBe(0);
     expect((await run("content/core", "--strict")).code).toBe(0);
