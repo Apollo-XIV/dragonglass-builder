@@ -36,7 +36,7 @@ import { SourceManager, type LocationRead } from "./obsidian/sources";
 import { ScopeIndexes } from "./obsidian/scope-index";
 import { makeCatalog } from "./obsidian/catalog";
 import type { Catalog } from "./core/content/catalog";
-import { addLocation, reconcileRead, renameInSourcesFile, scanLocalPatches } from "./obsidian/source-config";
+import { addLocation, reconcileRead, renameInSourcesFile, scanLocalPatches, vaultSourceRoots } from "./obsidian/source-config";
 import { PATCH_VIEW, PatchFileView } from "./obsidian/patch-view";
 import { UPDATE_CHECK_MS, UpdatesModal, applyUpdates, scanForUpdates, type UpdateOffer } from "./obsidian/source-updates";
 import { DRAGONGLASS_VIEW, DragonglassFileView } from "./obsidian/view";
@@ -259,13 +259,19 @@ export default class DragonglassPlugin extends Plugin {
     return file instanceof TFile ? this.app.vault.cachedRead(file) : undefined;
   }
 
-  /** Lists every `.5epatch` in the vault into `localPatches`, new ones off, and says which are new. */
+  /**
+   * Lists every `.5epatch` in the vault into `localPatches`, new ones off, and says which are
+   * new. A vault folder source's own patch files are its shipped patches, so they are left out:
+   * the roots are the vault's sources' and every open character's.
+   */
   async syncLocalPatches(): Promise<void> {
     const paths = this.app.vault.getFiles().filter(isLocalPatch).map((f) => f.path);
-    const { localPatches, added } = scanLocalPatches(this.settings.localPatches, paths);
-    if (!added.length) return;
+    const roots = vaultSourceRoots([this.settings, ...[...this.stores.values()].map(({ store }) => store.data.sources ?? {})]);
+    const { localPatches, added } = scanLocalPatches(this.settings.localPatches, paths, roots);
+    if (JSON.stringify(localPatches) === JSON.stringify(this.settings.localPatches)) return;
     this.settings.localPatches = localPatches;
     await this.persist();
+    if (!added.length) return;
     new Notice(
       `New patch file${added.length === 1 ? "" : "s"} found, off until you enable ${added.length === 1 ? "it" : "them"} in the plugin settings: ${added.join(", ")}`,
       10000,
@@ -324,6 +330,8 @@ export default class DragonglassPlugin extends Plugin {
       const own = reconcileRead(file.locations, file.sources ?? [], read.location, read.sources);
       if (own.changed) store.update("sources", { ...file, sources: own.sources });
     }
+    // A vault folder source's patch files are its own, not local patches; a read can find a new one.
+    if (read.location.type === "vault") void this.syncLocalPatches();
   }
 
   /** Adds a location to the vault, reading it first so its sources can be offered. Returns what was read. */
@@ -333,6 +341,8 @@ export default class DragonglassPlugin extends Plugin {
     const next = addLocation(this.settings, location, read.sources);
     this.settings.locations = next.locations;
     this.settings.sources = next.sources;
+    // Before the save reloads: a vault folder's own patch files stop being listed as local ones.
+    if (location.type === "vault") await this.syncLocalPatches();
     await this.saveSettings();
     return read;
   }

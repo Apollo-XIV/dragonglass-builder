@@ -8,7 +8,7 @@ import { OverlayCache } from "../src/core/content/overlay-cache";
 import { applyPatches } from "../src/core/patch";
 import { ContentIndex } from "../src/core/content";
 import { ScopeIndexes } from "../src/obsidian/scope-index";
-import { addLocation, renameInSourcesFile, scanLocalPatches } from "../src/obsidian/source-config";
+import { addLocation, renameInSourcesFile, scanLocalPatches, vaultSourceRoots } from "../src/obsidian/source-config";
 import { layerCounts, patchUse, summarisePatchFile, summariseTableFile } from "../src/obsidian/patch-view";
 import type { LocationRef, SourcesConfig, SourcesFile } from "../src/core/types";
 import { feat, makeManager, manifest } from "./helpers-vault";
@@ -78,6 +78,31 @@ describe("a local patch dropped into the vault", () => {
     expect(index.diagnostics.some((d) => d.message.includes('"Gone.5epatch" is enabled but is not in the vault'))).toBe(true);
     expect(index.diagnostics.some((d) => d.layer === "local:Broken.5epatch")).toBe(true);
     expect(index.get("hb:feat:lucky")?.name).toBe("Lucky hb");
+  });
+});
+
+describe("a vault folder source's own patch files", () => {
+  it("are its shipped patches, never listed as local ones, and an entry already listed for one is dropped", async () => {
+    const { manager, adapter, vault } = await setup();
+    adapter.files.set("Homebrew/patches/errata.5epatch", rename("Errata"));
+    const roots = vaultSourceRoots([vault]);
+    expect(roots).toEqual(["Homebrew"]);
+
+    const paths = ["Homebrew/patches/errata.5epatch", "Patches/house.5epatch", "Homebrewery/x.5epatch"];
+    const scan = scanLocalPatches([{ path: "Homebrew/patches/errata.5epatch", enabled: true }], paths, roots);
+    expect(scan.localPatches).toEqual([
+      { path: "Patches/house.5epatch", enabled: false },
+      { path: "Homebrewery/x.5epatch", enabled: false },
+    ]);
+    expect(scan.added).toEqual(["Patches/house.5epatch", "Homebrewery/x.5epatch"]);
+
+    // A source in a subfolder of a location, and one in a character's own location, count too.
+    adapter.files.set("Rules/srd/dragonglass.json", manifest("srd"));
+    const location: LocationRef = { type: "vault", location: "Rules" };
+    const character = addLocation({ locations: [], sources: [] }, location, (await manager.discover(location)).sources);
+    expect(vaultSourceRoots([vault, character])).toEqual(["Homebrew", "Rules/srd"]);
+    // One at the vault's root would claim every patch in it, so it doesn't count.
+    expect(vaultSourceRoots([{ sources: [{ source: "vault:/#x", enabled: true, found: { dir: "" } }] }])).toEqual([]);
   });
 });
 

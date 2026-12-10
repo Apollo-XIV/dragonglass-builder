@@ -253,6 +253,8 @@ someone's file into the vault never silently changes a character. A file that di
 entry, toggle and place (Sync can deliver settings before files); an enabled one that is missing is
 reported. Moving or renaming a file in Obsidian carries its toggle with it. Where local patches are
 found and how they start is one policy, `LOCAL_PATCH_POLICY` in `src/core/sources/local-patches.ts`.
+A `.5epatch` inside a vault folder source's own folder is that source's shipped patch, not a local
+one, so it is never listed (and an entry for one is dropped).
 
 Opening a `.5epatch` shows a plain read-only summary: its name, authors, op count, where it is
 applied, and its stale and orphan counts.
@@ -330,7 +332,10 @@ npm run validate -- ../dragonglass-source-5e-srd-5.1 --patch my-fixes.5epatch   
 Every source found in the directory is loaded and its shipped patches applied with their manifest
 defaults; each patch that is off by default is then also checked, switched on over the defaults (a
 `note` line says so). `--patch` lays a local patch over all of that, last; repeat it for several, in
-order. Patched entities go through every check unpatched ones do.
+order. When the directory holds several sources, each is also checked alone with its own shipped
+patches, but a `--patch` is only laid over all of them together, since it was written against the
+whole location. Patched entities go through every check unpatched ones do. A malformed op is
+reported once, as the op of its layer.
 
 Each finding is one line, `<severity>  [<code>] <where>: <message>`, where `<where>` for an op is the
 layer and op index, the entity, and the path:

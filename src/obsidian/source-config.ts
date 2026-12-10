@@ -10,6 +10,8 @@ import {
   inLocation,
   locationKey,
   mergeLocalPatches,
+  normaliseVaultPath,
+  parseSourceKey,
   reconcileSources,
   renameLocalPatch,
   renamePatchToggle,
@@ -89,10 +91,39 @@ export interface LocalPatchScan {
   added: string[];
 }
 
-/** `localPatches` with every `.5epatch` the vault holds merged in; new ones disabled. */
-export function scanLocalPatches(current: readonly LocalPatchEntry[], vaultPaths: readonly string[]): LocalPatchScan {
-  const merge = mergeLocalPatches(current, vaultPaths);
+/**
+ * `localPatches` with every `.5epatch` the vault holds merged in; new ones disabled. A file
+ * inside a vault folder source's own root is that source's shipped patch, not a local one, so
+ * it is never listed, and an entry already listed for one is dropped. Where local patches may
+ * be is still `LOCAL_PATCH_POLICY`'s to say; this only takes the sources' own files out.
+ */
+export function scanLocalPatches(current: readonly LocalPatchEntry[], vaultPaths: readonly string[], roots: readonly string[] = []): LocalPatchScan {
+  const shipped = (path: string) => {
+    const clean = normaliseVaultPath(path);
+    return roots.some((root) => clean.startsWith(`${root}/`));
+  };
+  const merge = mergeLocalPatches(
+    current.filter((e) => !shipped(e.path)),
+    vaultPaths.filter((p) => !shipped(p)),
+  );
   return { localPatches: merge.entries, added: merge.added };
+}
+
+/**
+ * The vault folders that hold a source: each vault location's sources, at the folder discovery
+ * found them in, from every configuration given (the vault's, each character's). A source at
+ * the vault's own root is left out, since its root would claim every patch in the vault.
+ */
+export function vaultSourceRoots(configs: readonly { sources?: readonly SourceEntry[] }[]): string[] {
+  const roots = new Set<string>();
+  for (const config of configs)
+    for (const entry of config.sources ?? []) {
+      const parsed = parseSourceKey(entry.source);
+      if (parsed?.type !== "vault" || !entry.found) continue;
+      const root = normaliseVaultPath(`${parsed.location === "/" ? "" : parsed.location}/${entry.found.dir}`);
+      if (root !== "/") roots.add(root);
+    }
+  return [...roots];
 }
 
 /** A character's `sources.5e` after a local patch file moved, or undefined when it says nothing about it. */
