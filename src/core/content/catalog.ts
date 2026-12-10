@@ -52,7 +52,8 @@ import { matchesFilter, type SourceFilter } from "./source-filter";
 
 export type CatalogScope = "vault" | { character: string };
 
-export type SourceState = "loading" | "loaded" | "cached" | "error" | "missing";
+/** `disabled`: switched off, known from discovery only (its manifest, so its patches can be listed). */
+export type SourceState = "loading" | "loaded" | "cached" | "error" | "missing" | "disabled";
 
 export interface SourceLoadStatus {
   state: SourceState;
@@ -236,6 +237,8 @@ export interface CatalogQuery {
   text?: string;
   /** A sourcebook filter; the scope's allow-list is a sensible default to pass. */
   filter?: SourceFilter;
+  /** Only what this source supplies (as the winner), by key: one source's browser. */
+  source?: SourceKey;
   /** Default 50. */
   limit?: number;
   /** The `next` of the previous page. */
@@ -476,6 +479,7 @@ export class Catalog {
 
     const matches = this.ordered(index).filter((el) => {
       if (kinds && !kinds.has(el.kind)) return false;
+      if (q.source && index.origin(el.id)?.key !== q.source) return false;
       if (text && !el.name.toLowerCase().includes(text) && !el.id.toLowerCase().includes(text)) return false;
       if (filter) {
         const book = index.sourcebook(el.source);

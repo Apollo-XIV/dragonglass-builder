@@ -2,11 +2,17 @@
  * Browsing and editing one source's elements: filterable by kind (from
  * `index.allKindDefs()`, never a hand-written list) and by text, with the add/edit/
  * remove actions a writable source gets and a read-only source doesn't.
+ *
+ * It reads through the catalog (`Catalog.query`, `Catalog.entity`), a page at a time, never
+ * the index's whole list. Its sourcebook filter starts as the scope's allow-list, which the
+ * reader can lift: here it is a default, not a wall (spec §5).
  */
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Notice } from "obsidian";
 import type { ContentIndex } from "../../core/content";
+import type { CatalogScope, EntitySummary } from "../../core/content/catalog";
+import { activeCount, type SourceFilter } from "../../core/content/source-filter";
 import type { Element } from "../../core/types";
 import type { SourceTarget } from "../sources";
 import { isWritableSource } from "../sources";
@@ -17,37 +23,49 @@ import { ContentWizard } from "./content-wizard";
 
 type Target = { mode: "new" } | { mode: "edit"; element: Element; file?: string };
 
+/** How many rows a page adds. */
+const PAGE = 100;
+
 export function SourceBrowser({
   index,
+  scope = "vault",
   source,
   startNew,
+  allowList,
   onClose,
 }: {
   index: ContentIndex;
+  /** Whose view of the content: the vault's, or a character's. */
+  scope?: CatalogScope;
   source: SourceTarget;
   /** Opens straight into "new entry", for a source just created from scratch. */
   startNew?: boolean;
+  /** The scope's allow-list, which the browser's filter starts as. */
+  allowList?: SourceFilter;
   onClose: () => void;
 }): ReactNode {
   const { plugin } = usePlugin();
   const writable = isWritableSource(source.location);
   const [kindFilter, setKindFilter] = useState("");
   const [text, setText] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const [allowed, setAllowed] = useState(activeCount(allowList ?? {}) > 0);
   const [target, setTarget] = useState<Target | undefined>(startNew ? { mode: "new" } : undefined);
 
-  // The content index files elements under the manifest id, which two locations may share;
-  // the source's own key settles which loaded source this is.
-  const effectiveId = plugin.sources.statusFor(source.key)?.sourceId ?? source.sourceId;
-  const elements = useMemo(
-    () => index.all().filter((el) => index.origin(el.id)?.source === effectiveId),
-    [index, effectiveId],
+  const catalog = plugin.catalog;
+  const kinds = useMemo(() => index.allKindDefs().map((k) => k.key), [index]);
+  const all = catalog.query({ source: source.key, limit: 1 }, scope).total;
+  const page = catalog.query(
+    {
+      source: source.key,
+      ...(kindFilter ? { kind: kindFilter } : {}),
+      ...(text.trim() ? { text: text.trim() } : {}),
+      ...(allowed && allowList ? { filter: allowList } : {}),
+      limit,
+    },
+    scope,
   );
-  const kinds = useMemo(() => [...new Set(elements.map((el) => el.kind))].sort(), [elements]);
-  const needle = text.trim().toLowerCase();
-  const filtered = elements
-    .filter((el) => !kindFilter || el.kind === kindFilter)
-    .filter((el) => !needle || el.name.toLowerCase().includes(needle) || el.id.toLowerCase().includes(needle))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const elementOf = (row: EntitySummary): Element | undefined => catalog.entity(row.id, scope)?.element;
 
   if (target)
     return (
@@ -61,7 +79,8 @@ export function SourceBrowser({
       />
     );
 
-  const remove = async (element: Element): Promise<void> => {
+  const remove = async (element: Element | undefined): Promise<void> => {
+    if (!element) return;
     const file = index.origin(element.id)?.file;
     if (!file) {
       new Notice(`Can't find which file "${element.id}" lives in.`);
@@ -94,8 +113,17 @@ export function SourceBrowser({
           type="text"
           placeholder="Filter by name or id"
           value={text}
-          onChange={(e) => setText(e.currentTarget.value)}
+          onChange={(e) => {
+            setText(e.currentTarget.value);
+            setLimit(PAGE);
+          }}
         />
+        {activeCount(allowList ?? {}) > 0 ? (
+          <label className="dg-field">
+            <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.currentTarget.checked)} />
+            <span>Only the allow-list's books</span>
+          </label>
+        ) : null}
         {writable ? (
           <button className="dg-button is-cta" onClick={() => setTarget({ mode: "new" })}>
             Add entry
@@ -105,34 +133,40 @@ export function SourceBrowser({
         )}
       </div>
 
-      {filtered.length === 0 ? (
-        <Empty>
-          {elements.length === 0 ? "This source has no elements loaded yet." : "Nothing matches that filter."}
-        </Empty>
+      {page.items.length === 0 ? (
+        <Empty>{all === 0 ? "This source has no elements loaded yet." : "Nothing matches that filter."}</Empty>
       ) : (
         <ul className="dg-source-list">
-          {filtered.map((element) => (
-            <li key={element.id}>
+          {page.items.map((row) => (
+            <li key={row.id}>
               <div className="dg-element-head">
-                <strong>{element.name}</strong>
-                <Pill>{index.kindLabel(element.kind)}</Pill>
-                <span className="dg-muted">{element.id}</span>
+                <strong>{row.name}</strong>
+                <Pill>{row.kindLabel}</Pill>
+                {row.abbreviation ? <Pill>{row.abbreviation}</Pill> : null}
+                {row.sourceName ? <span className="dg-muted">{row.sourceName}</span> : null}
+                {row.patched ? <Pill tone="warn">patched</Pill> : null}
                 {writable ? (
                   <>
                     <button
                       className="dg-button is-quiet"
-                      onClick={() => setTarget({ mode: "edit", element, file: index.origin(element.id)?.file })}
+                      onClick={() => {
+                        const element = elementOf(row);
+                        if (element) setTarget({ mode: "edit", element, file: index.origin(row.id)?.file });
+                      }}
                     >
                       Edit
                     </button>
-                    <button className="dg-button is-quiet is-damage" onClick={() => void remove(element)}>
+                    <button className="dg-button is-quiet is-damage" onClick={() => void remove(elementOf(row))}>
                       Remove
                     </button>
                   </>
                 ) : (
                   <button
                     className="dg-button is-quiet"
-                    onClick={() => setTarget({ mode: "edit", element })}
+                    onClick={() => {
+                      const element = elementOf(row);
+                      if (element) setTarget({ mode: "edit", element });
+                    }}
                     title="Read-only sources can be viewed but not saved"
                   >
                     View
@@ -143,6 +177,11 @@ export function SourceBrowser({
           ))}
         </ul>
       )}
+      {page.next ? (
+        <button className="dg-button is-quiet" onClick={() => setLimit((n) => n + PAGE)}>
+          Show more ({page.total - page.items.length} left)
+        </button>
+      ) : null}
     </Section>
   );
 }

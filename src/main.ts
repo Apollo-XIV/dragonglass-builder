@@ -34,6 +34,8 @@ import { DragonglassSettingTab } from "./obsidian/settings-tab";
 import { DEFAULT_SETTINGS, hasOldSources, withDefaults, type DragonglassSettings } from "./obsidian/settings";
 import { SourceManager, type LocationRead } from "./obsidian/sources";
 import { ScopeIndexes } from "./obsidian/scope-index";
+import { makeCatalog } from "./obsidian/catalog";
+import type { Catalog } from "./core/content/catalog";
 import { addLocation, reconcileRead, renameInSourcesFile, scanLocalPatches } from "./obsidian/source-config";
 import { PATCH_VIEW, PatchFileView } from "./obsidian/patch-view";
 import { UPDATE_CHECK_MS, UpdatesModal, applyUpdates, scanForUpdates, type UpdateOffer } from "./obsidian/source-updates";
@@ -70,6 +72,10 @@ export default class DragonglassPlugin extends Plugin {
   private stores = new Map<string, { store: CharacterStore; refs: number }>();
   /** One index per sources configuration; see `scope-index.ts`. */
   scopes!: ScopeIndexes;
+  /** What the sources UI and the content browser read (spec §7.1); see `obsidian/catalog.ts`. */
+  catalog!: Catalog;
+  /** The vault's own index, once built: the catalog's `"vault"` scope. */
+  vaultIndex?: ContentIndex;
   /** Set by `loadSettings` when old-shape sources were reset, so the notice is shown once the plugin is up. */
   private sourcesWereReset = false;
   /** Newer releases found by the last scan; empty until one has run. */
@@ -89,6 +95,14 @@ export default class DragonglassPlugin extends Plugin {
       readVaultFile: (path) => this.readVaultText(path),
     });
     this.sources.onDiscovered((read) => this.onLocationRead(read));
+    this.catalog = makeCatalog({
+      config: () => this.settings,
+      sources: this.sources,
+      localPatches: () => this.scopes.localPatches(),
+      characters: () => [...this.stores].map(([folder, { store }]) => [folder, { sources: store.data.sources, index: store.index }] as const),
+      vaultIndex: () => this.vaultIndex,
+      updateProblems: () => this.updateProblems,
+    });
     if (this.sourcesWereReset) {
       new Notice("Dragonglass: content sources are now set up by location. Your old source list was reset to the default SRD locations; add your own again in the plugin settings.", 15000);
       await this.persist();
@@ -346,6 +360,16 @@ export default class DragonglassPlugin extends Plugin {
     this.settings = withDefaults(settings);
   }
 
+  /**
+   * Saves a change that only alters which index a scope wants (a patch toggle, the order of
+   * local patches) or how one is read (the allow-list): every character looks its index up
+   * again, and nothing already loaded is thrown away.
+   */
+  async saveSettingsAndRefresh(): Promise<void> {
+    await this.persist();
+    await this.reloadContent();
+  }
+
   async saveSettings(): Promise<void> {
     await this.persist();
     this.sources.setTier(this.settings.caching);
@@ -419,12 +443,28 @@ export default class DragonglassPlugin extends Plugin {
   async reloadSources(): Promise<void> {
     this.sources.invalidate();
     this.scopes.clear();
-    for (const { store } of this.stores.values()) await store.reloadContent();
+    await this.reloadContent();
   }
 
-  /** Has every open character look its index up again: a scope whose configuration is unchanged keeps its index. */
+  /**
+   * Has every open character look its index up again: a scope whose configuration is unchanged
+   * keeps its index. The vault's own index is looked up again too, once something has asked
+   * for it (the settings tab), so the catalog's vault scope follows the settings.
+   */
   async reloadContent(): Promise<void> {
+    const hadVault = this.vaultIndex !== undefined;
+    this.vaultIndex = undefined;
     for (const { store } of this.stores.values()) await store.reloadContent();
+    if (hadVault) await this.indexFor();
+    for (const listener of this.contentListeners) listener();
+  }
+
+  private contentListeners = new Set<() => void>();
+
+  /** Called after content reloads, so a view outside a character (the settings tab) can redraw. */
+  onContentReloaded(listener: () => void): () => void {
+    this.contentListeners.add(listener);
+    return () => this.contentListeners.delete(listener);
   }
 
   // -- source updates --------------------------------------------------------
@@ -482,6 +522,7 @@ export default class DragonglassPlugin extends Plugin {
   async indexFor(characterSources?: SourcesFile): Promise<ContentIndex> {
     const index = await this.scopes.indexFor(characterSources);
     index.setRulesetOverrides(this.settings.rulesets);
+    if (!characterSources) this.vaultIndex = index;
     return index;
   }
 

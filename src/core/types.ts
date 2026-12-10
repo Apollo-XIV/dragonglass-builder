@@ -1237,7 +1237,9 @@ export type DiagnosticCode =
   /** A patch op whose `base` no longer matches what is below it. Applied anyway, flagged for review. */
   | "stale-op"
   /** A patch op whose entity, or a keyed element on its path, isn't there. Kept, not applied; it revives if the entity returns. */
-  | "orphan-op";
+  | "orphan-op"
+  /** Something a character holds from a sourcebook its allow-list leaves out. Kept; the builder just won't offer it again. */
+  | "outside-allow-list";
 
 export interface Diagnostic {
   severity: DiagnosticSeverity;
