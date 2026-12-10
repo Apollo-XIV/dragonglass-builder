@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Element } from "../../src/core/types";
 import { ABSENT_HASH, applyPatches, canonicalJson, diff, hashValue, squash, type PatchLayer, type PatchOp } from "../../src/core/patch";
+import { validateElement } from "../../src/core/content/validate";
 import { dwarf, effective, layer, longsword, lookupOf, paladin, patch } from "./fixtures";
 
 const DWARF = "srd:species:dwarf";
@@ -202,12 +203,16 @@ describe("the diff round-trip law", () => {
 describe("squash", () => {
   const base = lookupOf(dwarf(), paladin(), longsword());
   const ids = [DWARF, "srd:class:paladin", "srd:item:longsword", "homebrew:feat:sturdy"];
-  const sameScope = (layers: PatchLayer[]) => {
-    const squashed = squash(base, layers);
-    const direct = applyPatches(base, layers);
-    const viaSquash = applyPatches(base, [{ id: "squashed", patch: squashed }]);
+  const validate = (el: Element) => validateElement(el).diagnostics;
+  /** The squashed patch makes the same scope, and its only orphans and rejections are the ones carried through. */
+  const sameScope = (layers: PatchLayer[], options: { validate?: typeof validate } = {}) => {
+    const squashed = squash(base, layers, options);
+    const direct = applyPatches(base, layers, options);
+    const viaSquash = applyPatches(base, [{ id: "squashed", patch: squashed }], options);
     for (const id of ids) expect(canonicalJson(effective(base, viaSquash, id) ?? null), id).toBe(canonicalJson(effective(base, direct, id) ?? null));
-    expect(viaSquash.report[0]).toMatchObject({ stale: [], orphans: [], invalid: [] });
+    expect(viaSquash.report[0]).toMatchObject({ stale: [], invalid: [] });
+    expect(viaSquash.report[0].orphans.map((o) => [o.op, o.id, o.path])).toEqual(direct.report.flatMap((r) => r.orphans.map((o) => [o.op, o.id, o.path])));
+    expect([...viaSquash.rejected.keys()]).toEqual([...direct.rejected.keys()]);
     return squashed;
   };
 
@@ -238,6 +243,30 @@ describe("squash", () => {
       layer("b", [{ op: "set", id: DWARF, path: "page", value: 5 }]),
     ]);
     expect(squashed.ops).toEqual([]);
+  });
+
+  it("carries orphans through unchanged, after the squashed ops, in layer order", () => {
+    const orphanA: PatchOp = { op: "set", id: "homebrew:feat:gone", path: "name", value: "Gone", base: hashValue("Gone") };
+    const orphanKeyed: PatchOp = { op: "set", id: DWARF, path: "modifiers[nope].value", value: 1, base: ABSENT_HASH };
+    const orphanB: PatchOp = { op: "delete", id: "homebrew:feat:later" };
+    const squashed = sameScope([
+      layer("a", [orphanA, { op: "set", id: DWARF, path: "page", value: 6, base: hashValue(5) }, orphanKeyed]),
+      layer("b", [orphanB]),
+    ]);
+    expect(squashed.ops).toEqual([{ op: "set", id: DWARF, path: "page", value: 6, base: hashValue(5) }, orphanA, orphanKeyed, orphanB]);
+
+    // An orphan comes back to life when its entity does, from the squashed patch as from the layers.
+    const withIt = lookupOf(dwarf(), { id: "homebrew:feat:gone", kind: "feat", name: "Gone", source: "homebrew" } as Element);
+    const back = applyPatches(withIt, [{ id: "squashed", patch: squashed }]);
+    expect(effective(withIt, back, "homebrew:feat:gone")?.name).toBe("Gone");
+    expect(back.report[0].applied).toContain(1);
+  });
+
+  it("carries the ops on an entity that failed validation through unchanged, so it fails the same way", () => {
+    const bad: PatchOp[] = [{ op: "set", id: DWARF, path: "page", value: 9 }];
+    const worse: PatchOp[] = [{ op: "set", id: DWARF, path: "tags", value: 5 }];
+    const squashed = sameScope([layer("a", [...bad, { op: "set", id: "srd:item:longsword", path: "name", value: "Long sword" }]), layer("b", worse)], { validate });
+    expect(squashed.ops).toEqual([{ op: "set", id: "srd:item:longsword", path: "name", value: "Long sword", base: hashValue("Longsword") }, ...bad, ...worse]);
   });
 
   it("matches applyPatches for random layer stacks", () => {

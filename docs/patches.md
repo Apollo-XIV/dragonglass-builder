@@ -304,6 +304,20 @@ targets an ancestor of an earlier op's path.) Applying the squashed patch gives 
 applying the layers. It is the consolidation tool for the content pipeline: folding an LLM's patch
 and a human's corrections to it into one, or absorbing a contributed patch into a source's own.
 
+Squashing never loses an op that is waiting. After the squashed ops it carries through, unchanged
+and in layer order (then op order):
+
+- every **orphan**, since orphans are kept, never deleted, and come back to life when their entity
+  does. One edge: an orphan whose entity (or keyed element) a *later* layer of the same squash
+  supplies would apply from the squashed patch, where in the stack it stayed an orphan. Squash
+  keeps it anyway; losing it would be worse.
+- every op that touched an entity whose patched form **failed validation**. That entity was left as
+  the content had it, so there is no diff to write, but the ops are someone's intent: carried as they
+  were, they fail the same way and are reported the same way.
+
+A malformed op, or a `put` whose value isn't valid on its own, never applied and can't, so it is
+left out.
+
 ## Checking a patch
 
 The validation CLI applies patches and reports on them (`docs/development.md`):
