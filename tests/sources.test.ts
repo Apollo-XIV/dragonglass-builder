@@ -203,6 +203,34 @@ describe("re-reading a location", () => {
     expect(vault.sources).toEqual([{ source: "github:me/r#x", enabled: true, found: { dir: "b", name: "Source x" } }]);
     expect(index.get("x:feat:lucky")).toBeDefined();
   });
+  it("reconciles each list only from a read at its own pin", async () => {
+    const repoAt = (ids: string[]) => Object.fromEntries(ids.flatMap((id) => [[`${id}/dragonglass.json`, manifest(id)], [`${id}/content/f.json`, feat(id)]]));
+    fakeGithub({ "me/repo@v2": repoAt(["a", "b"]), "me/repo@v1": repoAt(["a"]) });
+    const { manager } = await makeManager();
+    let vault = await enabledAll(manager, { type: "github", location: "me/repo", pin: "v2" });
+    const v1: LocationRef = { type: "github", location: "me/repo", pin: "v1" };
+    let character: Partial<SourcesFile> = addLocation({ locations: [], sources: [] }, v1, (await manager.discover(v1)).sources);
+    const vaultBefore = vault.sources;
+    const characterBefore = character.sources;
+    manager.onDiscovered((read) => {
+      vault = { ...vault, sources: reconcileRead(vault.locations, vault.sources, read.location, read.sources).sources };
+      character = { ...character, sources: reconcileRead(character.locations ?? [], character.sources ?? [], read.location, read.sources).sources };
+    });
+
+    // Opening the character reads me/repo at v1, which has no B; the vault's B stays.
+    manager.invalidate();
+    const charIndex = await scopes(manager, vault).indexFor(character);
+    expect(charIndex.get("a:feat:lucky")).toBeDefined();
+    expect(charIndex.get("b:feat:lucky")).toBeUndefined();
+    expect(vault.sources).toEqual(vaultBefore);
+    expect(vault.sources.some((e) => e.found?.missing)).toBe(false);
+
+    // And the vault's read at v2 adds nothing new to the character.
+    const index = await scopes(manager, vault).indexFor();
+    expect(index.get("b:feat:lucky")).toBeDefined();
+    expect(character.sources).toEqual(characterBefore);
+    expect(character.sources!.some((e) => e.found?.isNew)).toBe(false);
+  });
 });
 
 describe("vault and path locations", () => {

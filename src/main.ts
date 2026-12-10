@@ -306,7 +306,8 @@ export default class DragonglassPlugin extends Plugin {
 
   /**
    * After a location is read: the vault's source list, and the list of each open character
-   * that adds the location, take what discovery found (new sources off, gone ones missing).
+   * that adds the location, take what discovery found (new sources off, gone ones missing),
+   * each only from a read at the pin it declares the location at (`reconcileRead`).
    * Saved without a reload: neither changes what loads.
    */
   private onLocationRead(read: LocationRead): void {

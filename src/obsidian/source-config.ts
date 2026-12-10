@@ -27,17 +27,21 @@ export interface ReconcileOutcome {
 }
 
 /**
- * `sources` after a read of `location`, when `locations` holds it; unchanged otherwise. A
- * location that has no entries yet takes `firstEntries` (one source on, several all off).
+ * `sources` after a read of `location`, when `locations` holds it at the pin the read was
+ * made at; unchanged otherwise. A character can pin a vault location differently, and a read
+ * at one pin says nothing about what the other holds: reconciling the vault's list from the
+ * character's pin would mark sources missing that are still there at its own. A location that
+ * has no entries yet takes `firstEntries` (one source on, several all off).
  */
 export function reconcileRead(
   locations: readonly LocationRef[],
   sources: readonly SourceEntry[],
-  location: Pick<LocationRef, "type" | "location">,
+  location: Pick<LocationRef, "type" | "location" | "pin">,
   discovered: readonly DiscoveredSource[],
 ): ReconcileOutcome {
   const key = locationKey(location);
-  if (!locations.some((l) => locationKey(l) === key)) return { sources: [...sources], changed: false, added: [], missing: [] };
+  const declared = locations.find((l) => locationKey(l) === key);
+  if (!declared || (declared.pin ?? "") !== (location.pin ?? "")) return { sources: [...sources], changed: false, added: [], missing: [] };
   const next = reconcileSources(sources, location, discovered);
   const before = new Map(sources.map((e) => [e.source, e]));
   const hadAny = sources.some((e) => inLocation(e.source, location));
