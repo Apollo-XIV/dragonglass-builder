@@ -19,6 +19,7 @@ import type { SourceFilter } from "../content/source-filter";
 import type { Patch } from "../patch";
 import { locationKey, normaliseVaultPath } from "../sources/source-key";
 import { togglesForSource } from "../sources/patch-toggles";
+import { layeredFilter } from "../sources/scope";
 import type { LocalPatchEntry, LocationRef, SourceEntry, SourceKey, SourcesConfig } from "../types";
 import { PROFILE_FORMAT, PROFILE_SCHEMA_VERSION, type ProfileLocation, type ProfilePatch, type ProfileSource, type SourcesFile, type TableProfile } from "./types";
 
@@ -98,7 +99,7 @@ export function flattenScope(state: ProfileScope): FlatScope {
       localPatches.push({ path, enabled });
     }
 
-  const sourcebookFilter = file.sourcebookFilter ?? state.vault?.sourcebookFilter;
+  const sourcebookFilter = layeredFilter(state.vault?.sourcebookFilter, file.sourcebookFilter);
   return { locations: [...locations.values()], sources, localPatches, ...(sourcebookFilter ? { sourcebookFilter } : {}) };
 }
 

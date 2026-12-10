@@ -29,6 +29,16 @@ import { togglesForSource } from "./patch-toggles";
  */
 export const CHARACTER_FILTER_REPLACES = true;
 
+/**
+ * The sourcebook filter a character's scope uses: the vault's when the character has none,
+ * otherwise per `CHARACTER_FILTER_REPLACES`. Everything that layers the two (the scope here, a
+ * table profile's flattening) goes through this, so Q3 is decided in one place.
+ */
+export function layeredFilter(vault: SourceFilter | undefined, own: SourceFilter | undefined, replaces = CHARACTER_FILTER_REPLACES): SourceFilter | undefined {
+  if (!own) return vault;
+  return replaces ? own : { ...vault, ...own };
+}
+
 export type ScopeLayer = "vault" | "character";
 
 export interface EffectiveSource {
@@ -112,7 +122,7 @@ export function effectiveSources(vault: SourcesConfig, character?: Partial<Sourc
   local(character?.localPatches, "character");
 
   const own = character?.sourcebookFilter;
-  const sourcebookFilter = !own ? vault.sourcebookFilter : CHARACTER_FILTER_REPLACES ? own : { ...vault.sourcebookFilter, ...own };
+  const sourcebookFilter = layeredFilter(vault.sourcebookFilter, own) ?? {};
 
   return {
     locations: [...locations.values()],

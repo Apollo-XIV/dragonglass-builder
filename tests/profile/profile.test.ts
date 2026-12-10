@@ -13,7 +13,8 @@ import {
   type TableProfile,
 } from "../../src/core/profile";
 import { parsePatch, type Patch } from "../../src/core/patch";
-import { effectiveSources } from "../../src/core/sources/scope";
+import { CHARACTER_FILTER_REPLACES, effectiveSources, layeredFilter } from "../../src/core/sources/scope";
+import { flattenScope } from "../../src/core/profile/build";
 import type { LocationRef, SourcesConfig } from "../../src/core/types";
 
 const repo: LocationRef = { type: "github", location: "Dave/table-rules", pin: "v3", auth: { type: "token", secret: "dave-pat" } };
@@ -86,6 +87,19 @@ function memory(config: SourcesConfig = EMPTY, files: Record<string, string> = {
 function patchesIn(paths: string[], files: Record<string, string>): Patch[] {
   return paths.map((p) => parsePatch(files[p]!).patch!);
 }
+
+describe("the character's sourcebook filter (Q3)", () => {
+  it("layers the same way in a profile as in the scope, through the one helper", () => {
+    const file: SourcesFile = { kind: "sources", schemaVersion: 1, sourcebookFilter: { "source:phb": "exclude" } };
+    const flat = flattenScope({ scope: "character", file, vault }).sourcebookFilter;
+    expect(flat).toEqual(effectiveSources(vault, file).sourcebookFilter);
+    expect(flat).toEqual(layeredFilter(vault.sourcebookFilter, file.sourcebookFilter, CHARACTER_FILTER_REPLACES));
+    // The two readings Q3 chooses between; the scope and the profile follow whichever the constant picks.
+    expect(layeredFilter(vault.sourcebookFilter, file.sourcebookFilter, true)).toEqual({ "source:phb": "exclude" });
+    expect(layeredFilter(vault.sourcebookFilter, file.sourcebookFilter, false)).toEqual({ "source:phb": "exclude", "ruleset:2014": "include" });
+    expect(flattenScope({ scope: "character", file: { kind: "sources", schemaVersion: 1 }, vault }).sourcebookFilter).toEqual(vault.sourcebookFilter);
+  });
+});
 
 describe("buildProfile", () => {
   it("writes the vault's configuration with no auth and its enabled local patches embedded", () => {
