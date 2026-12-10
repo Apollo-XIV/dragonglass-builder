@@ -29,8 +29,30 @@ npm run build                               # typecheck + production bundle
 npm run validate -- content/srd --strict    # validate a content source
 ```
 
-A source that lives in a subdirectory of a repository (`dir` on its `SourceRef`) is validated by
-pointing the CLI at that directory: `npm run validate -- ../repo/srd24 --strict`.
+### Validating sources and patches
+
+`npm run validate -- <dir> --strict` treats `<dir>` as a location and runs discovery over it, as
+the plugin does: every folder holding a `dragonglass.json` is a source, so pointing it at a
+repository with `srd/` and `srd24/` validates both, each alone and then together. `content/core` is
+loaded alongside for reference checks unless `--with <dir>` names something else.
+
+Each source's shipped patches are applied with their manifest defaults, and every patch that is off
+by default is then checked again switched on (a `note` line says so). Patched elements go through
+every check unpatched ones do. Patch findings carry their own codes:
+
+- `stale-op`: a warning. The op was applied, but what it was written against has changed. A human
+  reviews it; expected after an upstream change.
+- `orphan-op`: the op's entity or keyed element isn't there, so it was kept and not applied. A
+  warning, but under `--strict` an error for an op in a source's own shipped patch.
+- `invalid-patch`: an error. A malformed file or op, or a patched element that failed validation
+  (the unpatched one is used).
+
+`--patch <file>` lays a local `.5epatch` over the sources, last, to check it against them; repeat it
+for several. `--json` prints the findings as data, `--quiet` only the summary. `--strict` fails on
+any warning, stale ops included. Every text line reads `<severity>  [<code>] <where>: <message>`,
+where `<where>` for a patch finding is its layer and op index (`local:fixes.5epatch op 2`, or
+`<source key>/<file> op 2` for a shipped patch), the entity, and the path. `docs/patches.md` has
+the patch format and what each finding means.
 
 ## The test vault
 
@@ -40,9 +62,9 @@ it is your own scratch space and Obsidian writes its state there.
 
 To set one up, create `vault/`, open it in Obsidian, enable community plugins, run
 `npm run dev`, and reload. A fresh install loads the two public SRD repos
-(`DEFAULT_SOURCES` in `src/obsidian/settings.ts`) from GitHub, so a new vault needs no
-setup; to work on the small test slice instead, remove them in settings and add
-`content/srd/` as a vault source (for example as `vault/Sources/srd`). Then create a
+(`DEFAULT_LOCATIONS` in `src/obsidian/settings.ts`) from GitHub, so a new vault needs no
+setup; to work on the small test slice instead, switch them off in settings and add a copy of
+`content/srd/` as a vault location (for example as `vault/Sources/srd`). Then create a
 character from the plugin's commands. No test reads from `vault/`; test characters live in `tests/fixtures/`.
 
 ## Architecture
@@ -55,9 +77,10 @@ sources ──▶ ContentIndex ──┐
 character files ───────────┘
 ```
 
-- **Sources** are GitHub repos, vault folders or local paths. Each loads into a
-  `ContentIndex`, where source priority settles id collisions and kind aliases are
-  normalised.
+- **Sources** are found by discovery in *locations* (GitHub repos, vault folders, local
+  paths, zips, single-file URLs): every folder holding a `dragonglass.json`. The enabled
+  ones load into a `ContentIndex`, where source priority settles id collisions, the enabled
+  patches are overlaid (`docs/patches.md`), and kind aliases are normalised.
 - **Character files** are a folder of `.5e` files: `build.5e` holds selections,
   `state.5e` holds live play state as an event log with checkpoints, and `sheet.5e` is
   the manifest naming which file supplies each data type.
@@ -83,8 +106,9 @@ In and working:
 - The content format: elements, all six part types, kinds and stat paths as data,
   aliases, expressions, stacking rules, degradation.
 - The resolver, with the full five-phase order of operations.
-- Sources: vault folders, local paths, pinned GitHub repos, priority and overrides,
-  per-character source files, caching, attribution.
+- Sources: locations (vault folders, local paths, pinned GitHub repos, zips, URLs) with
+  discovery, priority and overrides, shipped and local patches, per-character source files,
+  caching, attribution.
 - Character files, the manifest, cross-file staged writes, debounced state writes.
 - The builder: data-driven choices, levels, the progression browser, the sources panel.
 - The sheet: HP, slots, hit dice, resources, actions, effects, rests, checkpoints,

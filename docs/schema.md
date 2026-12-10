@@ -108,6 +108,17 @@ many books. Beside the element fields a sourcebook has `abbreviation` (required:
 Book metadata lives in content, not in a source's manifest, so it can be patched like any
 other element.
 
+### Sources
+
+Elements are delivered by **sources**: a folder holding a manifest, `dragonglass.json`, and
+optionally a `content/` folder whose every `.json` file holds one element or an array of them.
+The manifest is `{ format: "dragonglass-source", schemaVersion: 2, id, name, description?,
+sourcebooks, patches? }`. `id` is the source's identity (no `#` or `/`), `name` is what every view
+shows, and `sourcebooks` lists the sourcebook element ids it provides. A `dragonglass.json` without
+that `format` is someone else's file and is ignored. `patches` lists the patches the source ships;
+`docs/patches.md` defines them, and `docs/conversion-guide.md`, **Source layout**, how a source is
+laid out and found.
+
 ## Parts
 
 | Part | What it does |
@@ -142,6 +153,7 @@ go stale.
 | An equipment line with `item` | The item id: `srd:item:chain-mail`. With a `name`, the id, `#` and the name lower-cased with spaces as hyphens: `srd:item:book#prayer-book`. Not `quantity`. |
 | An equipment line with `currency` | `currency`. Not the amounts. |
 | An equipment line with `gold` | `gold`. Not the dice or multiplier. |
+| An equipment line with none of these | `entry`. |
 
 - **A repeat is suffixed in order.** The first item with a given key keeps it; the next is `.2`,
   then `.3`: two `resistances` includes are `resistances.include` and `resistances.include.2`.
@@ -156,8 +168,9 @@ go stale.
   loads and resolves: the engine never reads a key, and all it costs is that a patch can't reach
   that item.
 
-These lists stay id-less and are patched whole: `requires.all`, `multiclassRequires.all` and a
-resource's `recharge`.
+Other id-less lists stay that way and are patched whole: `requires.all`, `multiclassRequires.all`,
+a resource's `recharge` and the rest. `docs/patches.md`, **Array modes**, has the full table of how
+each list is patched.
 
 For the same reason, **no object key may contain `.` or `[`**, which a patch path reads as
 syntax (`invalid-key` again). A `cost` is the one exception: its keys are pool keys
@@ -1189,8 +1202,13 @@ provenance**), lifted off the definition. Nothing existing changed meaning.
 gains `scaled`: its `damage`, `heal`, `count` and `targets` at the character's level, substituted.
 `spells[].innate[].castAt` is the slot level an innate cast is at, when the grant fixes one.
 
+**Export 2.8** is additive. `envelope.sources[].key` is the source's key (`github:owner/repo#id`), present
+for a source read from GitHub or a URL, whose key means the same on another machine; absent for a vault
+folder, path or zip. `id` is still the manifest id, and `dir` is now the folder discovery found the
+source in. An element only a local patch supplies has no source to pin and adds nothing to `sources`.
+
 **Export 2.6** is additive. `envelope.sources[].dir` is the folder of the repository the source lives in
-(`srd24`), written when its `SourceRef` had one. A git pin names a whole repo, so with several sources in
+(`srd24`), written when the source is not at its location's root. A git pin names a whole repo, so with several sources in
 one repository the pin alone no longer identifies the source. Absent for a source at the root, and a
 reader that does not know it reads the root, as before. A `hash` pin is unchanged: it covers the files
 read, which exclude the folder.
@@ -1343,8 +1361,9 @@ with `mode: "always-prepared"`.
 
 - Content is validated by `npm run validate -- <source> --strict`, which shares the
   plugin's validator. Core fields are strict; `x-` keys are allowed and ignored.
-- Ids are namespaced by source; a later source may replace or patch an earlier element,
-  resolved by source priority.
+- Ids are namespaced by source. When two sources supply the same id, the one first in load
+  order wins. Changing someone else's element is a patch (`docs/patches.md`), applied after
+  every source.
 - A change to this document is a change to the schema. It wants a matching change to
   `types.ts`, to the validator if the rule is checkable, and a test in `tests/content` or
   `tests/srd/`.

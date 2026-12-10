@@ -43,7 +43,13 @@ and UI tests can run in node.
 src/core/            the rules engine, no Obsidian imports
   types.ts           elements, parts, character files, diagnostics
   expr/              the expression language: parser and evaluator, never eval
-  content/           validator, ContentIndex, requirements, source bundles
+  content/           validator, ContentIndex (and its patch overlay), requirements, source
+                     bundles, part keys; catalog.ts is the query layer the sources UI and
+                     content browser read
+  patch/             the .5epatch format: paths, array modes, base hashes, apply, diff, squash
+  sources/           manifests, discovery, source keys, reconciling a re-read, patch toggles,
+                     local patches, and effectiveSources: what is in force for a scope
+  profile/           .5etable table profiles: build, plan, apply (no UI yet)
   resolver/          collect → stats → resolve; resolved.ts is the output shape
   state/fold.ts      folding the live-state event log
   currency/          coins as data, the transaction field's grammar, change-making, the
@@ -53,7 +59,10 @@ src/core/            the rules engine, no Obsidian imports
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
   character-store.ts one store per character folder; owns reads, writes and resolution
-  sources.ts         vault, path and pinned GitHub source loading
+  sources.ts         reading locations (GitHub, vault, path, zip, URL), discovery, the cache
+  source-config.ts   folding a location's re-read and the vault's .5epatch files into settings
+  scope-index.ts     one ContentIndex per sources configuration, vault or character
+  patch-view.ts      the read-only summary a .5epatch or .5etable opens to
   icons.ts           the dg- icons: game icons (d20, vial), the spell icon roles
                      (dg-concentration, dg-damage-fire, dg-school-evocation...)
   ui/                React
@@ -77,7 +86,8 @@ src/cli/validate.ts  the validation CLI
 src/node/            filesystem source loading, for the CLI and tests only
 content/core/        kinds and stat paths, bundled into the plugin at build time
 content/srd/         a small hand-converted SRD slice for tests and the CLI; not a default source
-                     (the plugin loads the full SRD repos, see DEFAULT_SOURCES in settings.ts)
+                     (the plugin loads the full SRD repos, see DEFAULT_LOCATIONS in settings.ts).
+                     Each is a source: a dragonglass.json manifest beside its content/
 vault/               local test vault, git-ignored (see docs/development.md)
 docs/specs/          the three specs named above
 ```
@@ -377,6 +387,16 @@ code: nothing else knows a gold piece is a hundred copper.
 namespaced by its owning element (`srd:barbarian:rage:rages`). Pool targets in the event
 log are `slots.<n>`, `pact`, `hitDice.<die>`, or `resources.<key>`; `bucketOf` and
 `canonicalPoolKey` in `fold.ts` normalise them.
+
+**Patches are an overlay inside the index build** (`docs/patches.md`). A `.5epatch` changes
+entities by id, never by source. `ContentIndex` applies the enabled patches once per configuration
+(memoised by the sources' keys and pins and the layers' hashes, `overlay-cache.ts`): after
+first-wins shadowing, before kinds, aliases and tags are indexed, shipped patches in load and
+manifest order and then local ones. Nothing downstream knows patches exist — the resolver never
+applies one — so a patch never needs a code path of its own. A source is identified by its
+`SourceKey` (`${type}:${location}#${manifest id}`), never its folder, and shown by its manifest
+`name`. Which sources and patches are in force for a vault or a character is
+`effectiveSources` (`core/sources/scope.ts`), the one place the layering lives.
 
 **Writes are debounced and batched.** `store.update` stages a file and schedules a flush;
 `store.updateMany` stages several so a level-up writes them together. Serialisation
