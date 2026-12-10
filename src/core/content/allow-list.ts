@@ -4,13 +4,15 @@
  *
  * - **Offering**: a picker doesn't offer an element whose sourcebook the allow-list keeps
  *   out (`allowsElement`). Something that isn't content (an ability, a level number) is
- *   never walled.
+ *   never walled. The item lists a DM's gift arrives through (Add items, a custom item
+ *   copied from an existing one) take it as a default the player can lift instead, as the
+ *   content browser does; the builder's choices and spell preparation keep it as a wall.
  * - **Holding**: what a character already has stays, whatever the allow-list says. It is
  *   not removed or invalidated; `allowListViolations` names it, as a warning, so tightening
  *   the filter never breaks a character.
  */
 
-import type { BuildFile, Diagnostic, Element, InventoryFile, SpellsFile } from "../types";
+import type { BuildFile, Diagnostic, Element, SpellsFile } from "../types";
 import type { ContentIndex } from "./index";
 import { matchesFilter, type SourceFilter, type SourcebookRef } from "./source-filter";
 
@@ -37,16 +39,20 @@ export function allowsId(index: ContentIndex, filter: SourceFilter, id: string):
   return allowsElement(index, filter, index.get(id));
 }
 
+/**
+ * What a character holds that the allow-list has a say over. Not its inventory: items are
+ * offered past a lifted allow-list on purpose (a DM's gift), so an item outside it is no
+ * news worth a warning.
+ */
 export interface HeldContent {
   build?: BuildFile;
   spells?: SpellsFile;
-  inventory?: InventoryFile;
 }
 
-/** Every element id a character holds by its own choice: species, background, classes, every pick, spells and items. */
+/** Every element id a character holds by its own choice: species, background, classes, every pick, and spells. */
 export function heldIds(held: HeldContent): { id: string; where: string }[] {
   const out: { id: string; where: string }[] = [];
-  const { build, spells, inventory } = held;
+  const { build, spells } = held;
   if (build?.species) out.push({ id: build.species, where: "species" });
   if (build?.background) out.push({ id: build.background, where: "background" });
   for (const [choice, picks] of Object.entries(build?.choices ?? {})) for (const id of picks ?? []) out.push({ id, where: `choice ${choice}` });
@@ -55,7 +61,6 @@ export function heldIds(held: HeldContent): { id: string; where: string }[] {
     for (const [choice, picks] of Object.entries(level.choices ?? {})) for (const id of picks ?? []) out.push({ id, where: `level ${i + 1}, choice ${choice}` });
   });
   for (const spell of spells?.spells ?? []) out.push({ id: spell.id, where: "spells" });
-  for (const item of inventory?.items ?? []) if (item.id) out.push({ id: item.id, where: "inventory" });
   return out;
 }
 

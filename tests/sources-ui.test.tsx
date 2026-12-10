@@ -20,7 +20,7 @@ import { shippedBySource, toggleCharacterLocalPatch, toggleCharacterPatch, toggl
 import { CharacterStore, type StoreHost } from "../src/obsidian/character-store";
 import { PluginContext, StoreContext } from "../src/obsidian/ui/context";
 import { prepare, type PickerSpec } from "../src/obsidian/ui/builder/picker";
-import { FacetPicker } from "../src/obsidian/ui/builder/facet-picker";
+import { FacetPicker, offeredRows } from "../src/obsidian/ui/builder/facet-picker";
 import { ITEM_FACETS, itemRows } from "../src/obsidian/ui/builder/item-adapter";
 import { SourcesPanel } from "../src/obsidian/ui/builder/sections/sources";
 import { editSeed, SourceBrowser } from "../src/obsidian/ui/content-browser";
@@ -198,11 +198,11 @@ describe("the allow-list is a wall", () => {
     expect(allowListViolations(content, {}, { build })).toEqual([]);
   });
 
-  it("hides walled rows in the item picker, except one already added", () => {
+  const pickerHtml = (allowList?: "wall" | "default"): string => {
     const store = makeStore(filter);
     const rows = itemRows(content).filter((r) => ["srd:item:longsword", "srd:item:dagger"].includes(r.id));
     expect(rows).toHaveLength(2);
-    const html = renderToStaticMarkup(
+    return renderToStaticMarkup(
       createElement(
         StoreContext.Provider,
         { value: store },
@@ -215,11 +215,36 @@ describe("the allow-list is a wall", () => {
           onAdd: () => undefined,
           onStep: () => undefined,
           close: () => undefined,
+          ...(allowList ? { allowList } : {}),
         }),
       ),
     );
+  };
+
+  it("hides walled rows in a walled list, except one already added, with no way to lift it", () => {
+    const html = pickerHtml();
     expect(html).toContain("Dagger");
     expect(html).not.toContain("Longsword");
+    expect(html).not.toContain("Allowed books");
+  });
+
+  it("is a default the item picker can lift: on to begin with, every row once lifted", () => {
+    const html = pickerHtml("default");
+    expect(html).toContain("Dagger");
+    expect(html).not.toContain("Longsword");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Allowed books/);
+
+    const store = makeStore(filter);
+    const rows = ["srd:item:longsword", "srd:item:dagger"];
+    const offer = (lifted: boolean) =>
+      offeredRows(rows, { allows: (id) => store.allows(id), lifted, held: (id) => id === "srd:item:dagger", idOf: (id) => id });
+    expect(offer(false)).toEqual(["srd:item:dagger"]);
+    expect(offer(true)).toEqual(rows);
+  });
+
+  it("doesn't warn about an item from outside it: an item past a lifted allow-list is deliberate", () => {
+    const inventory = { kind: "inventory" as const, schemaVersion: 1, items: [{ uid: "a", id: "srd:item:longsword" }] };
+    expect(allowListViolations(content, filter, { build, inventory } as never).filter((d) => d.subject === "srd:item:longsword")).toEqual([]);
   });
 });
 

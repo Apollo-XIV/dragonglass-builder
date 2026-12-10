@@ -84,21 +84,47 @@ export interface FacetPickerProps<Row> {
     /** Its icons, when not the plus and the check. */
     icons?: { off: string; on: string };
   };
+  /**
+   * How the sourcebook allow-list (spec §5) stands in this list. A `wall`, the default, as in
+   * the builder's choices: what it keeps out isn't offered. A `default`, for the item lists a
+   * DM's gift has to get past: it starts on, as a chip, and can be lifted.
+   */
+  allowList?: "wall" | "default";
   close: () => void;
+}
+
+/**
+ * The rows a picker offers under the allow-list: those it allows and those already held,
+ * or every row once it is lifted.
+ */
+export function offeredRows<Row>(
+  rows: Row[],
+  { allows, lifted, held, idOf }: { allows: (id: string) => boolean; lifted: boolean; held: (row: Row) => boolean; idOf: (row: Row) => string },
+): Row[] {
+  return lifted ? rows : rows.filter((row) => allows(idOf(row)) || held(row));
 }
 
 export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
   const { facets, added, single } = props;
-  // The sourcebook allow-list is a wall (spec §5): a row it keeps out isn't offered, unless
-  // the character already has it, which stays so it can be read and let go.
+  // The sourcebook allow-list (spec §5): a row it keeps out isn't offered, unless the
+  // character already has it, which stays so it can be read and let go. As a default it is a
+  // chip that starts on, and lifting it offers everything.
   const allows = useAllowList();
+  const liftable = props.allowList === "default";
+  const walls = useMemo(() => props.rows.some((row) => !allows(props.idOf(row))), [props.rows, allows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [lifted, setLifted] = useState(false);
   const rows = useMemo(
     () =>
-      props.rows.filter((row) => {
-        const id = props.idOf(row);
-        return allows(id) || (added[id] ?? 0) > 0 || (props.owned?.[id] ?? 0) > 0 || props.toggle?.isOn(row) === true;
+      offeredRows(props.rows, {
+        allows,
+        lifted: liftable && lifted,
+        held: (row) => {
+          const id = props.idOf(row);
+          return (added[id] ?? 0) > 0 || (props.owned?.[id] ?? 0) > 0 || props.toggle?.isOn(row) === true;
+        },
+        idOf: props.idOf,
       }),
-    [props.rows, allows], // eslint-disable-line react-hooks/exhaustive-deps
+    [props.rows, allows, liftable, lifted], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const inDock = useInDock();
   const [query, setQuery] = useState("");
@@ -147,6 +173,19 @@ export function FacetPicker<Row>(props: FacetPickerProps<Row>): ReactNode {
 
   const facetRow = (
     <div className="dg-fp-facets" role="toolbar" aria-label="Filters">
+      {liftable && walls ? (
+        <button
+          className={lifted ? "dg-n-chip dg-fp-facet dg-fp-allow" : "dg-n-chip dg-fp-facet dg-fp-allow is-active"}
+          aria-pressed={!lifted}
+          onClick={() => {
+            setLifted(!lifted);
+            setLimit(WINDOW);
+          }}
+        >
+          Allowed books
+          <span className="dg-sr-only">{lifted ? " (off: every book is shown)" : " (on: tap to show every book)"}</span>
+        </button>
+      ) : null}
       {usable.map((f) => {
         const { active, onlyExcludes } = facetState(filter, f);
         const chip = facetChipLabel(filter, f);

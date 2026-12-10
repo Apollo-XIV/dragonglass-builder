@@ -77,6 +77,7 @@ export function CustomItemFlow({
         nameOf={(r) => r.name}
         searchOf={(r) => r.tags}
         facets={ITEM_FACETS}
+        allowList="default"
         initialFilter={store.index ? characterFilterOf(store.index, store.data.build) : undefined}
         sourceOf={(r) => r.source?.label ?? r.tag}
         iconOf={(r) => itemIcon(r.element)}
