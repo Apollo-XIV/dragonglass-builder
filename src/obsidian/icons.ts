@@ -184,6 +184,7 @@ const ALIASES: Record<string, string> = {
   "dg-status-new": "sparkle",
   "dg-status-stale": "clock-alert",
   "dg-status-orphan": "unlink",
+  "dg-status-warning": "triangle-alert",
   "dg-import-export": "arrow-down-up",
   "dg-reset-to-vault": "rotate-ccw",
   "dg-read-only": "lock",

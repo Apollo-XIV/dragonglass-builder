@@ -75,6 +75,8 @@ src/obsidian/        the plugin
                      (ui/currency-accounts.tsx), the purse scoped to it, and its history as
                      a list, a summary or a graph (ui/currency-graph.tsx). Buying is the item
                      picker's Shop toggle (builder/sections/collections.tsx)
+  ui/browser/open-content-browser.ts  the one way into the content browser, a placeholder
+                     until it is built: every "open in browser" goes through it
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position
@@ -82,7 +84,10 @@ src/obsidian/        the plugin
                      (docs/specs/content-management-main-screen-spec.md): three read-only section cards
                      sharing the height (layout.ts), rows read from the catalog (model.ts), each
                      Edit pushing that section's screen in place. Hosted by a modal over the
-                     settings (content-management-modal.ts) and by a character's sources.5e
+                     settings (content-management-modal.ts) and by a character's sources.5e.
+                     Sourcebooks' Edit screen is its own (SourcebooksScreen.tsx, the rules in
+                     sourcebooks.ts; docs/specs/content-management-sourcebooks-spec.md); the
+                     held book's card is ui/sourcebook-card.tsx, standalone for reuse
   ui/builder/        the builder, for both layouts: sections, picker, change confirmation,
                      session and drafts, the feature flags, the registry that lists sections
   ui/builder/reorder/  dragging levels: the pure state machine, the list, the fold override

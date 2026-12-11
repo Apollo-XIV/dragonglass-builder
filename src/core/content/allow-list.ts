@@ -64,6 +64,19 @@ export function heldIds(held: HeldContent): { id: string; where: string }[] {
   return out;
 }
 
+/** How many different things a character holds from each sourcebook, by sourcebook id: what unticking a book would leave stranded. */
+export function heldBySourcebook(index: ContentIndex, held: HeldContent): Map<string, number> {
+  const seen = new Set<string>();
+  const out = new Map<string, number>();
+  for (const { id } of heldIds(held)) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const element = index.get(id);
+    if (element) out.set(element.source, (out.get(element.source) ?? 0) + 1);
+  }
+  return out;
+}
+
 /**
  * A warning for each thing the character holds that the allow-list keeps out, once per
  * element. Code `unmet-requirement`: it is a rule the character doesn't meet, not broken content.

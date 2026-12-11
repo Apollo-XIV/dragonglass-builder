@@ -1784,6 +1784,7 @@
  * outside the layout. */
 .dg-layout .dg-sr-only,
 .dg-cm .dg-sr-only,
+.dg-cm-portal .dg-sr-only,
 .dg-spell-level .dg-sr-only,
 .dg-currency .dg-sr-only {
   position: absolute;
@@ -3360,6 +3361,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
  * so their tiles and save pills are the desktop's own rather than a second copy. */
 .dg-desk,
 .dg-cm,
+.dg-cm-portal,
+.dg-sbcard,
 .dg-purse,
 .dg-n-ability-block,
 .dg-n-stat-cluster,
@@ -12530,6 +12533,7 @@ body.dg-pane-resizing * {
 .dg-cm [data-state="new"] { --dg-cm-state: var(--color-green); }
 .dg-cm [data-state="stale"] { --dg-cm-state: var(--color-yellow); }
 .dg-cm [data-state="orphan"] { --dg-cm-state: var(--color-orange); }
+.dg-cm [data-state="warning"] { --dg-cm-state: var(--text-warning, var(--color-orange)); }
 
 .dg-cm .dg-cm-row-badge {
   color: var(--dg-cm-state);
@@ -12632,6 +12636,469 @@ body.dg-pane-resizing * {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* -- The Sourcebooks screen (the sourcebooks screen spec) -----------------
+ * Ruleset switches, a search, then the books in their categories. A row is one
+ * button: tapped it ticks, held it opens the book's card over the screen. */
+
+.dg-cm .dg-cm-badge-button {
+  height: auto;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.dg-cm .dg-cm-badge-button:hover {
+  background: color-mix(in srgb, var(--dg-cm-state) 28%, transparent);
+}
+
+.dg-cm-books-sub em {
+  font-style: italic;
+}
+
+.dg-cm-books-sub {
+  font-style: normal;
+}
+
+.dg-cm-books-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+  padding-bottom: var(--d-pad);
+}
+
+.dg-cm-explainer,
+.dg-cm-hint {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.dg-cm-hint {
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+}
+
+/* The accent dot for a row or switch that differs from the vault. */
+.dg-cm-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--d-accent);
+  vertical-align: middle;
+}
+
+.dg-cm-rulesets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--d-gap-tight);
+}
+
+/* Tiles on the page: a fill when off, the accent border and tint when on —
+ * never a fill and a border both. */
+.dg-cm .dg-cm-tile {
+  height: auto;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-normal);
+  cursor: pointer;
+  text-align: left;
+}
+
+.dg-cm .dg-cm-ruleset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: var(--d-gap-tight) var(--d-pad);
+}
+
+.dg-cm .dg-cm-ruleset[aria-pressed="true"] {
+  border-color: var(--d-accent);
+  background: color-mix(in srgb, var(--d-accent) 14%, transparent);
+}
+
+.dg-cm-ruleset-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm .dg-cm-ruleset-check {
+  margin-left: auto;
+  color: var(--d-accent);
+}
+
+.dg-cm-ruleset-check svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dg-cm-ruleset-sub {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-search {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 var(--d-gap-tight);
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+  color: var(--text-muted);
+}
+
+.dg-cm-search .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dg-cm .dg-cm-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.dg-cm-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm .dg-cm-group-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: flex-start;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm-chevron svg {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 120ms ease;
+}
+
+.dg-cm-group[data-open="true"] .dg-cm-chevron svg {
+  transform: rotate(90deg);
+}
+
+.dg-cm-group-count {
+  font-weight: normal;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-cm-book-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-cm .dg-cm-book {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--d-gap-tight) var(--d-pad);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dg-cm .dg-cm-book:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-cm .dg-cm-book[data-inert] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dg-cm .dg-cm-book.is-holding {
+  transform: scale(var(--dg-hold-scale, 0.97));
+  transition: transform var(--dg-hold-time, 300ms) ease var(--dg-hold-delay, 0ms);
+}
+
+.dg-cm-book-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.dg-cm-book-name {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-cm-book-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-tag,
+.dg-cm-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0 0.375rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-surface-sunken);
+  font-size: var(--d-label);
+}
+
+.dg-cm-marker[data-state] {
+  color: var(--dg-cm-state);
+  background: color-mix(in srgb, var(--dg-cm-state) 16%, transparent);
+}
+
+.dg-cm-marker .dg-icon svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.dg-cm-book-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--dg-cm-state);
+  white-space: normal;
+}
+
+/* A checkbox drawn, not native: the control is the button it sits in. */
+.dg-cm-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--text-faint);
+  border-radius: var(--d-radius);
+  color: var(--text-on-accent);
+}
+
+.dg-cm-checkbox[data-state="checked"],
+.dg-cm-checkbox[data-state="mixed"] {
+  border-color: var(--d-accent);
+  background: var(--d-accent);
+}
+
+.dg-cm-checkbox .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 3;
+}
+
+.dg-cm .dg-cm-tri {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.dg-cm .dg-cm-tri:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A held book's card. On a phone, a sheet rising over a scrim inside the screen. */
+.dg-cm-transient {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.dg-cm-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--background-modifier-cover);
+}
+
+.dg-cm-sheet {
+  position: relative;
+  max-height: 85%;
+  overflow-y: auto;
+  padding: 0 var(--d-pad) var(--d-pad);
+  border-radius: var(--d-radius-box) var(--d-radius-box) 0 0;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l);
+  transition: transform 160ms ease;
+  outline: none;
+}
+
+.dg-cm-sheet-grip {
+  display: flex;
+  justify-content: center;
+  padding: var(--d-gap-tight) 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.dg-cm-sheet-handle {
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--background-modifier-border-hover);
+}
+
+/* On a wider screen, a popover beside the row, over everything (the screen may
+ * itself be a modal). */
+.dg-cm-popover-catcher {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-menu);
+}
+
+.dg-cm-popover {
+  position: fixed;
+  z-index: var(--layer-menu);
+  width: min(22rem, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: var(--d-pad);
+  border-radius: var(--d-radius-box);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l);
+  outline: none;
+}
+
+/* The sourcebook card: standalone, so it carries the design scale itself. */
+.dg-sbcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+}
+
+.dg-sbcard-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--d-gap);
+}
+
+.dg-sbcard-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 3rem;
+  height: 3rem;
+  padding: 0 0.375rem;
+  border-radius: var(--d-radius-box);
+  background: color-mix(in srgb, var(--d-accent) 18%, transparent);
+  color: var(--d-accent);
+  font-weight: var(--font-bold);
+  font-size: var(--font-ui-small);
+}
+
+.dg-sbcard-titles {
+  min-width: 0;
+}
+
+.dg-sbcard-name {
+  margin: 0 0 0.25rem;
+  font-size: var(--font-ui-large);
+  line-height: 1.25;
+}
+
+.dg-sbcard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.dg-sbcard-chip {
+  padding: 0 0.5rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+  font-size: var(--d-label);
+  text-transform: capitalize;
+  color: var(--text-muted);
+}
+
+.dg-sbcard-chip[data-status="allowed"] {
+  color: var(--color-green);
+  background: color-mix(in srgb, var(--color-green) 16%, transparent);
+}
+
+.dg-sbcard-desc {
+  margin: 0;
+  font-size: var(--font-ui-small);
+}
+
+.dg-sbcard-desc[data-missing] {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.dg-sbcard-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem var(--d-gap);
+  margin: 0;
+  font-size: var(--font-ui-small);
+}
+
+.dg-sbcard-details dt {
+  color: var(--text-muted);
+}
+
+.dg-sbcard-details dd {
+  margin: 0;
+}
+
+.dg-sbcard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+}
+
+.dg-sbcard .dg-sbcard-action {
+  flex: 1;
+  min-height: 44px;
 }
 
 /* The vault's host: a modal over the settings, given a height to share out. A

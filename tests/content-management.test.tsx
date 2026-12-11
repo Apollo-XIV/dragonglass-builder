@@ -276,7 +276,7 @@ describe("the screen", () => {
       createElement(ContentManagement, {
         scope: { character: "Ilsa" },
         subtitle: "Ilsa",
-        character: { file, name: "Ilsa", reset: async () => undefined },
+        character: { file, name: "Ilsa", reset: async () => undefined, write: () => undefined },
         profileScope: () => ({ scope: "character" as const, file, vault: config }),
         profileName: "Ilsa",
         renderEdit: () => null,

@@ -42,6 +42,7 @@ import { UPDATE_CHECK_MS, UpdatesModal, applyUpdates, scanForUpdates, type Updat
 import { DRAGONGLASS_VIEW, DragonglassFileView } from "./obsidian/view";
 import type { Draft, DraftStore } from "./obsidian/ui/builder/drafts";
 import { NewCharacterModal } from "./obsidian/modals/new-character";
+import { booksInScope } from "./obsidian/ui/content-management/sourcebooks";
 
 export default class DragonglassPlugin extends Plugin {
   settings: DragonglassSettings = DEFAULT_SETTINGS;
@@ -381,6 +382,11 @@ export default class DragonglassPlugin extends Plugin {
     await this.reloadContent();
   }
 
+  /** Saves a change no index or character reads: something only remembered, like which sourcebooks have been seen. */
+  async persistSettings(): Promise<void> {
+    await this.persist();
+  }
+
   async saveSettings(): Promise<void> {
     await this.persist();
     this.sources.setTier(this.settings.caching);
@@ -533,8 +539,21 @@ export default class DragonglassPlugin extends Plugin {
   async indexFor(characterSources?: SourcesFile): Promise<ContentIndex> {
     const index = await this.scopes.indexFor(characterSources);
     index.setRulesetOverrides(this.settings.rulesets);
-    if (!characterSources) this.vaultIndex = index;
+    if (!characterSources) {
+      this.vaultIndex = index;
+      this.takeSeenBaseline();
+    }
     return index;
+  }
+
+  /**
+   * The first time the vault's books are listed, every one already there counts as seen, so
+   * only a book that arrives after that is marked new.
+   */
+  private takeSeenBaseline(): void {
+    if (this.settings.seenSourcebooks !== undefined) return;
+    this.settings.seenSourcebooks = booksInScope(this.catalog, "vault").map((b) => b.id);
+    void this.persist();
   }
 
   /** The sources configuration in force for a character, or the vault: what loads, and its sourcebook allow-list. */

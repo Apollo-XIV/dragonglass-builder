@@ -171,6 +171,7 @@ export function resetSection<T extends Partial<SourcesFile>>(file: T, section: S
   switch (section) {
     case "sourcebooks":
       delete next.sourcebookFilter;
+      delete next.seenSourcebooks;
       break;
     case "patches":
       delete next.patchToggles;

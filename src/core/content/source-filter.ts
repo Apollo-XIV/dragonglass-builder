@@ -89,4 +89,14 @@ export function matchesFilter(filter: SourceFilter, ref: SourcebookRef | undefin
   return passes(filter, "ruleset:", ref?.ruleset, ref !== undefined) && passes(filter, "source:", ref?.id);
 }
 
+/** Whether the ruleset facet lets a ruleset through. A book that names none is never kept out by it. */
+export function passesRuleset(filter: SourceFilter, ruleset: string | undefined): boolean {
+  return passes(filter, "ruleset:", ruleset, true);
+}
+
+/** Whether the sourcebook facet lets a book through: the allow-list's own tick for it, its ruleset aside. */
+export function passesSourcebook(filter: SourceFilter, id: string): boolean {
+  return passes(filter, "source:", id);
+}
+
 export const activeCount = (filter: SourceFilter): number => Object.keys(filter).length;

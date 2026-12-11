@@ -1,11 +1,11 @@
 /**
  * Content Management at the vault's scope: opened from the settings' "Manage Content and
  * Sources", over the settings the way Obsidian's own theme browser opens (a modal, which a
- * phone shows full screen). Each section's Edit screen is, for now, the phase-1 controls
- * (`VaultSourcesSettings`), drawn into the pushed screen.
+ * phone shows full screen). Sourcebooks has its own Edit screen; the others are, for now, the
+ * phase-1 controls (`VaultSourcesSettings`), drawn into the pushed screen.
  */
 
-import { Component, Modal, Platform, type App } from "obsidian";
+import { Component, Modal, Platform, Scope, type App } from "obsidian";
 import { StrictMode, createElement, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type DragonglassPlugin from "../main";
@@ -52,11 +52,36 @@ export class ContentManagementModal extends Modal {
   }
 }
 
-/** The default shell, with a phone's back button claimable, so it steps out of an Edit screen before it closes the modal. */
+/**
+ * The default shell, with back claimable — a phone's back button, or Escape on a desktop — so
+ * it steps out of a card, then an Edit screen, before it closes the modal.
+ */
 function VaultShell({ app, children }: { app: App; children?: ReactNode }): ReactNode {
   const base = useShell();
-  const shell = useMemo<Shell>(() => ({ ...base, claimBack: (onBack) => (Platform.isMobileApp ? claimBack(app, onBack) : () => {}) }), [base, app]);
+  const shell = useMemo<Shell>(
+    () => ({
+      ...base,
+      claimBack: (onBack) => (Platform.isMobileApp ? claimBack(app, onBack) : claimEscape(app, onBack)),
+      // Per vault, as the character views keep theirs.
+      prefs: {
+        get: <T,>(key: string) => (app.loadLocalStorage(`dragonglass-${key}`) ?? undefined) as T | undefined,
+        set: (key, value) => app.saveLocalStorage(`dragonglass-${key}`, value),
+      },
+    }),
+    [base, app],
+  );
   return createElement(ShellContext.Provider, { value: shell }, children);
+}
+
+/** Escape calls `onBack` instead of closing the modal, until released. Claims stack, the latest first. */
+function claimEscape(app: App, onBack: () => void): () => void {
+  const scope = new Scope(app.scope);
+  scope.register([], "Escape", () => {
+    onBack();
+    return false;
+  });
+  app.keymap.pushScope(scope);
+  return () => app.keymap.popScope(scope);
 }
 
 function VaultContentManagement({ plugin }: { plugin: DragonglassPlugin }): ReactNode {

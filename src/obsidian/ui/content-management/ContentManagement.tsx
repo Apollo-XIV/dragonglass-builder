@@ -14,12 +14,16 @@ import { Notice } from "obsidian";
 import type { CatalogScope } from "../../../core/content/catalog";
 import type { ProfileScope } from "../../../core/profile";
 import type { ImportedProfile, SourcesFile } from "../../../core/types";
+import type DragonglassPlugin from "../../../main";
 import { ConfirmModal } from "../../modals/confirm";
 import { profileOf, profileStatus, saveProfile, type ProfileStatus } from "../../profile-io";
 import { Icon } from "../components";
 import { usePlugin } from "../context";
 import { useShell } from "../narrow/platform";
 import { shareHeights } from "./layout";
+import { Badge } from "./parts";
+import { SourcebooksScreen, type AllowListAccess } from "./SourcebooksScreen";
+import { booksInScope, seenFor, sourcebooksView } from "./sourcebooks";
 import {
   attentionLabel,
   badgeCounts,
@@ -38,11 +42,15 @@ export interface ContentManagementProps {
   scope: CatalogScope;
   /** Under the title, in italics: "Vault-Wide", or the character's name. */
   subtitle: string;
-  /** At a character's scope: its `sources.5e`, and how to take a section's overrides out of it. */
+  /** At a character's scope: its `sources.5e`, and how to change it or take a section's overrides out of it. */
   character?: {
     file: Partial<SourcesFile>;
     name: string;
     reset: (section: SectionId) => Promise<void>;
+    /** Lays these fields over its `sources.5e`. */
+    write: (next: Partial<SourcesFile>) => void;
+    /** How many things the character holds from each sourcebook, by book id; absent while unknown. */
+    usage?: ReadonlyMap<string, number>;
   };
   /** The scope's configuration, for exporting it as a table profile and comparing it with the imported one. */
   profileScope: () => ProfileScope;
@@ -50,8 +58,8 @@ export interface ContentManagementProps {
   profileName: string;
   /** The profile this scope was last imported from. */
   imported?: ImportedProfile;
-  /** A section's Edit screen, pushed in place of the overview. */
-  renderEdit: (section: SectionId) => ReactNode;
+  /** A section's Edit screen, pushed in place of the overview; Sourcebooks draws its own. */
+  renderEdit: (section: Exclude<SectionId, "sourcebooks">) => ReactNode;
 }
 
 const TITLES: Record<SectionId, string> = {
@@ -63,9 +71,37 @@ const TITLES: Record<SectionId, string> = {
 export function ContentManagement(props: ContentManagementProps): ReactNode {
   const [editing, setEditing] = useState<SectionId>();
   const shell = useShell();
+  const { plugin, app } = usePlugin();
+  const access = useAllowListAccess(plugin, props.scope, props.character);
+  const { character } = props;
 
   // A pushed Edit screen is one step back, on a phone's back button as well as the arrow.
   useEffect(() => (editing ? shell.claimBack(() => setEditing(undefined)) : undefined), [editing, shell]);
+
+  const reset = character
+    ? async (section: SectionId) => {
+        const ok = await ConfirmModal.ask(
+          app,
+          `Reset ${TITLES[section].toLowerCase()} to the vault's settings?`,
+          resetMessage(character.file, section, character.name),
+          "Reset",
+        );
+        if (ok) await character.reset(section);
+      }
+    : undefined;
+  const canReset = (section: SectionId) => (reset && overrides(character?.file, section) ? () => void reset(section) : undefined);
+
+  if (editing === "sourcebooks")
+    return (
+      <SourcebooksScreen
+        scope={props.scope}
+        subtitle={props.subtitle}
+        access={access}
+        {...(character ? { character: { name: character.name, ...(character.usage ? { usage: character.usage } : {}) } } : {})}
+        onBack={() => setEditing(undefined)}
+        onReset={canReset("sourcebooks")}
+      />
+    );
 
   if (editing)
     return (
@@ -84,10 +120,45 @@ export function ContentManagement(props: ContentManagementProps): ReactNode {
       </div>
     );
 
-  return <Overview {...props} onEdit={setEditing} />;
+  return <Overview {...props} access={access} canReset={canReset} onEdit={setEditing} />;
 }
 
-function Overview({ scope, subtitle, character, profileScope, profileName, imported, onEdit }: ContentManagementProps & { onEdit: (section: SectionId) => void }): ReactNode {
+/**
+ * The scope's allow-list and seen books, and how to change them: the plugin settings for the
+ * vault, saved and every index looked up again; the character's `sources.5e` for a character.
+ */
+function useAllowListAccess(plugin: DragonglassPlugin, scope: CatalogScope, character: ContentManagementProps["character"]): AllowListAccess {
+  const [, redraw] = useState(0);
+  return {
+    filter: plugin.catalog.filter(scope).filter,
+    ...(character ? { vaultFilter: plugin.catalog.filter("vault").filter } : {}),
+    seen: seenFor(plugin.settings, character?.file),
+    write: ({ filter, seen }) => {
+      // A character with no allow-list of its own shares the vault's seen books, so marking
+      // them seen there marks them for the vault; its first tick gives it a list of each.
+      if (character && (filter || character.file.sourcebookFilter)) {
+        character.write({ ...(filter ? { sourcebookFilter: filter } : {}), ...(seen ? { seenSourcebooks: seen } : {}) });
+        return;
+      }
+      if (filter) plugin.settings.sourcebookFilter = filter;
+      if (seen) plugin.settings.seenSourcebooks = seen;
+      redraw((n) => n + 1);
+      // Only the allow-list changes what a character is offered; a seen list is just remembered.
+      void (filter ? plugin.saveSettingsAndRefresh() : plugin.persistSettings());
+    },
+  };
+}
+
+function Overview({
+  scope,
+  subtitle,
+  profileScope,
+  profileName,
+  imported,
+  access,
+  canReset,
+  onEdit,
+}: ContentManagementProps & { access: AllowListAccess; canReset: (section: SectionId) => (() => void) | undefined; onEdit: (section: SectionId) => void }): ReactNode {
   const { plugin, app } = usePlugin();
   useCatalogVersion();
   // The vault's index is built on demand; the overview's counts and books need it.
@@ -102,19 +173,7 @@ function Overview({ scope, subtitle, character, profileScope, profileName, impor
   };
   const view = overview(plugin.catalog, scope, { modified });
   const now = Date.now();
-
-  const reset = character
-    ? async (section: SectionId) => {
-        const ok = await ConfirmModal.ask(
-          app,
-          `Reset ${TITLES[section].toLowerCase()} to the vault's settings?`,
-          resetMessage(character.file, section, character.name),
-          "Reset",
-        );
-        if (ok) await character.reset(section);
-      }
-    : undefined;
-  const canReset = (section: SectionId) => (reset && overrides(character?.file, section) ? () => void reset(section) : undefined);
+  const fresh = sourcebooksView(booksInScope(plugin.catalog, scope), { filter: access.filter, seen: access.seen }).fresh.length;
 
   return (
     <div className="dg-cm" data-screen="overview">
@@ -131,6 +190,7 @@ function Overview({ scope, subtitle, character, profileScope, profileName, impor
           rows={view.sourcebooks}
           rowKey={(b) => b.id}
           renderRow={(b) => <BookRowView book={b} />}
+          badges={fresh ? [{ state: "new", count: fresh }] : []}
           empty="No sourcebooks are enabled."
           onReset={canReset("sourcebooks")}
           onEdit={() => onEdit("sourcebooks")}
@@ -267,11 +327,7 @@ export function SectionCard<T>({ title, description, rows, rowKey, renderRow, ba
         </div>
         <div className="dg-cm-card-tools">
           {badges.map(({ state, count }) => (
-            <span key={state} className="dg-cm-badge" data-state={state}>
-              <Icon name={`dg-status-${state}`} tooltip={attentionLabel(state, count)} />
-              <span aria-hidden="true">{count}</span>
-              <span className="dg-sr-only">{attentionLabel(state, count)}</span>
-            </span>
+            <Badge key={state} state={state} icon={`dg-status-${state}`} count={count} label={attentionLabel(state, count)} />
           ))}
           {onReset && (
             <button className="dg-cm-reset dg-cm-icon-button" onClick={onReset}>
@@ -393,12 +449,14 @@ function ImportExportMenu({ profileScope, profileName, imported }: Pick<ContentM
       e.stopPropagation();
       setOpen(false);
     };
-    document.addEventListener("pointerdown", away, true);
-    document.addEventListener("keydown", escape, true);
+    // The screen's own document: the settings, and this with them, may be in a window of their own.
+    const doc = ref.current?.ownerDocument ?? document;
+    doc.addEventListener("pointerdown", away, true);
+    doc.addEventListener("keydown", escape, true);
     return () => {
       live = false;
-      document.removeEventListener("pointerdown", away, true);
-      document.removeEventListener("keydown", escape, true);
+      doc.removeEventListener("pointerdown", away, true);
+      doc.removeEventListener("keydown", escape, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

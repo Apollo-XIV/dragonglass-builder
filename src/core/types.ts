@@ -1169,6 +1169,12 @@ export interface SourcesConfig {
   /** Apply order: a later patch lands on top of an earlier one. */
   localPatches: LocalPatchEntry[];
   sourcebookFilter: SourceFilter;
+  /**
+   * The sourcebooks someone has made a choice about here, by id. A book in scope that isn't
+   * listed is new: it arrived with a source and is marked until it is ticked, unticked or seen.
+   * Absent until the first list is taken, when everything already loaded counts as seen.
+   */
+  seenSourcebooks?: string[];
   /** The table profile this configuration was last imported from. */
   importedProfile?: ImportedProfile;
 }
@@ -1201,6 +1207,8 @@ export interface SourcesFile extends CharacterFile {
   localPatches?: LocalPatchEntry[];
   /** When present, replaces the vault's filter wholesale (spec §5, Q3). */
   sourcebookFilter?: SourceFilter;
+  /** The sourcebooks this character's allow-list has made a choice about; absent, the vault's (`SourcesConfig.seenSourcebooks`). */
+  seenSourcebooks?: string[];
   /** The table profile this character's configuration was last imported from. */
   importedProfile?: ImportedProfile;
 }
