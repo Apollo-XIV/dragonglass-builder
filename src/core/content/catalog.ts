@@ -35,7 +35,7 @@ import type { Manifest } from "../sources/manifest";
 import { effectivePatches } from "../sources/patch-toggles";
 import { togglesForSource } from "../sources/patch-toggles";
 import { effectiveSources, type EffectiveSources, type ScopeLayer } from "../sources/scope";
-import { describeLocation, locationKey, normaliseVaultPath, parseSourceKey } from "../sources/source-key";
+import { describeLocation, isWritableLocation, locationKey, normaliseVaultPath, parseSourceKey } from "../sources/source-key";
 import type {
   Diagnostic,
   Element,
@@ -118,6 +118,8 @@ export interface SourceView {
   from: ScopeLayer;
   /** Its location's `locationKey`. */
   location: string;
+  /** Fetched or packed (a GitHub repo, a URL, a zip) rather than files this device can write. */
+  readOnly: boolean;
   isNew: boolean;
   missing: boolean;
   state: SourceState;
@@ -151,6 +153,11 @@ export interface PatchView extends PatchCounts {
   authors?: PatchAuthor[];
   enabled: boolean;
   locked: boolean;
+  /**
+   * Not to be edited in place. A shipped patch is read-only when its source is; a local one
+   * when its entry says so (`LocalPatchEntry.readOnly`).
+   */
+  readOnly: boolean;
   group?: string;
   /** Shipped only: the manifest's default. */
   default?: boolean;
@@ -333,6 +340,7 @@ export class Catalog {
         enabled: enabled.has(entry.source),
         from,
         location: parsed ? locationKey(parsed) : "",
+        readOnly: parsed ? !isWritableLocation(parsed) : true,
         isNew: entry.found?.isNew === true,
         missing: entry.found?.missing === true || status?.state === "missing",
         state: status?.state ?? (entry.found?.missing ? "missing" : "loading"),
@@ -385,6 +393,7 @@ export class Catalog {
           ...(state.description ? { description: state.description } : {}),
           enabled: state.enabled,
           locked: state.locked,
+          readOnly: source.readOnly,
           ...(state.group ? { group: state.group } : {}),
           default: state.default,
           source: source.key,
@@ -400,7 +409,7 @@ export class Catalog {
 
     const enabledLocal = new Set(this.effective(scope).localPatches.map((p) => p.path));
     const listed = new Set<string>();
-    const local = (path: string, from: ScopeLayer) => {
+    const local = (path: string, from: ScopeLayer, readOnly: boolean) => {
       const clean = normaliseVaultPath(path);
       if (listed.has(clean)) return;
       listed.add(clean);
@@ -414,6 +423,7 @@ export class Catalog {
         ...(info?.authors ? { authors: info.authors } : {}),
         enabled: enabledLocal.has(clean),
         locked: false,
+        readOnly,
         file: clean,
         from,
         applied: applied.has(id),
@@ -422,8 +432,8 @@ export class Catalog {
         diagnostics: [...(info?.diagnostics ?? []), ...diagnosticsOf(id)],
       });
     };
-    for (const p of this.input.vault.localPatches) local(p.path, "vault");
-    for (const p of character?.localPatches ?? []) local(p.path, "character");
+    for (const p of this.input.vault.localPatches) local(p.path, "vault", p.readOnly === true);
+    for (const p of character?.localPatches ?? []) local(p.path, "character", p.readOnly === true);
     return out;
   }
 

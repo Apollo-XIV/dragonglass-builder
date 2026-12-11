@@ -18,16 +18,18 @@ export const LOCAL_PATCH_EXTENSION = "5epatch";
 
 /**
  * Open question Q2, in one place: where local patches are found and how they start. The
- * default is anywhere in the vault, starting disabled. A configured folder would be
- * `{ folder: "Patches", startEnabled: false }`.
+ * default is anywhere in the vault, starting disabled and read-only: a file that turns up in
+ * the vault came from somewhere else, so it is not this vault's to edit until the person says
+ * so. A configured folder would be `{ folder: "Patches", startEnabled: false, startReadOnly: true }`.
  */
 export interface LocalPatchPolicy {
   /** Only files under this vault folder count; absent means anywhere. */
   folder?: string;
   startEnabled: boolean;
+  startReadOnly: boolean;
 }
 
-export const LOCAL_PATCH_POLICY: LocalPatchPolicy = { startEnabled: false };
+export const LOCAL_PATCH_POLICY: LocalPatchPolicy = { startEnabled: false, startReadOnly: true };
 
 /** Whether a vault path is a local patch the plugin should list. */
 export function isLocalPatchPath(path: string, policy: LocalPatchPolicy = LOCAL_PATCH_POLICY): boolean {
@@ -56,7 +58,7 @@ export function mergeLocalPatches(
   const known = new Set(current.map((e) => normaliseVaultPath(e.path)));
   const added = [...present].filter((p) => !known.has(p));
   return {
-    entries: [...current, ...added.map((path) => ({ path, enabled: policy.startEnabled }))],
+    entries: [...current, ...added.map((path) => ({ path, enabled: policy.startEnabled, ...(policy.startReadOnly ? { readOnly: true } : {}) }))],
     added,
     missing: current.map((e) => e.path).filter((p) => !present.has(normaliseVaultPath(p))),
   };

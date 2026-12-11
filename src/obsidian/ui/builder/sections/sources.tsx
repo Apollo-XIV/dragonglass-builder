@@ -29,6 +29,7 @@ import {
   patchCounts,
   setFilterMode,
   shippedBySource,
+  setLocalPatchReadOnly,
   toggleCharacterLocalPatch,
   toggleCharacterPatch,
 } from "../../../sources-ui";
@@ -579,6 +580,8 @@ function LocalPatches({ store }: { store: CharacterStore }): ReactNode {
     view.from === "vault"
       ? write(toggleCharacterLocalPatch(file(), plugin.settings, view.file, on))
       : write({ ...file(), localPatches: own.map((p) => (normaliseVaultPath(p.path) === view.file ? { ...p, enabled: on } : p)) });
+  const setReadOnly = (path: string, readOnly: boolean): Promise<void> =>
+    write({ ...file(), localPatches: setLocalPatchReadOnly(own, path, readOnly) });
   const remove = (path: string): Promise<void> => {
     const rest = own.filter((p) => normaliseVaultPath(p.path) !== path);
     const { localPatches: _old, ...f } = file();
@@ -605,9 +608,16 @@ function LocalPatches({ store }: { store: CharacterStore }): ReactNode {
                 <Pill tone="info">{v.from === "vault" ? "vault" : "this character"}</Pill>
                 {patchCounts(v) ? <span className="dg-muted">{patchCounts(v)}</span> : null}
                 {v.from === "character" ? (
-                  <button className="dg-button is-quiet" onClick={() => void remove(v.file)}>
-                    Remove
-                  </button>
+                  <>
+                    <button className="dg-button is-quiet" onClick={() => void setReadOnly(v.file, !v.readOnly)}>
+                      {v.readOnly ? "Make editable" : "Make read-only"}
+                    </button>
+                    <button className="dg-button is-quiet" onClick={() => void remove(v.file)}>
+                      Remove
+                    </button>
+                  </>
+                ) : v.readOnly ? (
+                  <span className="dg-muted">read-only</span>
                 ) : null}
               </div>
               {v.diagnostics.length ? <Diagnostics diagnostics={uniqueDiagnostics(v.diagnostics)} title="Patch problems" /> : null}
@@ -630,7 +640,9 @@ function LocalPatches({ store }: { store: CharacterStore }): ReactNode {
             className="dg-button"
             disabled={!adding}
             onClick={() => {
-              void write({ ...file(), localPatches: [...own, { path: adding, enabled: true }] });
+              // The file keeps whatever the vault's list says of it: read-only stays read-only.
+              const listed = plugin.settings.localPatches.find((e) => normaliseVaultPath(e.path) === adding);
+              void write({ ...file(), localPatches: [...own, { path: adding, enabled: true, ...(listed?.readOnly ? { readOnly: true } : {}) }] });
               setAdding("");
             }}
           >

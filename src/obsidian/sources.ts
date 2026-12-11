@@ -31,6 +31,7 @@ import {
   describeLocation,
   discoverSources,
   isSkippedFolder,
+  isWritableLocation,
   locationKey,
   parseSourceKey,
   zipReader,
@@ -44,7 +45,7 @@ import type { CacheTier } from "./settings";
 
 /** vault and path locations are local files the plugin can write back to; the rest are fetched or packed. */
 export function isWritableSource(location: Pick<LocationRef, "type">): boolean {
-  return location.type === "vault" || location.type === "path";
+  return isWritableLocation(location);
 }
 
 /** A source as the writers and the content browser address it: its location and the folder discovery found it in. */

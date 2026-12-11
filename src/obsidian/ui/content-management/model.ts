@@ -35,7 +35,7 @@ export interface PatchRow {
   /** When the file last changed, for a local patch. */
   modified?: number;
   enabled: boolean;
-  locked: boolean;
+  readOnly: boolean;
   attention: Attention[];
 }
 
@@ -47,6 +47,7 @@ export interface SourceRow {
   bookCount: number;
   rulesetBadge?: string;
   enabled: boolean;
+  readOnly: boolean;
   attention: Attention[];
 }
 
@@ -76,7 +77,7 @@ export function overview(catalog: Catalog, scope: CatalogScope, options: Overvie
         ...(p.opCount !== undefined ? { opCount: p.opCount } : {}),
         ...(modified !== undefined ? { modified } : {}),
         enabled: p.enabled,
-        locked: p.locked,
+        readOnly: p.readOnly,
         attention: [...(p.stale ? (["stale"] as const) : []), ...(p.orphan ? (["orphan"] as const) : [])],
       };
     }),
@@ -94,6 +95,7 @@ export function overview(catalog: Catalog, scope: CatalogScope, options: Overvie
         bookCount: s.sourcebooks.length,
         ...(s.rulesetBadge ? { rulesetBadge: s.rulesetBadge } : {}),
         enabled: s.enabled,
+        readOnly: s.readOnly,
         attention,
       };
     }),

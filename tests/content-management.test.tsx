@@ -20,6 +20,8 @@ import { PluginContext } from "../src/obsidian/ui/context";
 import { ContentManagement } from "../src/obsidian/ui/content-management/ContentManagement";
 import { shareHeights } from "../src/obsidian/ui/content-management/layout";
 import { badgeCounts, overrides, overview, resetMessage, resetSection, sinceLabel } from "../src/obsidian/ui/content-management/model";
+import { mergeLocalPatches } from "../src/core/sources";
+import { setLocalPatchReadOnly } from "../src/obsidian/sources-ui";
 import { makeManager, manifest } from "./helpers-vault";
 
 describe("sharing the height", () => {
@@ -82,7 +84,7 @@ async function vault() {
     { source: "vault:P#gone", enabled: true, found: { dir: "gone", name: "Gone Source", missing: true } },
     { source: "vault:P#fresh", enabled: false, found: { dir: "fresh", name: "Fresh Source", isNew: true } },
   );
-  config.localPatches = [{ path: "house.5epatch", enabled: true }];
+  config.localPatches = [{ path: "house.5epatch", enabled: true, readOnly: true }];
   const scopes = new ScopeIndexes({ sources: manager, config: () => config, readVaultFile: async (path) => adapter.files.get(path) });
   return { manager, config, scopes };
 }
@@ -111,10 +113,11 @@ describe("what the sections list", () => {
       { id: "p:new", name: "New Book", abbreviation: "NB", category: "supplement" },
     ]);
 
-    expect(view.patches.map((p) => [p.name, p.enabled, p.locked, p.opCount, p.attention])).toEqual([
-      ["Errata", true, true, 2, []],
+    // The shipped ones are as editable as their vault-folder source; the house patch's entry says it isn't.
+    expect(view.patches.map((p) => [p.name, p.enabled, p.readOnly, p.opCount, p.attention])).toEqual([
+      ["Errata", true, false, 2, []],
       ["Extra", false, false, undefined, []],
-      ["House rules", true, false, 1, ["stale"]],
+      ["House rules", true, true, 1, ["stale"]],
     ]);
     expect(view.patches[2]).toMatchObject({ file: "house.5epatch", kind: "local", modified: 1000 });
 
@@ -123,7 +126,7 @@ describe("what the sections list", () => {
       ["Gone Source", true, ["missing"]],
       ["Fresh Source", false, ["new"]],
     ]);
-    expect(view.sources[0]).toMatchObject({ where: "P", bookCount: 2, rulesetBadge: "2014 · 2024" });
+    expect(view.sources[0]).toMatchObject({ where: "P", bookCount: 2, rulesetBadge: "2014 · 2024", readOnly: false });
     expect(badgeCounts(view.sources)).toEqual([
       { state: "missing", count: 1 },
       { state: "new", count: 1 },
@@ -136,6 +139,34 @@ describe("what the sections list", () => {
     config.sourcebookFilter = { "ruleset:2024": "include" };
     expect(overview(catalog, "vault").sourcebooks.map((b) => b.id)).toEqual(["p:new"]);
     expect(overview(catalog, { character: "Ilsa" }).sourcebooks.map((b) => b.id)).toEqual(["p:book"]);
+  });
+});
+
+describe("read-only", () => {
+  it("is a source fetched or packed rather than files this device writes, and every patch it ships", async () => {
+    const { manager, adapter } = await makeManager();
+    adapter.files.set("Z/dragonglass.json", manifest("z", { name: "Zipped", patches: [{ file: "patches/a.5epatch", name: "A" }] }));
+    const config: SourcesConfig = {
+      locations: [{ type: "github", location: "me/repo", pin: "v1" }, { type: "vault", location: "Z" }],
+      sources: [
+        { source: "github:me/repo#r", enabled: false, found: { dir: "", name: "From GitHub" } },
+        { source: "vault:Z#z", enabled: false, found: { dir: "", name: "Here" } },
+      ],
+      localPatches: [],
+      sourcebookFilter: {},
+    };
+    const catalog = makeCatalog({ config: () => config, sources: manager, localPatches: () => new Map(), characters: () => [], vaultIndex: () => undefined });
+    expect(overview(catalog, "vault").sources.map((s) => [s.name, s.readOnly])).toEqual([
+      ["From GitHub", true],
+      ["Here", false],
+    ]);
+  });
+
+  it("is where a patch dropped into the vault starts, and where a profile import leaves one", () => {
+    expect(mergeLocalPatches([], ["x.5epatch"]).entries).toEqual([{ path: "x.5epatch", enabled: false, readOnly: true }]);
+    const entries = [{ path: "x.5epatch", enabled: true, readOnly: true }];
+    expect(setLocalPatchReadOnly(entries, "x.5epatch", false)).toEqual([{ path: "x.5epatch", enabled: true }]);
+    expect(setLocalPatchReadOnly([{ path: "x.5epatch", enabled: true }], "x.5epatch", true)).toEqual(entries);
   });
 });
 
@@ -233,6 +264,8 @@ describe("the screen", () => {
     expect(html).toContain('data-state="stale"');
     expect(html).toContain('data-state="missing"');
     expect(html).toContain('data-enabled="false"');
+    // The house patch is read-only; nothing else here is (a vault folder source and what it ships).
+    expect(html.match(/dg-cm-lock/g)).toHaveLength(1);
     expect(html).not.toContain("dg-cm-reset");
   });
 

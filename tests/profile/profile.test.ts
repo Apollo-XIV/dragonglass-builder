@@ -216,8 +216,8 @@ describe("round trip", () => {
     expect(config.sources.map(({ found, ...e }) => ({ ...e, dir: found?.dir }))).toEqual(vault.sources.map(({ found, ...e }) => ({ ...e, dir: found?.dir })));
     expect(config.sourcebookFilter).toEqual(vault.sourcebookFilter);
     expect(config.localPatches).toEqual([
-      { path: "Table profiles/thursday-curse-of-strahd/flanking.5epatch", enabled: true },
-      { path: "Table profiles/thursday-curse-of-strahd/slow-dwarves.5epatch", enabled: true },
+      { path: "Table profiles/thursday-curse-of-strahd/flanking.5epatch", enabled: true, readOnly: true },
+      { path: "Table profiles/thursday-curse-of-strahd/slow-dwarves.5epatch", enabled: true, readOnly: true },
     ]);
     expect(patchesIn(config.localPatches.map((e) => e.path), files)).toEqual([flanking, slowDwarves]);
     // The effective configuration is the original's, local patch paths aside.
@@ -265,7 +265,7 @@ describe("round trip", () => {
     expect(plan.locationsAdded).toEqual([]);
     expect(plan.writes.map((w) => w.path)).toEqual(["Table profiles/t/slow-dwarves.5epatch"]);
     expect(plan.file.patchToggles).toEqual({ "Table profiles/t/flanking.5epatch": true });
-    expect(plan.file.localPatches).toEqual([{ path: "Table profiles/t/slow-dwarves.5epatch", enabled: true }]);
+    expect(plan.file.localPatches).toEqual([{ path: "Table profiles/t/slow-dwarves.5epatch", enabled: true, readOnly: true }]);
     expect(effectiveSources(receiver, plan.file).localPatches.map((e) => e.path)).toEqual([
       "Table profiles/t/flanking.5epatch",
       "Table profiles/t/slow-dwarves.5epatch",
@@ -332,7 +332,7 @@ describe("planProfile", () => {
     const plan = planProfile(p, "vault", { vault, patchFiles: { "Elsewhere/f.5epatch": reordered } });
     expect(plan.writes).toEqual([]);
     expect(plan.patches).toEqual([{ path: "Elsewhere/f.5epatch", enabled: true, index: 0 }]);
-    expect(plan.config.localPatches.at(-1)).toEqual({ path: "Elsewhere/f.5epatch", enabled: true });
+    expect(plan.config.localPatches.at(-1)).toEqual({ path: "Elsewhere/f.5epatch", enabled: true, readOnly: true });
   });
 
   it("is idempotent: importing the same profile twice changes nothing the second time", async () => {
@@ -353,7 +353,7 @@ describe("planProfile", () => {
 
   it("imports a patch the profile carries off as off", () => {
     const plan = planProfile(profile({ patches: [{ embedded: untried, enabled: false }] }), "vault", { vault: EMPTY, patchFiles: {} });
-    expect(plan.config.localPatches).toEqual([{ path: "Table profiles/thursday/untried.5epatch", enabled: false }]);
+    expect(plan.config.localPatches).toEqual([{ path: "Table profiles/thursday/untried.5epatch", enabled: false, readOnly: true }]);
   });
 });
 

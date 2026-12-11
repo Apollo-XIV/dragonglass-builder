@@ -1153,6 +1153,12 @@ export interface SourceEntry {
 export interface LocalPatchEntry {
   path: string;
   enabled: boolean;
+  /**
+   * Not to be edited in place: a patch that arrived from elsewhere (found dropped into the
+   * vault, or written by a profile import) rather than made here. Absent means editable.
+   * The person can switch it either way.
+   */
+  readOnly?: boolean;
 }
 
 /** The vault's own sources configuration: what plugin settings hold. */

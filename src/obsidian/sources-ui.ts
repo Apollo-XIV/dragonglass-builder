@@ -7,8 +7,8 @@
 
 import type { Catalog, CatalogScope, PatchView } from "../core/content/catalog";
 import { facetsOf, type FilterFacet, type SourceFilter, type SourcebookRef } from "../core/content/source-filter";
-import { patchToggleKey, setPatchEnabled, togglesForSource, withSourceToggles, type ManifestPatch } from "../core/sources";
-import type { SourceEntry, SourceKey, SourcesConfig, SourcesFile } from "../core/types";
+import { normaliseVaultPath, patchToggleKey, setPatchEnabled, togglesForSource, withSourceToggles, type ManifestPatch } from "../core/sources";
+import type { LocalPatchEntry, SourceEntry, SourceKey, SourcesConfig, SourcesFile } from "../core/types";
 
 /** A source's shipped patches as its manifest lists them, read back from the catalog's views. */
 export function manifestPatchesOf(views: readonly PatchView[]): ManifestPatch[] {
@@ -91,6 +91,16 @@ export function toggleCharacterLocalPatch(file: SourcesFile, vault: SourcesConfi
 }
 
 export { patchToggleKey };
+
+/** `entries` with one local patch made read-only or editable again; an editable entry carries no flag. */
+export function setLocalPatchReadOnly(entries: readonly LocalPatchEntry[], path: string, readOnly: boolean): LocalPatchEntry[] {
+  const target = normaliseVaultPath(path);
+  return entries.map((e) => {
+    if (normaliseVaultPath(e.path) !== target) return e;
+    const { readOnly: _, ...rest } = e;
+    return readOnly ? { ...rest, readOnly: true } : rest;
+  });
+}
 
 /** "2 stale · 1 orphan": a patch's counts in a few words, or "" when there is nothing to say. */
 export function patchCounts(p: Pick<PatchView, "stale" | "orphan" | "invalid">): string {

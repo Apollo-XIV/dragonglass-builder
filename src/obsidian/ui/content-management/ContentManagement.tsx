@@ -323,17 +323,23 @@ function BookRowView({ book }: { book: BookRow }): ReactNode {
   );
 }
 
+/** The lock on a row that can't be edited in place: it came from elsewhere. */
+function ReadOnlyMark({ readOnly }: { readOnly: boolean }): ReactNode {
+  if (!readOnly) return null;
+  return (
+    <span className="dg-cm-lock">
+      <Icon name="dg-read-only" tooltip="Read-only" />
+      <span className="dg-sr-only">Read-only</span>
+    </span>
+  );
+}
+
 function PatchRowView({ patch, now }: { patch: PatchRow; now: number }): ReactNode {
   return (
     <div className="dg-cm-item" data-enabled={patch.enabled}>
       <div className="dg-cm-line">
         <span className="dg-cm-name">
-          {patch.locked && (
-            <span className="dg-cm-lock">
-              <Icon name="dg-locked" tooltip="Always on: its source requires it" />
-              <span className="dg-sr-only">Always on</span>
-            </span>
-          )}
+          <ReadOnlyMark readOnly={patch.readOnly} />
           {patch.name}
           <RowBadges attention={patch.attention} />
         </span>
@@ -354,6 +360,7 @@ function SourceRowView({ source }: { source: SourceRow }): ReactNode {
     <div className="dg-cm-item" data-enabled={source.enabled}>
       <div className="dg-cm-line">
         <span className="dg-cm-name">
+          <ReadOnlyMark readOnly={source.readOnly} />
           {source.name}
           <RowBadges attention={source.attention} />
         </span>

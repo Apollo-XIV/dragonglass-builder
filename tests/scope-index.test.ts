@@ -48,7 +48,7 @@ describe("a local patch dropped into the vault", () => {
 
     const scan = scanLocalPatches(vault.localPatches, ["Patches/house.5epatch", "Characters/Ilsa/sheet.5e"]);
     expect(scan.added).toEqual(["Patches/house.5epatch"]);
-    expect(scan.localPatches).toEqual([{ path: "Patches/house.5epatch", enabled: false }]);
+    expect(scan.localPatches).toEqual([{ path: "Patches/house.5epatch", enabled: false, readOnly: true }]);
     vault.localPatches = scan.localPatches;
     expect(scanLocalPatches(vault.localPatches, ["Patches/house.5epatch"]).added).toEqual([]);
 
@@ -91,8 +91,8 @@ describe("a vault folder source's own patch files", () => {
     const paths = ["Homebrew/patches/errata.5epatch", "Patches/house.5epatch", "Homebrewery/x.5epatch"];
     const scan = scanLocalPatches([{ path: "Homebrew/patches/errata.5epatch", enabled: true }], paths, roots);
     expect(scan.localPatches).toEqual([
-      { path: "Patches/house.5epatch", enabled: false },
-      { path: "Homebrewery/x.5epatch", enabled: false },
+      { path: "Patches/house.5epatch", enabled: false, readOnly: true },
+      { path: "Homebrewery/x.5epatch", enabled: false, readOnly: true },
     ]);
     expect(scan.added).toEqual(["Patches/house.5epatch", "Homebrewery/x.5epatch"]);
 

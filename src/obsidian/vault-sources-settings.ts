@@ -22,7 +22,7 @@ import { fetchGithubUser } from "./github-user";
 import type { LocationRef, SourceAuth } from "../core/types";
 import { describeLocation, inLocation, locationKey, normaliseVaultPath, parseLocationInput, parseSourceKey } from "../core/sources";
 import type { PatchView } from "../core/content/catalog";
-import { allowListFacets, patchCounts, setFilterMode, shippedBySource, toggleVaultPatch } from "./sources-ui";
+import { allowListFacets, patchCounts, setFilterMode, setLocalPatchReadOnly, shippedBySource, toggleVaultPatch } from "./sources-ui";
 import { removeLocation } from "./source-config";
 import { describeLocationRef, RULESETS } from "./settings";
 
@@ -490,7 +490,10 @@ export class VaultSourcesSettings {
     const { settings } = this.plugin;
     new Setting(containerEl)
       .setName("Local patches")
-      .setDesc("Patch files in this vault, applied after every source in this order, the last on top. A new file starts off.")
+      .setDesc(
+        "Patch files in this vault, applied after every source in this order, the last on top. A new file starts off, and " +
+          "read-only: it came from somewhere else. Unlock one to make it this vault's own to edit.",
+      )
       .setHeading();
     if (!settings.localPatches.length) {
       containerEl.createEl("p", { cls: "setting-item-description", text: "No .5epatch files in this vault." });
@@ -526,6 +529,16 @@ export class VaultSourcesSettings {
           settings.localPatches = settings.localPatches.map((e, j) => (j === i ? { ...e, enabled: value } : e));
           await this.plugin.saveSettingsAndRefresh();
         }),
+      );
+      setting.addExtraButton((button) =>
+        button
+          .setIcon(entry.readOnly ? "dg-read-only" : "dg-editable")
+          .setTooltip(entry.readOnly ? "Read-only: make it editable" : "Editable: make it read-only")
+          .onClick(async () => {
+            settings.localPatches = setLocalPatchReadOnly(settings.localPatches, entry.path, !entry.readOnly);
+            await this.plugin.saveSettings();
+            this.display();
+          }),
       );
       if (i > 0)
         setting.addExtraButton((button) => button.setIcon("arrow-up").setTooltip("Apply earlier").onClick(() => void move(i, i - 1)));

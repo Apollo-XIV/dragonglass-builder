@@ -6,7 +6,7 @@ describe("local patches", () => {
     const merged = mergeLocalPatches([{ path: "Rules/mine.5epatch", enabled: true }], ["Rules/mine.5epatch", "Downloads/daves.5epatch", "notes.md"]);
     expect(merged.entries).toEqual([
       { path: "Rules/mine.5epatch", enabled: true },
-      { path: "Downloads/daves.5epatch", enabled: false },
+      { path: "Downloads/daves.5epatch", enabled: false, readOnly: true },
     ]);
     expect(merged.added).toEqual(["Downloads/daves.5epatch"]);
     expect(merged.missing).toEqual([]);
@@ -31,7 +31,7 @@ describe("local patches", () => {
 
   it("keeps the Q2 choice behind one policy", () => {
     expect(isLocalPatchPath("anywhere/deep/x.5epatch")).toBe(true);
-    const folder = { folder: "Patches", startEnabled: true };
+    const folder = { folder: "Patches", startEnabled: true, startReadOnly: false };
     expect(isLocalPatchPath("anywhere/x.5epatch", folder)).toBe(false);
     expect(mergeLocalPatches([], ["Patches/x.5epatch", "Other/y.5epatch"], folder).entries).toEqual([{ path: "Patches/x.5epatch", enabled: true }]);
   });

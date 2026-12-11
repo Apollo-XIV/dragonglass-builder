@@ -176,7 +176,8 @@ const ALIASES: Record<string, string> = {
   "dg-message-log": "scroll-text",
 
   // The content manager: what a source or patch needs looking at, its header's import/export
-  // menu, a section's reset to the vault's settings, and a patch nobody can switch off.
+  // menu, a section's reset to the vault's settings, and a source or patch that came from
+  // elsewhere and isn't edited in place (and the way to make a patch editable again).
   "dg-status-error": "circle-alert",
   "dg-status-missing": "circle-help",
   "dg-status-update": "circle-arrow-up",
@@ -185,7 +186,8 @@ const ALIASES: Record<string, string> = {
   "dg-status-orphan": "unlink",
   "dg-import-export": "arrow-down-up",
   "dg-reset-to-vault": "rotate-ccw",
-  "dg-locked": "lock",
+  "dg-read-only": "lock",
+  "dg-editable": "lock-open",
 
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",

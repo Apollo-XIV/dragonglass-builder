@@ -23,6 +23,14 @@
 import type { LocationRef, LocationType, SourceKey } from "../types";
 
 /** The location's own part of every source key in it: `${type}:${normalised location}`. */
+/**
+ * Whether a location's files can be written back to: a vault folder or a local path. The
+ * rest — a GitHub repo, a URL, a zip — are fetched or packed, so what they hold is read-only.
+ */
+export function isWritableLocation(location: Pick<LocationRef, "type">): boolean {
+  return location.type === "vault" || location.type === "path";
+}
+
 export function locationKey(location: Pick<LocationRef, "type" | "location">): string {
   return `${location.type}:${normaliseLocation(location.type, location.location)}`;
 }

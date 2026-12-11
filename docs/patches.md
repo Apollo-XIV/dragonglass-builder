@@ -257,6 +257,11 @@ found and how they start is one policy, `LOCAL_PATCH_POLICY` in `src/core/source
 A `.5epatch` inside a vault folder source's own folder is that source's shipped patch, not a local
 one, so it is never listed (and an entry for one is dropped).
 
+A local patch is either editable or **read-only**. One that arrived from elsewhere — found in the
+vault, or written by a table profile import — starts read-only (`readOnly: true` on its entry); one
+made here starts editable, and the person can switch either way. A shipped patch is as editable as
+its source: a vault folder or a local path can be written to, a GitHub repo, URL or zip cannot.
+
 Opening a `.5epatch` shows a plain read-only summary: its name, authors, op count, where it is
 applied, and its stale and orphan counts.
 

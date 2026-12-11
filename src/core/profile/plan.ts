@@ -17,7 +17,7 @@
  *   Written or found, each is listed **enabled** in `localPatches` (unless the profile carries
  *   it off), at the end, in the profile's order. That is the opposite of a file dropped into
  *   the vault, which starts off (`LOCAL_PATCH_POLICY`): importing a profile is the user saying
- *   yes to its house rules.
+ *   yes to its house rules. Either way it is listed read-only, since it was made elsewhere.
  * - **Sourcebook filter**: the profile's replaces the scope's, when it has one.
  *
  * At character scope the same happens in `sources.5e`, over the vault: a location the vault
@@ -101,7 +101,7 @@ export function planProfile(profile: TableProfile, scope: "vault" | "character",
     const placed = new Set(patches.map((p) => p.path));
     const localPatches = [
       ...cur.localPatches.filter((e) => !placed.has(normaliseVaultPath(e.path))),
-      ...patches.map((p) => ({ path: p.path, enabled: p.enabled })),
+      ...patches.map((p) => ({ path: p.path, enabled: p.enabled, readOnly: true })),
     ];
     const config: SourcesConfig = { locations, sources, localPatches, sourcebookFilter: { ...(profile.sourcebookFilter ?? cur.sourcebookFilter) } };
     return { scope, ...common, locationsAdded: added, pinsChanged: pins, config };
@@ -148,7 +148,7 @@ export function planProfile(profile: TableProfile, scope: "vault" | "character",
   const localPatches: LocalPatchEntry[] = (was.localPatches ?? []).filter((e) => !placed.has(normaliseVaultPath(e.path)));
   for (const p of patches) {
     if (vaultPaths.has(p.path)) patchToggles[p.path] = p.enabled;
-    else localPatches.push({ path: p.path, enabled: p.enabled });
+    else localPatches.push({ path: p.path, enabled: p.enabled, readOnly: true });
   }
 
   const filter: SourceFilter | undefined = profile.sourcebookFilter ?? was.sourcebookFilter;
