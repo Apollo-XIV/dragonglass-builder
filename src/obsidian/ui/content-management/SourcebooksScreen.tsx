@@ -8,7 +8,7 @@
  * the host supplies (the plugin settings for the vault, `sources.5e` for a character).
  */
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { Catalog, CatalogScope } from "../../../core/content/catalog";
 import type { SourceFilter } from "../../../core/content/source-filter";
 import { Icon } from "../components";
@@ -17,7 +17,7 @@ import { useHold } from "../narrow/hold";
 import { useShell } from "../narrow/platform";
 import { openContentBrowser } from "../browser/open-content-browser";
 import { SourcebookCard, type SourcebookStatus } from "../sourcebook-card";
-import { Badge, CheckMark, CollapsibleGroup, Transient, TriStateCheckbox } from "./parts";
+import { Badge, CheckMark, CollapsibleGroup, OverrideDot, Transient, TriStateCheckbox, useWiderThan } from "./parts";
 import {
   FOLDED_BY_DEFAULT,
   booksInScope,
@@ -257,14 +257,6 @@ function RulesetToggle({ ruleset, marked, onToggle }: { ruleset: RulesetEntry; m
   );
 }
 
-function OverrideDot(): ReactNode {
-  return (
-    <span className="dg-cm-dot">
-      <span className="dg-sr-only">Differs from the vault</span>
-    </span>
-  );
-}
-
 function SourcebookRow({
   book,
   marked,
@@ -384,19 +376,4 @@ function useSteadyBooks(catalog: Catalog, scope: CatalogScope): ReturnType<typeo
   const loaded = books.some((b) => b.book);
   if (loaded || !books.length) last.current = books;
   return loaded || !last.current.length ? books : last.current;
-}
-
-/** Whether the element is at least `width` wide, followed as it resizes. False in a static render. */
-function useWiderThan(ref: RefObject<HTMLElement | null>, width: number): boolean {
-  const [wide, setWide] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setWide(el.clientWidth >= width);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref, width]);
-  return wide;
 }

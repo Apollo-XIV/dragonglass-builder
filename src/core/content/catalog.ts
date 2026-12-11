@@ -30,10 +30,11 @@
  * it may iterate a whole index.
  */
 
-import type { BlameEntry, OpRef, PatchAuthor } from "../patch/types";
+import type { BlameEntry, LayerReport, OpRef, PatchAuthor } from "../patch/types";
 import type { Manifest } from "../sources/manifest";
 import { effectivePatches } from "../sources/patch-toggles";
 import { togglesForSource } from "../sources/patch-toggles";
+import { inLocalPatchOrder } from "../sources/local-patches";
 import { effectiveSources, type EffectiveSources, type ScopeLayer } from "../sources/scope";
 import { describeLocation, isWritableLocation, locationKey, normaliseVaultPath, parseSourceKey } from "../sources/source-key";
 import type {
@@ -190,6 +191,8 @@ export interface EntityView {
   /** The winning source's element, before any patch. Absent for an id only a patch supplies. */
   unpatched?: Element;
   origin?: ElementOrigin;
+  /** Its kind's display name: "Spell", "Class feature". */
+  kindLabel: string;
   patched: boolean;
   deleted: boolean;
   /** Every source that defines the id, the winner first. */
@@ -409,13 +412,14 @@ export class Catalog {
 
     const enabledLocal = new Set(this.effective(scope).localPatches.map((p) => p.path));
     const listed = new Set<string>();
+    const locals: PatchView[] = [];
     const local = (path: string, from: ScopeLayer, readOnly: boolean) => {
       const clean = normaliseVaultPath(path);
       if (listed.has(clean)) return;
       listed.add(clean);
       const info = this.input.localPatches?.get(clean);
       const id = `local:${clean}`;
-      out.push({
+      locals.push({
         id,
         kind: "local",
         name: info?.name ?? clean.split("/").pop()!.replace(/\.5epatch$/i, ""),
@@ -434,7 +438,17 @@ export class Catalog {
     };
     for (const p of this.input.vault.localPatches) local(p.path, "vault", p.readOnly === true);
     for (const p of character?.localPatches ?? []) local(p.path, "character", p.readOnly === true);
+    out.push(...inLocalPatchOrder(locals, character?.localPatchOrder, (p) => p.file));
     return out;
+  }
+
+  /**
+   * What applying a patch came to in a scope, op by op: which applied, which are stale (their
+   * source changed underneath them) and which are orphaned. Undefined for a patch the scope
+   * doesn't apply, or before its index is built.
+   */
+  patchReport(id: string, scope: CatalogScope = "vault"): LayerReport | undefined {
+    return this.input.index(scope)?.overlayReport().find((r) => r.layer === id);
   }
 
   filter(scope: CatalogScope = "vault"): FilterView {
@@ -456,6 +470,7 @@ export class Catalog {
       ...(element ? { element } : {}),
       ...(unpatched ? { unpatched } : {}),
       ...(origin ? { origin } : {}),
+      kindLabel: index.kindLabel((element ?? unpatched)!.kind),
       patched: index.isPatched(id),
       deleted: index.isDeleted(id),
       suppliers: index.suppliers(id).map((key) => ({ key, name: index.sourceName(key) })),

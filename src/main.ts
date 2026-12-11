@@ -1,7 +1,7 @@
 import { FileView, Notice, Platform, Plugin, TFile, TFolder, normalizePath, type TAbstractFile } from "obsidian";
 import type { ContentIndex } from "./core/content";
 import type { FileKind, LocationRef, SourcesFile } from "./core/types";
-import { LOCAL_PATCH_EXTENSION, describeLocation, renameLocalPatch, type EffectiveSources } from "./core/sources";
+import { LOCAL_PATCH_EXTENSION, describeLocation, forgetPatchIn, normaliseVaultPath, renameLocalPatch, type EffectiveSources } from "./core/sources";
 import { exportAvatar } from "./obsidian/avatar-actions";
 import { CharacterStore } from "./obsidian/character-store";
 import {
@@ -292,6 +292,26 @@ export default class DragonglassPlugin extends Plugin {
     }
     await this.syncLocalPatches();
     await this.reloadContent();
+  }
+
+  /**
+   * A patch file the content manager is deleting: it leaves the vault's list (before the file
+   * goes, so the delete isn't read as a file gone missing), stops being the default, and leaves
+   * every character's `sources.5e`.
+   */
+  async forgetLocalPatch(path: string): Promise<void> {
+    const clean = normaliseVaultPath(path);
+    this.settings = forgetPatchIn(this.settings, clean);
+    this.settings.localPatches ??= [];
+    if (this.settings.defaultPatch && normaliseVaultPath(this.settings.defaultPatch) === clean) delete this.settings.defaultPatch;
+    await this.persist();
+    for (const { folder, file, path: at } of await this.characterSourcesFiles(true)) {
+      const next = forgetPatchIn(file as SourcesFile, clean);
+      if (JSON.stringify(next) === JSON.stringify(file)) continue;
+      const store = this.stores.get(folder)?.store;
+      if (store) store.update("sources", next);
+      else if (at) await this.app.vault.adapter.write(at, serialiseJson(next));
+    }
   }
 
   /** Every character's `sources.5e` the vault holds, parsed, for the patch summary and renames. */

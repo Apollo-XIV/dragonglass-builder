@@ -159,7 +159,7 @@ export function overrides(file: Partial<SourcesFile> | undefined, section: Secti
     case "sourcebooks":
       return file.sourcebookFilter !== undefined;
     case "patches":
-      return !!Object.keys(file.patchToggles ?? {}).length || !!file.localPatches?.length;
+      return !!Object.keys(file.patchToggles ?? {}).length || !!file.localPatches?.length || !!file.localPatchOrder?.length;
     case "sources":
       return !!file.locations?.length || !!file.sources?.length || !!file.disabled?.length;
   }
@@ -176,6 +176,7 @@ export function resetSection<T extends Partial<SourcesFile>>(file: T, section: S
     case "patches":
       delete next.patchToggles;
       delete next.localPatches;
+      delete next.localPatchOrder;
       break;
     case "sources":
       delete next.locations;
@@ -198,6 +199,7 @@ export function resetMessage(file: Partial<SourcesFile>, section: SectionId, nam
       const local = file.localPatches?.length ?? 0;
       if (toggles) parts.push(`clears ${name}'s own on/off settings for ${count(toggles, "patch", "patches")}`);
       if (local) parts.push(`stops ${count(local, "patch file", "patch files")} added for ${name} alone from applying (the files stay in the vault)`);
+      if (file.localPatchOrder?.length) parts.push(`puts the patches back in the vault's order`);
       return `This ${parts.join(" and ")}. ${name}'s patches then follow the vault's settings.`;
     }
     case "sources": {

@@ -340,6 +340,11 @@ export class SourceManager {
     if (status) status.update = tag;
   }
 
+  /** A loaded source's shipped patch file as it was read, whether it is switched on or not. */
+  shippedPatchText(key: SourceKey, file: string): string | undefined {
+    return this.loaded.get(key)?.patches[file];
+  }
+
   /** Where a loaded source lives, for the writers and the content browser. */
   targetFor(key: SourceKey): SourceTarget | undefined {
     const record = this.loaded.get(key);

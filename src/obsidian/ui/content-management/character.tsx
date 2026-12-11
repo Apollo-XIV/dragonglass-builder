@@ -1,7 +1,7 @@
 /**
  * Content Management at a character's scope: what tapping a character's `sources.5e` opens,
- * filling the tab. Sourcebooks has its own Edit screen; the others are, for now, the phase-1
- * sources panel.
+ * filling the tab. Sourcebooks and Patches have their own Edit screens; Sources is, for now, the
+ * phase-1 sources panel.
  */
 
 import type { ReactNode } from "react";

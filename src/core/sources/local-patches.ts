@@ -80,3 +80,43 @@ export function renamePatchToggle(
   const old = normaliseVaultPath(from);
   return Object.fromEntries(Object.entries(patchToggles).map(([key, on]) => [key === old || key === from ? normaliseVaultPath(to) : key, on]));
 }
+
+/**
+ * Local patches in a character's apply order (`SourcesFile.localPatchOrder`): the paths it
+ * names, in its order, then every other in its own place, after them. A patch made after the
+ * character set its order so lands on top, where a new patch goes for the vault too.
+ */
+export function inLocalPatchOrder<T>(
+  entries: readonly T[],
+  order: readonly string[] | undefined,
+  pathOf: (entry: T) => string = (e) => (e as { path: string }).path,
+): T[] {
+  if (!order?.length) return [...entries];
+  const rank = new Map(order.map((p, i) => [normaliseVaultPath(p), i]));
+  const at = (e: T) => rank.get(normaliseVaultPath(pathOf(e)));
+  const named = entries.filter((e) => at(e) !== undefined).sort((a, b) => at(a)! - at(b)!);
+  return [...named, ...entries.filter((e) => at(e) === undefined)];
+}
+
+/**
+ * `entries` with `path` on top: last in apply order, switched on. A patch made or imported here
+ * starts editable; one already listed keeps its read-only flag.
+ */
+export function placeOnTop(entries: readonly LocalPatchEntry[], path: string): LocalPatchEntry[] {
+  const clean = normaliseVaultPath(path);
+  const old = entries.find((e) => normaliseVaultPath(e.path) === clean);
+  return [...entries.filter((e) => e !== old), { ...(old ?? {}), path: clean, enabled: true }];
+}
+
+/** A character's `sources.5e` parts with a deleted patch file taken out of them: its own entry, its toggle and its place in the order. */
+export function forgetPatchIn<T extends { localPatches?: LocalPatchEntry[]; patchToggles?: Record<string, boolean>; localPatchOrder?: string[] }>(file: T, path: string): T {
+  const clean = normaliseVaultPath(path);
+  const next = { ...file };
+  if (next.localPatches) next.localPatches = next.localPatches.filter((e) => normaliseVaultPath(e.path) !== clean);
+  if (next.patchToggles) next.patchToggles = Object.fromEntries(Object.entries(next.patchToggles).filter(([key]) => normaliseVaultPath(key) !== clean));
+  if (next.localPatchOrder) next.localPatchOrder = next.localPatchOrder.filter((p) => normaliseVaultPath(p) !== clean);
+  if (next.localPatches?.length === 0) delete next.localPatches;
+  if (next.patchToggles && !Object.keys(next.patchToggles).length) delete next.patchToggles;
+  if (next.localPatchOrder?.length === 0) delete next.localPatchOrder;
+  return next;
+}

@@ -87,7 +87,12 @@ src/obsidian/        the plugin
                      settings (content-management-modal.ts) and by a character's sources.5e.
                      Sourcebooks' Edit screen is its own (SourcebooksScreen.tsx, the rules in
                      sourcebooks.ts; docs/specs/content-management-sourcebooks-spec.md); the
-                     held book's card is ui/sourcebook-card.tsx, standalone for reuse
+                     held book's card is ui/sourcebook-card.tsx, standalone for reuse. So is
+                     Patches' (PatchesScreen.tsx and PatchDetailScreen.tsx, the rules in
+                     patches.ts, whose toScreenOrder is the one top-wins/apply-order flip;
+                     docs/specs/content-management-patches-spec.md); its file operations are
+                     obsidian/patch-files.ts, its review and Send as PR placeholders
+                     ui/browser/patch-actions.ts
   ui/builder/        the builder, for both layouts: sections, picker, change confirmation,
                      session and drafts, the feature flags, the registry that lists sections
   ui/builder/reorder/  dragging levels: the pure state machine, the list, the fold override

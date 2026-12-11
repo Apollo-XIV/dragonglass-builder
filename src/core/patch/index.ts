@@ -10,3 +10,4 @@ export { applyPatches, APPLY_STALE_OPS, type ApplyOptions } from "./apply";
 export { diff } from "./diff";
 export { squash } from "./squash";
 export { planStamp, stampsOf, stampText, type StampOutcome } from "./stamp";
+export { changesOf, type ChangeSign, type EntityChange, type ChangeOptions } from "./changes";

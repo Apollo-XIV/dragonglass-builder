@@ -18,6 +18,7 @@
 import type { SourceFilter } from "../content/source-filter";
 import type { Patch } from "../patch";
 import { locationKey, normaliseVaultPath } from "../sources/source-key";
+import { inLocalPatchOrder } from "../sources/local-patches";
 import { togglesForSource } from "../sources/patch-toggles";
 import { layeredFilter } from "../sources/scope";
 import type { LocalPatchEntry, LocationRef, SourceEntry, SourceKey, SourcesConfig } from "../types";
@@ -88,7 +89,7 @@ export function flattenScope(state: ProfileScope): FlatScope {
     });
   }
 
-  const localPatches: LocalPatchEntry[] = [];
+  const listed: LocalPatchEntry[] = [];
   const seen = new Set<string>();
   for (const [entries, fromVault] of [[vault.localPatches, true], [file.localPatches ?? [], false]] as const)
     for (const e of entries) {
@@ -96,8 +97,9 @@ export function flattenScope(state: ProfileScope): FlatScope {
       if (seen.has(path)) continue;
       seen.add(path);
       const enabled = fromVault ? (toggles?.[path] ?? toggles?.[e.path] ?? e.enabled) : e.enabled;
-      localPatches.push({ path, enabled });
+      listed.push({ path, enabled });
     }
+  const localPatches = inLocalPatchOrder(listed, file.localPatchOrder);
 
   const sourcebookFilter = layeredFilter(state.vault?.sourcebookFilter, file.sourcebookFilter);
   return { locations: [...locations.values()], sources, localPatches, ...(sourcebookFilter ? { sourcebookFilter } : {}) };

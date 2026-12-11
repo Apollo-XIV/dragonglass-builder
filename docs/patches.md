@@ -197,7 +197,8 @@ For a given scope (the vault, or one character):
    the order is the settings' or the character's, first wins).
 2. **Shipped patches of enabled sources**: sources in that same load order, each source's enabled
    patches in the order its manifest lists them.
-3. **Local patches**, in the user's order: the vault's, then the character's own.
+3. **Local patches**, in the user's order: the vault's, then the character's own, unless the
+   character has an order of its own (`localPatchOrder`, below).
 
 Patches always come after all sources, and within the patches a later one lands on top of an earlier
 one. Note what step 2 means for two sources that both ship a patch to the same field: the
@@ -259,7 +260,13 @@ one, so it is never listed (and an entry for one is dropped).
 
 A local patch is either editable or **read-only**. One that arrived from elsewhere — found in the
 vault, or written by a table profile import — starts read-only (`readOnly: true` on its entry); one
-made here starts editable, and the person can switch either way. A shipped patch is as editable as
+made here starts editable, and the person can switch either way.
+
+The content manager's Patches screen makes a new empty patch, or imports one, into
+`Dragonglass/Patches/` (`PATCH_FOLDER` in `src/obsidian/patch-files.ts`), on top of the list (applied
+last) and switched on. At most one editable local patch is the vault's **default for new edits**,
+`defaultPatch` in the plugin settings (by vault path, never in the patch file): the editor saves
+edits to read-only content there. Making that patch read-only, or deleting it, clears the default. A shipped patch is as editable as
 its source: a vault folder or a local path can be written to, a GitHub repo, URL or zip cannot.
 
 Opening a `.5epatch` shows a plain read-only summary: its name, authors, op count, where it is
@@ -277,6 +284,9 @@ settings:
   The character's toggle wins over the vault's, which wins over the manifest's `default`; `locked`
   and `group` hold at every layer.
 - `localPatches`: patches for this character only, applied after the vault's.
+- `localPatchOrder`: the character's own apply order for local patches, the vault's and its own, by
+  vault path. The paths it names apply in its order, first; a path it doesn't name (a patch made
+  after the order was set) applies after them, so a new patch lands on top here too.
 
 A different configuration is a different overlay, built once and shared by every character with the
 same one.

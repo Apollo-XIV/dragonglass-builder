@@ -1,8 +1,8 @@
 /**
  * Content Management at the vault's scope: opened from the settings' "Manage Content and
  * Sources", over the settings the way Obsidian's own theme browser opens (a modal, which a
- * phone shows full screen). Sourcebooks has its own Edit screen; the others are, for now, the
- * phase-1 controls (`VaultSourcesSettings`), drawn into the pushed screen.
+ * phone shows full screen). Sourcebooks and Patches have their own Edit screens; Sources is, for
+ * now, the phase-1 controls (`VaultSourcesSettings`), drawn into the pushed screen.
  */
 
 import { Component, Modal, Platform, Scope, type App } from "obsidian";

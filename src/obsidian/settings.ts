@@ -111,6 +111,8 @@ export interface DragonglassSettings extends SourcesConfig {
   narrow: NarrowSettings;
   /** Milliseconds to wait before writing after a state change. */
   writeDebounceMs: number;
+  /** The name a patch made here is signed with; asked for the first time one is made. */
+  patchAuthor?: string;
 }
 
 /** The rulesets a book can be assigned by hand. */

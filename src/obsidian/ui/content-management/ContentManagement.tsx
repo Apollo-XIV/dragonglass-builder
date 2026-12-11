@@ -9,7 +9,7 @@
  * Edit screen shows; the screen fills whatever height it is given.
  */
 
-import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Notice } from "obsidian";
 import type { CatalogScope } from "../../../core/content/catalog";
 import type { ProfileScope } from "../../../core/profile";
@@ -21,8 +21,12 @@ import { Icon } from "../components";
 import { usePlugin } from "../context";
 import { useShell } from "../narrow/platform";
 import { shareHeights } from "./layout";
-import { Badge } from "./parts";
+import { AnchoredMenu, Badge, useCatalogVersion } from "./parts";
 import { SourcebooksScreen, type AllowListAccess } from "./SourcebooksScreen";
+import { PatchesScreen, type PatchConfigAccess } from "./PatchesScreen";
+import { reorderCharacter, reorderVault, toggleVault, type LocalRow } from "./patches";
+import { setLocalPatchReadOnly, shippedBySource, toggleCharacterLocalPatch, toggleCharacterPatch, toggleVaultPatch } from "../../sources-ui";
+import { normaliseVaultPath } from "../../../core/sources";
 import { booksInScope, seenFor, sourcebooksView } from "./sourcebooks";
 import {
   attentionLabel,
@@ -58,8 +62,8 @@ export interface ContentManagementProps {
   profileName: string;
   /** The profile this scope was last imported from. */
   imported?: ImportedProfile;
-  /** A section's Edit screen, pushed in place of the overview; Sourcebooks draws its own. */
-  renderEdit: (section: Exclude<SectionId, "sourcebooks">) => ReactNode;
+  /** A section's Edit screen, pushed in place of the overview; Sourcebooks and Patches draw their own. */
+  renderEdit: (section: Exclude<SectionId, "sourcebooks" | "patches">) => ReactNode;
 }
 
 const TITLES: Record<SectionId, string> = {
@@ -73,6 +77,7 @@ export function ContentManagement(props: ContentManagementProps): ReactNode {
   const shell = useShell();
   const { plugin, app } = usePlugin();
   const access = useAllowListAccess(plugin, props.scope, props.character);
+  const patchAccess = usePatchAccess(plugin, props.scope, props.character);
   const { character } = props;
 
   // A pushed Edit screen is one step back, on a phone's back button as well as the arrow.
@@ -100,6 +105,18 @@ export function ContentManagement(props: ContentManagementProps): ReactNode {
         {...(character ? { character: { name: character.name, ...(character.usage ? { usage: character.usage } : {}) } } : {})}
         onBack={() => setEditing(undefined)}
         onReset={canReset("sourcebooks")}
+      />
+    );
+
+  if (editing === "patches")
+    return (
+      <PatchesScreen
+        scope={props.scope}
+        subtitle={props.subtitle}
+        access={patchAccess}
+        {...(character ? { character: { name: character.name } } : {})}
+        onBack={() => setEditing(undefined)}
+        onReset={canReset("patches")}
       />
     );
 
@@ -146,6 +163,66 @@ function useAllowListAccess(plugin: DragonglassPlugin, scope: CatalogScope, char
       // Only the allow-list changes what a character is offered; a seen list is just remembered.
       void (filter ? plugin.saveSettingsAndRefresh() : plugin.persistSettings());
     },
+  };
+}
+
+/**
+ * How the Patches screen's switches and order are written: the plugin settings for the vault,
+ * saved and every index looked up again; the character's `sources.5e` for a character, holding
+ * only its differences from the vault. Read-only is the patch's own, so a vault patch's flag is
+ * the vault's at every scope; a patch the character added for itself carries its flag in
+ * `sources.5e`.
+ */
+function usePatchAccess(plugin: DragonglassPlugin, scope: CatalogScope, character: ContentManagementProps["character"]): PatchConfigAccess {
+  const [, redraw] = useState(0);
+  const shipped = (source: string) => shippedBySource(plugin.catalog, scope).get(source) ?? [];
+  const saveVault = (refresh: boolean) => {
+    redraw((n) => n + 1);
+    void (refresh ? plugin.saveSettingsAndRefresh() : plugin.persistSettings());
+  };
+  const writeCharacter = (next: SourcesFile) => {
+    // `write` lays fields over the file, so a field the edit dropped is written as nothing.
+    const dropped = Object.fromEntries(Object.keys(character!.file).filter((k) => !(k in next)).map((k) => [k, undefined]));
+    character!.write({ ...dropped, ...next });
+    void plugin.reloadContent();
+  };
+  const file = () => ({ kind: "sources", ...character!.file }) as SourcesFile;
+  const setReadOnly = (row: LocalRow, readOnly: boolean) => {
+    if (row.from === "character" && character) {
+      writeCharacter({ ...file(), localPatches: setLocalPatchReadOnly(file().localPatches ?? [], row.path, readOnly) });
+      return;
+    }
+    plugin.settings.localPatches = setLocalPatchReadOnly(plugin.settings.localPatches, row.path, readOnly);
+    // A read-only patch can't take new edits, so it can't be where they go.
+    if (readOnly && plugin.settings.defaultPatch && normaliseVaultPath(plugin.settings.defaultPatch) === row.path) delete plugin.settings.defaultPatch;
+    saveVault(false);
+  };
+  if (!character)
+    return {
+      setEnabled: (row, on) => {
+        plugin.settings.localPatches = toggleVault(plugin.settings.localPatches, row.path, on);
+        saveVault(true);
+      },
+      setOrder: (paths) => {
+        plugin.settings.localPatches = reorderVault(plugin.settings.localPatches, paths);
+        saveVault(true);
+      },
+      setShipped: (option, on) => {
+        plugin.settings.sources = toggleVaultPatch(plugin.settings.sources, option.source, shipped(option.source), option.file, on);
+        saveVault(true);
+      },
+      setReadOnly,
+    };
+  return {
+    setEnabled: (row, on) =>
+      writeCharacter(
+        row.from === "vault"
+          ? toggleCharacterLocalPatch(file(), plugin.settings, row.path, on)
+          : { ...file(), localPatches: (file().localPatches ?? []).map((p) => (normaliseVaultPath(p.path) === row.path ? { ...p, enabled: on } : p)) },
+      ),
+    setOrder: (paths) => writeCharacter(reorderCharacter(file(), plugin.settings, paths)),
+    setShipped: (option, on) => writeCharacter(toggleCharacterPatch(file(), plugin.settings, option.source, shipped(option.source), option.file, on)),
+    setReadOnly,
   };
 }
 
@@ -218,24 +295,6 @@ function Overview({
         />
       </SectionStack>
     </div>
-  );
-}
-
-/** Re-renders when anything the catalog reads changes: a reload, a source's progress, an update check. */
-function useCatalogVersion(): number {
-  const { plugin } = usePlugin();
-  const version = useRef(0);
-  return useSyncExternalStore(
-    (onChange) => {
-      const bump = () => {
-        version.current++;
-        onChange();
-      };
-      const stops = [plugin.onContentReloaded(bump), plugin.onUpdates(bump), plugin.sources?.onProgress(bump)];
-      return () => stops.forEach((stop) => stop?.());
-    },
-    () => version.current,
-    () => version.current,
   );
 }
 
@@ -435,28 +494,13 @@ function ImportExportMenu({ profileScope, profileName, imported }: Pick<ContentM
   const { plugin, app } = usePlugin();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<ProfileStatus>();
-  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     let live = true;
     void profileStatus(app, profileScope(), imported).then((s) => live && setStatus(s));
-    const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-    };
-    // The screen's own document: the settings, and this with them, may be in a window of their own.
-    const doc = ref.current?.ownerDocument ?? document;
-    doc.addEventListener("pointerdown", away, true);
-    doc.addEventListener("keydown", escape, true);
     return () => {
       live = false;
-      doc.removeEventListener("pointerdown", away, true);
-      doc.removeEventListener("keydown", escape, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -472,36 +516,37 @@ function ImportExportMenu({ profileScope, profileName, imported }: Pick<ContentM
   };
 
   return (
-    <div className="dg-cm-menu-anchor" ref={ref}>
-      <button className="dg-cm-io dg-cm-icon-button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Icon name="dg-import-export" />
-        <span className="dg-sr-only">Import or export</span>
-      </button>
-      {open && (
-        <div className="dg-cm-menu" role="menu">
-          {status && (
-            <p className="dg-cm-menu-note">
-              Currently using: <code>{status.file}</code>
-              {status.modified && " · modified"}
-            </p>
-          )}
-          <button
-            className="dg-cm-menu-item dg-cm-icon-button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              new Notice("Importing a table profile isn't built yet.");
-            }}
-          >
-            <Icon name="download" />
-            Import from file
-          </button>
-          <button className="dg-cm-menu-item dg-cm-icon-button" role="menuitem" onClick={() => void exportNow()}>
-            <Icon name="upload" />
-            Export current settings
-          </button>
-        </div>
+    <AnchoredMenu
+      open={open}
+      onOpenChange={setOpen}
+      button={
+        <button className="dg-cm-io dg-cm-icon-button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <Icon name="dg-import-export" />
+          <span className="dg-sr-only">Import or export</span>
+        </button>
+      }
+    >
+      {status && (
+        <p className="dg-cm-menu-note">
+          Currently using: <code>{status.file}</code>
+          {status.modified && " · modified"}
+        </p>
       )}
-    </div>
+      <button
+        className="dg-cm-menu-item dg-cm-icon-button"
+        role="menuitem"
+        onClick={() => {
+          setOpen(false);
+          new Notice("Importing a table profile isn't built yet.");
+        }}
+      >
+        <Icon name="download" />
+        Import from file
+      </button>
+      <button className="dg-cm-menu-item dg-cm-icon-button" role="menuitem" onClick={() => void exportNow()}>
+        <Icon name="upload" />
+        Export current settings
+      </button>
+    </AnchoredMenu>
   );
 }

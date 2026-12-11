@@ -13,7 +13,8 @@
  * - **Shipped patches**: per source, the layers for `effectivePatches`: the character's
  *   `patchToggles` for that source, then the `patches` of every entry that mentions it.
  * - **Local patches**: the vault's, each with the character's `patchToggles[path]` over its
- *   own toggle, then the character's own. A path is listed once, where it first appears.
+ *   own toggle, then the character's own. A path is listed once, where it first appears. A
+ *   character's `localPatchOrder` then reorders the lot (`inLocalPatchOrder`).
  * - **Sourcebook filter**: see `CHARACTER_FILTER_REPLACES`.
  */
 
@@ -21,6 +22,7 @@ import type { SourceFilter } from "../content/source-filter";
 import type { LocalPatchEntry, LocationRef, SourceEntry, SourceKey, SourcesConfig, SourcesFile } from "../types";
 import { normaliseVaultPath, locationKey, parseSourceKey } from "./source-key";
 import { togglesForSource } from "./patch-toggles";
+import { inLocalPatchOrder } from "./local-patches";
 
 /**
  * Open question Q3, in one place: a character's `sourcebookFilter`, when present, replaces
@@ -107,7 +109,7 @@ export function effectiveSources(vault: SourcesConfig, character?: Partial<Sourc
     });
   }
 
-  const localPatches: EffectiveLocalPatch[] = [];
+  const listed: (EffectiveLocalPatch & { on: boolean })[] = [];
   const seen = new Set<string>();
   const local = (entries: readonly LocalPatchEntry[] | undefined, from: ScopeLayer) => {
     for (const e of entries ?? []) {
@@ -115,11 +117,14 @@ export function effectiveSources(vault: SourcesConfig, character?: Partial<Sourc
       if (seen.has(path)) continue;
       seen.add(path);
       const on = from === "vault" ? (toggles?.[path] ?? toggles?.[e.path] ?? e.enabled) : e.enabled;
-      if (on) localPatches.push({ path, from });
+      listed.push({ path, from, on });
     }
   };
   local(vault.localPatches, "vault");
   local(character?.localPatches, "character");
+  const localPatches = inLocalPatchOrder(listed, character?.localPatchOrder)
+    .filter((p) => p.on)
+    .map(({ path, from }) => ({ path, from }));
 
   const own = character?.sourcebookFilter;
   const sourcebookFilter = layeredFilter(vault.sourcebookFilter, own) ?? {};

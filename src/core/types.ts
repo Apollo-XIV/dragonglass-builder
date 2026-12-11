@@ -1175,6 +1175,11 @@ export interface SourcesConfig {
    * Absent until the first list is taken, when everything already loaded counts as seen.
    */
   seenSourcebooks?: string[];
+  /**
+   * The local patch new edits to read-only content are saved into, by vault path: at most one,
+   * vault-wide, never a read-only patch. Absent, the editor asks or starts one.
+   */
+  defaultPatch?: string;
   /** The table profile this configuration was last imported from. */
   importedProfile?: ImportedProfile;
 }
@@ -1205,6 +1210,11 @@ export interface SourcesFile extends CharacterFile {
   patchToggles?: Record<string, boolean>;
   /** Character-only local patches, applied after the vault's. */
   localPatches?: LocalPatchEntry[];
+  /**
+   * The character's own apply order for local patches (the vault's and its own), by vault path;
+   * a path it doesn't name keeps its place after the ones it does (`inLocalPatchOrder`).
+   */
+  localPatchOrder?: string[];
   /** When present, replaces the vault's filter wholesale (spec §5, Q3). */
   sourcebookFilter?: SourceFilter;
   /** The sourcebooks this character's allow-list has made a choice about; absent, the vault's (`SourcesConfig.seenSourcebooks`). */

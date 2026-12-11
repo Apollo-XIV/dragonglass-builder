@@ -1,14 +1,33 @@
 /**
- * Pieces the content manager's screens share: a header badge, a tri-state checkbox, a group
- * that folds, and a transient card over the screen (a sheet on a phone, a popover beside the
- * row on a wider screen).
+ * Pieces the content manager's screens share: a header badge, a tri-state checkbox, a switch,
+ * a tag, a group that folds, a menu anchored under its button, and a transient card over the
+ * screen (a sheet on a phone, a popover beside the row on a wider screen).
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components";
+import { usePlugin } from "../context";
 import { useShell } from "../narrow/platform";
 import type { TriState } from "./sourcebooks";
+
+/** Re-renders when anything the catalog reads changes: a reload, a source's progress, an update check. */
+export function useCatalogVersion(): number {
+  const { plugin } = usePlugin();
+  const version = useRef(0);
+  return useSyncExternalStore(
+    (onChange) => {
+      const bump = () => {
+        version.current++;
+        onChange();
+      };
+      const stops = [plugin.onContentReloaded(bump), plugin.onUpdates(bump), plugin.sources?.onProgress(bump)];
+      return () => stops.forEach((stop) => stop?.());
+    },
+    () => version.current,
+    () => version.current,
+  );
+}
 
 /**
  * A small count in a header: a state's icon and colour, and a label a screen reader hears in
@@ -58,6 +77,84 @@ export function CheckMark({ state }: { state: TriState }): ReactNode {
       {state === "checked" && <Icon name="check" />}
       {state === "mixed" && <Icon name="minus" />}
     </span>
+  );
+}
+
+/** The accent dot before a row that differs from the vault. */
+export function OverrideDot(): ReactNode {
+  return (
+    <span className="dg-cm-dot">
+      <span className="dg-sr-only">Differs from the vault</span>
+    </span>
+  );
+}
+
+/** The lock on a patch that is read-only. */
+export function ReadOnlyLock(): ReactNode {
+  return (
+    <span className="dg-cm-lock">
+      <Icon name="dg-read-only" tooltip="Read-only" />
+      <span className="dg-sr-only">Read-only</span>
+    </span>
+  );
+}
+
+/** An on/off switch: a 40×24 track in a 44px hit area. The label says what pressing it does. */
+export function Switch({ on, label, disabled, onToggle }: { on: boolean; label: string; disabled?: boolean; onToggle: () => void }): ReactNode {
+  return (
+    <button className="dg-cm-switch dg-cm-icon-button" aria-pressed={on} aria-label={label} disabled={disabled} onClick={onToggle}>
+      <span className="dg-cm-switch-track" aria-hidden="true">
+        <span className="dg-cm-switch-thumb" />
+      </span>
+    </button>
+  );
+}
+
+/** A small inline pill: "Default for edits", "2 stale". */
+export function Tag({ state, children }: { state: "accent" | "stale" | "orphan"; children: ReactNode }): ReactNode {
+  return (
+    <span className="dg-cm-marker" data-state={state}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * A menu in a box under its button, over the page. A tap outside or Escape closes it; both are
+ * listened for on the screen's own document, since Obsidian can open settings, and the content
+ * manager with them, in a window of their own.
+ */
+export function AnchoredMenu({ open, onOpenChange, button, children }: { open: boolean; onOpenChange: (open: boolean) => void; button: ReactNode; children: ReactNode }): ReactNode {
+  const ref = useRef<HTMLDivElement>(null);
+  const change = useRef(onOpenChange);
+  change.current = onOpenChange;
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) change.current(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      change.current(false);
+    };
+    const doc = ref.current?.ownerDocument ?? document;
+    doc.addEventListener("pointerdown", away, true);
+    doc.addEventListener("keydown", escape, true);
+    return () => {
+      doc.removeEventListener("pointerdown", away, true);
+      doc.removeEventListener("keydown", escape, true);
+    };
+  }, [open]);
+  return (
+    <div className="dg-cm-menu-anchor" ref={ref}>
+      {button}
+      {open && (
+        <div className="dg-cm-menu" role="menu">
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -221,4 +318,19 @@ function Popover({ anchor, panel, labelledBy, onClose, children }: { anchor?: DO
       </div>
     </div>
   );
+}
+
+/** Whether the element is at least `width` wide, followed as it resizes. False in a static render. */
+export function useWiderThan(ref: RefObject<HTMLElement | null>, width: number): boolean {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setWide(el.clientWidth >= width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, width]);
+  return wide;
 }
