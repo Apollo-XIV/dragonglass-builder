@@ -78,7 +78,8 @@ src/obsidian/        the plugin
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position
-  ui/content-management/  the content manager's main screen: three read-only section cards
+  ui/content-management/  the content manager's main screen
+                     (docs/specs/content-management-main-screen-spec.md): three read-only section cards
                      sharing the height (layout.ts), rows read from the catalog (model.ts), each
                      Edit pushing that section's screen in place. Hosted by a modal over the
                      settings (content-management-modal.ts) and by a character's sources.5e
