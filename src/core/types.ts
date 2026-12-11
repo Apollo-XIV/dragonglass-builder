@@ -6,6 +6,7 @@
  */
 
 import type { SourceFilter } from "./content/source-filter";
+import type { TableProfile } from "./profile/types";
 
 export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 export type Ability = (typeof ABILITIES)[number];
@@ -1162,6 +1163,18 @@ export interface SourcesConfig {
   /** Apply order: a later patch lands on top of an earlier one. */
   localPatches: LocalPatchEntry[];
   sourcebookFilter: SourceFilter;
+  /** The table profile this configuration was last imported from. */
+  importedProfile?: ImportedProfile;
+}
+
+/**
+ * A table profile as it was imported, kept so the content manager can say which one is in use
+ * and whether the settings have moved on from it (`sameConfiguration` in `core/profile`).
+ */
+export interface ImportedProfile {
+  /** The `.5etable` file's name. */
+  file: string;
+  profile: TableProfile;
 }
 
 /**
@@ -1182,6 +1195,8 @@ export interface SourcesFile extends CharacterFile {
   localPatches?: LocalPatchEntry[];
   /** When present, replaces the vault's filter wholesale (spec §5, Q3). */
   sourcebookFilter?: SourceFilter;
+  /** The table profile this character's configuration was last imported from. */
+  importedProfile?: ImportedProfile;
 }
 
 export interface SheetFile extends CharacterFile {

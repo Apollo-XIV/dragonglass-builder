@@ -394,7 +394,7 @@ describe("panel dispatch by file kind", () => {
     ["inventory", "Carried"],
     ["state", "Since the last rest"],
     ["details", "Backstory"],
-    ["sources", "This character&#x27;s sources"],
+    ["sources", "Content Management"],
   ] as const)("renders the %s viewer", (kind, expected) => {
     const html = render(createElement(CharacterApp, { store, kind, path: `Characters/Ilsa/${kind}.5e` }), store);
     expect(html).toContain(expected);

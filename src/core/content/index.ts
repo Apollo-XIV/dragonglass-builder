@@ -143,7 +143,7 @@ export class ContentIndex {
   readonly overrides: OverrideRecord[] = [];
   readonly sources: IndexedSource[] = [];
   /** The patch layers overlaid, in apply order. */
-  readonly layers: { id: string; name?: string }[] = [];
+  readonly layers: { id: string; name?: string; opCount: number }[] = [];
   /** What applying them found: per layer, stale, orphan and invalid ops; and blame. Absent without patches. */
   overlay?: OverlayResult;
 
@@ -294,7 +294,7 @@ export class ContentIndex {
   private applyOverlay(accepted: Element[], sources: readonly LoadedSource[], options: IndexOptions): Element[] {
     const layers = options.patches ?? [];
     if (!layers.length) return accepted;
-    for (const l of layers) this.layers.push({ id: l.id, ...(l.name ? { name: l.name } : {}) });
+    for (const l of layers) this.layers.push({ id: l.id, ...(l.name ? { name: l.name } : {}), opCount: l.patch.ops.length });
 
     const base = (id: string) => this.unpatchedMap.get(id);
     const apply = { validate: (el: Element) => this.newProblems(el), ...(options.hashBelow ? { hashBelow: true } : {}) };

@@ -153,3 +153,32 @@ function fileStem(path: string): string {
   const base = path.split("/").pop() ?? path;
   return base.replace(/\.5epatch$/i, "");
 }
+
+/**
+ * Whether two profiles set up the same configuration: the same locations, sources, patches and
+ * allow-list, whatever they are called. It is how the content manager tells that the settings
+ * have moved on from the profile they were imported from: build a profile of the scope as it
+ * stands and compare it with the one imported. Each local patch is compared by its operations,
+ * not its file name or title, which is all an import keeps of it.
+ */
+export function sameConfiguration(a: TableProfile, b: TableProfile): boolean {
+  return canonical(configurationOf(a)) === canonical(configurationOf(b));
+}
+
+function configurationOf(p: TableProfile): unknown {
+  return {
+    locations: p.locations,
+    sources: p.sources.map(({ found: _, ...entry }) => entry),
+    patches: p.patches.map((x) => ({ ops: x.embedded.ops, enabled: x.enabled !== false })),
+    sourcebookFilter: p.sourcebookFilter ?? {},
+  };
+}
+
+/** JSON with every object's keys sorted, so two equal values always print the same. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)))
+      : v,
+  );
+}

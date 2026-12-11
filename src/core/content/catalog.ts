@@ -161,6 +161,8 @@ export interface PatchView extends PatchCounts {
   from: ScopeLayer;
   /** Whether it is in the scope's overlay (enabled, its source enabled, and parsed). */
   applied: boolean;
+  /** How many operations it holds; known once it has been read, which a switched-off shipped patch hasn't. */
+  opCount?: number;
   diagnostics: Diagnostic[];
 }
 
@@ -359,6 +361,7 @@ export class Catalog {
       counts.set(r.layer, c);
     }
     const applied = new Set(index?.layers.map((l) => l.id) ?? []);
+    const opCounts = new Map(index?.layers.map((l) => [l.id, l.opCount]) ?? []);
     const diagnosticsOf = (layer: string) => index?.diagnostics.filter((d) => d.layer === layer) ?? [];
     const character = this.characterFile(scope);
     const out: PatchView[] = [];
@@ -388,6 +391,7 @@ export class Catalog {
           file: state.file,
           from: typeof state.decidedBy === "number" && state.decidedBy === 0 && character ? "character" : source.from,
           applied: applied.has(id),
+          ...(opCounts.has(id) ? { opCount: opCounts.get(id) } : {}),
           ...(counts.get(id) ?? { stale: 0, orphan: 0, invalid: 0 }),
           diagnostics: diagnosticsOf(id),
         });
@@ -413,6 +417,7 @@ export class Catalog {
         file: clean,
         from,
         applied: applied.has(id),
+        ...(info?.opCount !== undefined ? { opCount: info.opCount } : opCounts.has(id) ? { opCount: opCounts.get(id) } : {}),
         ...(counts.get(id) ?? { stale: 0, orphan: 0, invalid: 0 }),
         diagnostics: [...(info?.diagnostics ?? []), ...diagnosticsOf(id)],
       });

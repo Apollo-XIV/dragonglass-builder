@@ -16,7 +16,7 @@ import { Diagnostics, Empty, Section } from "./components";
 import { DesktopSheet } from "./desktop/DesktopSheet";
 import { DesktopBuilder } from "./desktop/DesktopBuilder";
 import { DetailsPanel, InventoryPanel, LogPanel, SpellsPanel } from "./sheet-panels";
-import { SourcesPanel } from "./builder/sections/sources";
+import { CharacterContentManagement } from "./content-management/character";
 
 export function CharacterApp({
   store,
@@ -100,7 +100,7 @@ function Viewer({ store, kind, path }: { store: CharacterStore; kind: FileKind; 
     case "details":
       return <DetailsPanel store={store} />;
     case "sources":
-      return <SourcesPanel store={store} />;
+      return <CharacterContentManagement store={store} />;
     default:
       return (
         <Section title={`${kind} files`}>

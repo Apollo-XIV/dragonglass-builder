@@ -175,6 +175,18 @@ const ALIASES: Record<string, string> = {
   // The message log: every toast so far, and a field to roll in.
   "dg-message-log": "scroll-text",
 
+  // The content manager: what a source or patch needs looking at, its header's import/export
+  // menu, a section's reset to the vault's settings, and a patch nobody can switch off.
+  "dg-status-error": "circle-alert",
+  "dg-status-missing": "circle-help",
+  "dg-status-update": "circle-arrow-up",
+  "dg-status-new": "sparkle",
+  "dg-status-stale": "clock-alert",
+  "dg-status-orphan": "unlink",
+  "dg-import-export": "arrow-down-up",
+  "dg-reset-to-vault": "rotate-ccw",
+  "dg-locked": "lock",
+
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",
   "dg-school-divination": "scan-eye",
