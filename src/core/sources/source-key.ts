@@ -14,8 +14,8 @@
  *   a Windows drive letter upper-cased, a UNC `//` prefix kept. Case is kept: a case-insensitive
  *   disk can't be detected from here, and two spellings only cost a duplicate entry.
  * - **url**: trimmed, nothing else. A URL's meaning is its server's business.
- * - **zip**: a zip's location is a file, either in the vault or outside it, so an absolute
- *   location is normalised as a path and any other as a vault path. Its content hash is its
+ * - **zip**: a zip's location is a file in the vault, outside it, or at a URL: a URL is
+ *   trimmed, an absolute location is normalised as a path, and any other as a vault path. Its content hash is its
  *   identity for caching (spec §4.6), not part of its key: a new copy of the same file is the
  *   same source.
  */
@@ -70,6 +70,7 @@ export function normaliseLocation(type: LocationType, location: string): string 
     case "url":
       return location.trim();
     case "zip":
+      if (/^https?:\/\//i.test(location.trim())) return location.trim();
       return isAbsolutePath(location.trim()) ? normaliseLocalPath(location) : normaliseVaultPath(location);
   }
 }
@@ -137,9 +138,9 @@ function parseGithub(text: string): { location: string; pin?: string } | undefin
  * repo anyway. The first segment after `tree/` is always the pin; a branch with a `/` in its
  * name can't be read from a URL.
  *
- * Read in this order: a GitHub URL; `owner/repo` or `owner/repo@tag`; any other `http(s)` URL,
- * which is a single bundle file; a path ending `.zip`; an absolute path (desktop only); and
- * otherwise a vault folder. A two-segment vault folder (`Rules/homebrew`) reads as a GitHub
+ * Read in this order: a GitHub URL; `owner/repo` or `owner/repo@tag`; a link to a `.zip`, which
+ * is downloaded; any other `http(s)` URL, which is a single bundle file; a path ending `.zip`; an
+ * absolute path (desktop only); and otherwise a vault folder. A two-segment vault folder (`Rules/homebrew`) reads as a GitHub
  * repo, as it always has; pass `type` when the UI already knows which kind the user means.
  */
 export function parseLocationInput(input: string, type?: LocationType): LocationRef | undefined {
@@ -151,7 +152,7 @@ export function parseLocationInput(input: string, type?: LocationType): Location
   if (github) return { type: "github", ...github };
   if (type === "github") return { type, location: text.replace(/\/+$/, "") };
 
-  if (/^https?:\/\//i.test(text)) return { type: "url", location: text };
+  if (/^https?:\/\//i.test(text)) return { type: /\.zip(?:[?#]|$)/i.test(text) ? "zip" : "url", location: text };
   if (/\.zip$/i.test(text)) return { type: "zip", location: text };
   return { type: isAbsolutePath(text) ? "path" : "vault", location: text };
 }

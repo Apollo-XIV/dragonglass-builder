@@ -21,7 +21,7 @@ import { Icon } from "../components";
 import { usePlugin } from "../context";
 import { sinceLabel } from "./model";
 import { changeRows, PatchChangeList } from "./patch-changes";
-import { ReadOnlyLock, Switch } from "./parts";
+import { ReadOnlyLock, SettingRow, StatusCard } from "./parts";
 import type { PatchConfigAccess } from "./PatchesScreen";
 import { editsLabel, winsOver, type LocalRow, type PatchesView } from "./patches";
 
@@ -145,26 +145,22 @@ export function PatchDetailScreen({
         </ul>
 
         {row.stale > 0 && (
-          <section className="dg-cm-notice" data-state="stale">
-            <h3 className="dg-cm-notice-title">
-              <Icon name="dg-status-stale" />
-              {row.stale === 1 ? "1 edit is out of date" : `${row.stale} edits are out of date`}
-            </h3>
+          <StatusCard state="stale" icon="dg-status-stale" title={row.stale === 1 ? "1 edit is out of date" : `${row.stale} edits are out of date`}>
             <p>Their source changed these fields after you edited them. Your versions still apply until you decide.</p>
             <button className="dg-cm-pill dg-cm-notice-action" onClick={() => openPatchReview(app, row.id)}>
               Review changes
             </button>
-          </section>
+          </StatusCard>
         )}
 
         {row.orphan > 0 && (
-          <section className="dg-cm-notice" data-state="orphan">
-            <h3 className="dg-cm-notice-title">
-              <Icon name="dg-status-orphan" />
-              {row.orphan === 1 ? "1 edit points at something that no longer exists" : `${row.orphan} edits point at things that no longer exist`}
-            </h3>
+          <StatusCard
+            state="orphan"
+            icon="dg-status-orphan"
+            title={row.orphan === 1 ? "1 edit points at something that no longer exists" : `${row.orphan} edits point at things that no longer exist`}
+          >
             <p>They're kept, and apply again if those entries come back.</p>
-          </section>
+          </StatusCard>
         )}
 
         <section className="dg-cm-patch-section">
@@ -214,17 +210,5 @@ export function PatchDetailScreen({
         </div>
       </div>
     </div>
-  );
-}
-
-function SettingRow({ label, hint, on, disabled, onToggle }: { label: string; hint: string; on: boolean; disabled?: boolean; onToggle: () => void }): ReactNode {
-  return (
-    <li className="dg-cm-setting" data-disabled={disabled || undefined}>
-      <span className="dg-cm-book-text">
-        <span className="dg-cm-book-name">{label}</span>
-        <span className="dg-cm-book-meta">{hint}</span>
-      </span>
-      <Switch on={on} label={label} disabled={disabled} onToggle={onToggle} />
-    </li>
   );
 }

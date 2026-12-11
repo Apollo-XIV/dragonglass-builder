@@ -1,7 +1,7 @@
 /**
- * What the settings tab and the builder's sources section share: the edits their controls
- * make, worked out from the catalog's views, and the allow-list's facets. Deliberately plain
- * (sources rework, phase 1): phase 2 replaces both screens. The rules themselves live in
+ * What the builder's sources section and the content manager's Patches screen share: the edits
+ * their controls make, worked out from the catalog's views, and the allow-list's facets.
+ * Deliberately plain (sources rework, phase 1). The rules themselves live in
  * core: `setPatchEnabled` (the group rule), `effectiveSources` (the layering).
  */
 

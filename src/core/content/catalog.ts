@@ -137,6 +137,20 @@ export interface SourceView {
   shadowedBy: number;
   /** Ids it supplies that shadow a lower source's. */
   shadows: number;
+  /** The folder discovery last found it in, relative to its location ("" for the root). */
+  dir?: string;
+  /** The pin or content hash it was read at. */
+  version?: string;
+}
+
+/** What one source shares with another: the ids both supply, and which of the two wins them. */
+export interface SharedEntries {
+  /** The other source. */
+  with: SupplierView;
+  /** Whether the source asked about is the one whose versions are used. */
+  wins: boolean;
+  /** The shared ids with the names the scope shows for them, in index order. */
+  entries: { id: string; name: string }[];
 }
 
 export interface PatchCounts {
@@ -284,6 +298,7 @@ export class Catalog {
   private readonly sorted = new WeakMap<ContentIndex, Element[]>();
   private readonly sortedWithDeleted = new WeakMap<ContentIndex, Element[]>();
   private readonly shadowing = new WeakMap<ContentIndex, Map<SourceKey, { shadows: number; shadowedBy: number }>>();
+  private readonly sharing = new WeakMap<ContentIndex, Map<SourceKey, SharedEntries[]>>();
 
   constructor(private readonly input: CatalogInput) {}
 
@@ -355,6 +370,8 @@ export class Catalog {
         ...(rulesets.length ? { rulesetBadge: rulesets.join(" · ") } : {}),
         shadowedBy: counts?.shadowedBy ?? 0,
         shadows: counts?.shadows ?? 0,
+        ...(entry.found?.dir !== undefined ? { dir: entry.found.dir } : {}),
+        ...(status?.version ? { version: status.version } : {}),
       });
     }
     return out;
@@ -476,6 +493,34 @@ export class Catalog {
       suppliers: index.suppliers(id).map((key) => ({ key, name: index.sourceName(key) })),
       patchedPaths: index.patchedPaths(id),
     };
+  }
+
+  /**
+   * The ids a source supplies that another source supplies too, one entry per other source:
+   * those it wins (it is higher in load order) and those it loses to the one higher up. Worked
+   * out once per index for every source at once, since the Sources screen asks for each row.
+   */
+  shared(key: SourceKey, scope: CatalogScope = "vault"): SharedEntries[] {
+    const index = this.input.index(scope);
+    if (!index) return [];
+    let all = this.sharing.get(index);
+    if (!all) {
+      all = new Map();
+      const add = (source: SourceKey, other: SourceKey, wins: boolean, id: string) => {
+        const list = all!.get(source) ?? [];
+        let entry = list.find((s) => s.with.key === other && s.wins === wins);
+        if (!entry) list.push((entry = { with: { key: other, name: index.sourceName(other) }, wins, entries: [] }));
+        entry.entries.push({ id, name: index.get(id)?.name ?? id });
+        all!.set(source, list);
+      };
+      for (const o of index.overrides)
+        for (const loser of o.shadowed) {
+          add(o.winner, loser, true, o.id);
+          add(loser, o.winner, false, o.id);
+        }
+      this.sharing.set(index, all);
+    }
+    return all.get(key) ?? [];
   }
 
   blame(id: string, path?: string, scope: CatalogScope = "vault"): BlameView[] {

@@ -13426,6 +13426,399 @@ body.dg-pane-resizing * {
   font-size: var(--font-ui-smaller);
 }
 
+/* -- The Sources screens (the sources screen spec) ---------------------------
+ * The sources, switched and reordered with the Patches screen's rows; the locations
+ * under them; a source's and a location's detail; the add flow and the version picker. */
+
+.dg-cm [data-state="shared"] { --dg-cm-state: var(--text-muted); }
+
+.dg-cm-subtitle.dg-cm-plain {
+  font-style: normal;
+  font-size: var(--font-ui-small);
+}
+
+.dg-cm-title.dg-cm-wrap {
+  overflow-wrap: anywhere;
+}
+
+.dg-cm-mono {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-cm-source-name,
+.dg-cm-source-where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-cm-book-meta.dg-cm-source-meta {
+  flex-wrap: nowrap;
+}
+
+/* A location: its kind's tile, its name and state, and a pill of its own beside the
+ * row's button, so the row still opens the location. */
+.dg-cm-location {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  padding-right: var(--d-pad);
+}
+
+.dg-cm .dg-cm-location-open,
+.dg-cm .dg-cm-link-row {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 56px;
+  gap: var(--d-gap);
+  padding: var(--d-gap-tight) var(--d-pad);
+  border-radius: 0;
+  color: var(--text-normal);
+  text-align: left;
+}
+
+.dg-cm .dg-cm-location-open:hover,
+.dg-cm .dg-cm-link-row:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-cm .dg-cm-link-row[data-inert] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dg-cm .dg-cm-link-row > .dg-icon:last-child,
+.dg-cm .dg-cm-link-row > .dg-cm-checkbox {
+  margin-left: auto;
+}
+
+.dg-cm-kind-tile,
+.dg-cm-abbr-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: var(--d-radius);
+  background: var(--d-tile);
+  color: var(--text-normal);
+}
+
+.dg-cm-kind-tile {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.dg-cm-kind-tile .dg-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dg-cm-abbr-tile {
+  min-width: 2.75rem;
+  height: 2.125rem;
+  padding: 0 0.25rem;
+  font-size: var(--d-label);
+  font-weight: var(--font-bold);
+  color: var(--d-accent);
+  background: color-mix(in srgb, var(--d-accent) 18%, transparent);
+}
+
+.dg-cm .dg-cm-location-action {
+  flex: none;
+  min-height: 36px;
+}
+
+.dg-cm .dg-cm-location-action[data-state="missing"] {
+  background: color-mix(in srgb, var(--dg-cm-state) 22%, transparent);
+  color: var(--dg-cm-state);
+}
+
+.dg-cm .dg-cm-primary {
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--d-pad);
+  font-size: var(--font-ui-small);
+}
+
+.dg-cm .dg-cm-primary:disabled {
+  background: var(--d-tile);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.dg-cm-sources-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--d-gap);
+  padding: var(--d-pad);
+}
+
+.dg-cm-sources-empty p {
+  margin: 0;
+}
+
+/* A detail screen's cards: what failed, the entries shared with another source. */
+.dg-cm-diagnostics {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-cm-diagnostics li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.dg-cm-entry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.dg-cm .dg-cm-entry-chip {
+  min-height: 32px;
+  padding: 0 0.625rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-cm .dg-cm-entry-chip[data-more] {
+  background: transparent;
+  color: var(--d-accent);
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm .dg-cm-inline-link {
+  max-width: 100%;
+  padding: 0;
+  color: var(--d-accent);
+}
+
+/* A location's version: its pin, a newer release in an accent block, a way to another. */
+.dg-cm-version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+  padding: var(--d-pad);
+}
+
+.dg-cm-version p {
+  margin: 0;
+  font-size: var(--font-ui-small);
+}
+
+.dg-cm-panel.dg-cm-version > div + div {
+  border-top: none;
+}
+
+.dg-cm-version-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--d-gap);
+}
+
+.dg-cm-update {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: var(--d-pad);
+  border-radius: var(--d-radius-box);
+  background: color-mix(in srgb, var(--dg-cm-state) 16%, transparent);
+}
+
+.dg-cm-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-update-actions .dg-cm-primary {
+  flex: 1;
+}
+
+.dg-cm .dg-cm-version .dg-cm-link-row {
+  min-height: 44px;
+  padding: 0;
+  border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
+  background: transparent;
+}
+
+.dg-cm-version-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  color: var(--d-accent);
+  font-size: var(--font-ui-small);
+}
+
+/* The version picker's tabs. */
+.dg-cm-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+}
+
+.dg-cm .dg-cm-tab {
+  justify-content: center;
+  min-height: 40px;
+  border-radius: var(--d-radius);
+  color: var(--text-muted);
+}
+
+.dg-cm .dg-cm-tab[aria-selected="true"] {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-spinner {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid color-mix(in srgb, var(--text-muted) 35%, transparent);
+  border-top-color: var(--d-accent);
+  border-radius: 50%;
+  animation: dg-cm-spin 800ms linear infinite;
+}
+
+@keyframes dg-cm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-cm-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* The add flow: the link field, the choices, what was found. */
+.dg-cm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.dg-cm-input {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  padding: 0 var(--d-pad);
+  border: 1.5px solid transparent;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+}
+
+.dg-cm-input:focus-within {
+  border-color: var(--d-accent);
+}
+
+.dg-cm-input[data-invalid] {
+  border-color: var(--text-error);
+}
+
+.dg-cm .dg-cm-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.dg-cm-input-ok {
+  color: var(--color-green);
+}
+
+.dg-cm-field-hint {
+  margin: 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-field-hint[data-state="error"] {
+  color: var(--text-error);
+}
+
+.dg-cm-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-choices[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dg-cm .dg-cm-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 52px;
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm .dg-cm-choice[aria-pressed="true"] {
+  border-color: var(--d-accent);
+  background: color-mix(in srgb, var(--d-accent) 12%, transparent);
+}
+
+.dg-cm-found-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin: 0;
+  padding: var(--d-pad);
+}
+
+.dg-cm-found-head p {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.dg-cm-found .dg-cm-link-row {
+  border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
+}
+
+.dg-cm-found-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-cm .dg-cm-add-button {
+  width: 100%;
+  min-height: 52px;
+  font-size: var(--font-ui-medium);
+}
+
 /* The sourcebook card: standalone, so it carries the design scale itself. */
 .dg-sbcard {
   display: flex;

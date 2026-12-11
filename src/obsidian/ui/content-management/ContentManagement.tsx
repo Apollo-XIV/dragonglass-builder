@@ -5,8 +5,8 @@
  * in place, and an import/export menu in the corner.
  *
  * The screen never assumes where it is. Its host supplies the container (a modal over the
- * settings for the vault, the `sources.5e` view for a character), the scope, and what each
- * Edit screen shows; the screen fills whatever height it is given.
+ * settings for the vault, the `sources.5e` view for a character) and the scope; the screen
+ * fills whatever height it is given.
  */
 
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -24,9 +24,10 @@ import { shareHeights } from "./layout";
 import { AnchoredMenu, Badge, useCatalogVersion } from "./parts";
 import { SourcebooksScreen, type AllowListAccess } from "./SourcebooksScreen";
 import { PatchesScreen, type PatchConfigAccess } from "./PatchesScreen";
+import { SourcesScreen, type SourceConfigAccess } from "./SourcesScreen";
 import { reorderCharacter, reorderVault, toggleVault, type LocalRow } from "./patches";
 import { setLocalPatchReadOnly, shippedBySource, toggleCharacterLocalPatch, toggleCharacterPatch, toggleVaultPatch } from "../../sources-ui";
-import { normaliseVaultPath } from "../../../core/sources";
+import { characterSourceList, inSourceOrder, normaliseVaultPath, setSourceEnabled } from "../../../core/sources";
 import { booksInScope, seenFor, sourcebooksView } from "./sourcebooks";
 import {
   attentionLabel,
@@ -62,8 +63,6 @@ export interface ContentManagementProps {
   profileName: string;
   /** The profile this scope was last imported from. */
   imported?: ImportedProfile;
-  /** A section's Edit screen, pushed in place of the overview; Sourcebooks and Patches draw their own. */
-  renderEdit: (section: Exclude<SectionId, "sourcebooks" | "patches">) => ReactNode;
 }
 
 const TITLES: Record<SectionId, string> = {
@@ -78,6 +77,7 @@ export function ContentManagement(props: ContentManagementProps): ReactNode {
   const { plugin, app } = usePlugin();
   const access = useAllowListAccess(plugin, props.scope, props.character);
   const patchAccess = usePatchAccess(plugin, props.scope, props.character);
+  const sourceAccess = useSourceAccess(plugin, props.scope, props.character);
   const { character } = props;
 
   // A pushed Edit screen is one step back, on a phone's back button as well as the arrow.
@@ -120,21 +120,17 @@ export function ContentManagement(props: ContentManagementProps): ReactNode {
       />
     );
 
-  if (editing)
+  if (editing === "sources")
     return (
-      <div className="dg-cm" data-screen="edit">
-        <header className="dg-cm-head">
-          <button className="dg-cm-back dg-cm-icon-button" onClick={() => setEditing(undefined)}>
-            <Icon name="chevron-left" />
-            <span className="dg-sr-only">Back to Content Management</span>
-          </button>
-          <div className="dg-cm-titles">
-            <h2 className="dg-cm-title">{TITLES[editing]}</h2>
-            <p className="dg-cm-subtitle">{props.subtitle}</p>
-          </div>
-        </header>
-        <div className="dg-cm-edit-body">{props.renderEdit(editing)}</div>
-      </div>
+      <SourcesScreen
+        scope={props.scope}
+        subtitle={props.subtitle}
+        access={sourceAccess}
+        patchAccess={patchAccess}
+        {...(character ? { character: { name: character.name } } : {})}
+        onBack={() => setEditing(undefined)}
+        onReset={canReset("sources")}
+      />
     );
 
   return <Overview {...props} access={access} canReset={canReset} onEdit={setEditing} />;
@@ -162,6 +158,45 @@ function useAllowListAccess(plugin: DragonglassPlugin, scope: CatalogScope, char
       redraw((n) => n + 1);
       // Only the allow-list changes what a character is offered; a seen list is just remembered.
       void (filter ? plugin.saveSettingsAndRefresh() : plugin.persistSettings());
+    },
+  };
+}
+
+/**
+ * How the Sources screen's switches and order are written: the plugin settings for the vault,
+ * saved and every index looked up again (a source switched on is loaded then); the character's
+ * `sources.5e` for a character, holding only its differences from the vault.
+ */
+function useSourceAccess(plugin: DragonglassPlugin, scope: CatalogScope, character: ContentManagementProps["character"]): SourceConfigAccess {
+  const [, redraw] = useState(0);
+  const file = () => ({ kind: "sources", ...character!.file }) as SourcesFile;
+  const rows = () => plugin.catalog.sources(scope).map((s) => ({ key: s.key, enabled: s.enabled }));
+  if (!character)
+    return {
+      locations: plugin.settings.locations,
+      setEnabled: (key, on) => {
+        plugin.settings.sources = setSourceEnabled(plugin.settings.sources, key, on);
+        redraw((n) => n + 1);
+        void plugin.saveSettingsAndRefresh();
+      },
+      setOrder: (keys) => {
+        plugin.settings.sources = inSourceOrder(plugin.settings.sources, keys);
+        redraw((n) => n + 1);
+        void plugin.saveSettingsAndRefresh();
+      },
+    };
+  const write = (next: SourcesFile) => {
+    // `write` lays fields over the file, so a field the edit dropped is written as nothing.
+    const dropped = Object.fromEntries(Object.keys(character.file).filter((k) => !(k in next)).map((k) => [k, undefined]));
+    character.write({ ...dropped, ...next });
+    void plugin.reloadContent();
+  };
+  return {
+    locations: [...(character.file.locations ?? []), ...plugin.settings.locations],
+    setEnabled: (key, on) => write(characterSourceList(file(), plugin.settings, rows().map((r) => (r.key === key ? { ...r, enabled: on } : r)))),
+    setOrder: (keys) => {
+      const on = new Map(rows().map((r) => [r.key, r.enabled]));
+      write(characterSourceList(file(), plugin.settings, keys.map((key) => ({ key, enabled: on.get(key) ?? false }))));
     },
   };
 }

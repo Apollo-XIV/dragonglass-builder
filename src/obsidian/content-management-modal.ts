@@ -1,19 +1,17 @@
 /**
  * Content Management at the vault's scope: opened from the settings' "Manage Content and
  * Sources", over the settings the way Obsidian's own theme browser opens (a modal, which a
- * phone shows full screen). Sourcebooks and Patches have their own Edit screens; Sources is, for
- * now, the phase-1 controls (`VaultSourcesSettings`), drawn into the pushed screen.
+ * phone shows full screen).
  */
 
 import { Component, Modal, Platform, Scope, type App } from "obsidian";
-import { StrictMode, createElement, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { StrictMode, createElement, useMemo, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type DragonglassPlugin from "../main";
 import { claimBack } from "./back-button";
 import { ContentManagement } from "./ui/content-management/ContentManagement";
 import { PluginContext } from "./ui/context";
 import { ShellContext, useShell, type Shell } from "./ui/narrow/platform";
-import { VaultSourcesSettings } from "./vault-sources-settings";
 
 export class ContentManagementModal extends Modal {
   private root?: Root;
@@ -91,18 +89,5 @@ function VaultContentManagement({ plugin }: { plugin: DragonglassPlugin }): Reac
     profileScope: () => ({ scope: "vault" as const, config: plugin.settings }),
     profileName: plugin.app.vault.getName(),
     imported: plugin.settings.importedProfile,
-    renderEdit: () => createElement(PhaseOneControls, { plugin }),
   });
-}
-
-/** The phase-1 settings controls, drawn with Obsidian's `Setting` into the Edit screen. */
-function PhaseOneControls({ plugin }: { plugin: DragonglassPlugin }): ReactNode {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ref.current) return;
-    const controls = new VaultSourcesSettings(plugin.app, plugin, ref.current);
-    controls.display();
-    return () => controls.hide();
-  }, [plugin]);
-  return createElement("div", { ref, className: "dg-cm-phase-one" });
 }

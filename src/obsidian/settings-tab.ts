@@ -2,11 +2,19 @@ import { PluginSettingTab, Setting, type App } from "obsidian";
 import type DragonglassPlugin from "../main";
 import { builtAt, commit } from "virtual:build-info";
 import { ContentManagementModal } from "./content-management-modal";
+import { SourceAccountSettings } from "./source-account-settings";
 import type { CacheTier, NarrowSettings } from "./settings";
 import { HOLD } from "./ui/narrow/constants";
 import { rollMethod, ROLL_METHODS } from "./ui/builder/roll-methods";
 
 export class DragonglassSettingTab extends PluginSettingTab {
+  private account?: SourceAccountSettings;
+
+  hide(): void {
+    this.account?.hide();
+    this.account = undefined;
+  }
+
   constructor(
     app: App,
     private readonly plugin: DragonglassPlugin,
@@ -23,6 +31,9 @@ export class DragonglassSettingTab extends PluginSettingTab {
       .setName("Manage Content and Sources")
       .setDesc("Where content comes from, the patches laid over it and the sourcebooks the builder offers.")
       .addButton((button) => button.setButtonText("Manage").setCta().onClick(() => new ContentManagementModal(this.app, this.plugin).open()));
+    this.account?.hide();
+    this.account = new SourceAccountSettings(this.app, this.plugin, containerEl.createDiv());
+    this.account.display();
 
     containerEl.createEl("h2", { text: "Content" });
 

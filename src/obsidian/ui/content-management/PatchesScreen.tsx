@@ -13,6 +13,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Notice } from "obsidian";
 import type { CatalogScope } from "../../../core/content/catalog";
+import type { SourceKey } from "../../../core/types";
 import { parsePatch } from "../../../core/patch";
 import { ChoiceModal, PromptModal } from "../../modals/prompt";
 import { createPatch, importPatch, importTarget, readLocalPatch, type LocalPatchFile } from "../../patch-files";
@@ -24,7 +25,7 @@ import { useShell } from "../narrow/platform";
 import { sinceLabel } from "./model";
 import { changeRows, PatchChangeList } from "./patch-changes";
 import { PatchDetailScreen } from "./PatchDetailScreen";
-import { AnchoredMenu, Badge, CheckMark, CollapsibleGroup, OverrideDot, ReadOnlyLock, Switch, Tag, Transient, useCatalogVersion, useWiderThan } from "./parts";
+import { AnchoredMenu, Badge, CheckMark, CollapsibleGroup, OverrideDot, ReadOnlyLock, ReorderableRow, Tag, Transient, useCatalogVersion, useWiderThan } from "./parts";
 import { editsLabel, fileName, moveInScreen, patchesView, type LocalFileInfo, type LocalRow, type ShippedGroup, type ShippedItem, type ShippedOption } from "./patches";
 
 /** How the scope's switches and order are changed: the plugin settings for the vault, `sources.5e` for a character. */
@@ -44,6 +45,10 @@ export interface PatchesScreenProps {
   /** At a character's scope. */
   character?: { name: string };
   onBack: () => void;
+  /** What the back button says it goes back to; Content Management unless it was pushed from elsewhere. */
+  backTo?: string;
+  /** A source whose rules to open the screen at: its group unfolded and scrolled into view. */
+  focus?: SourceKey;
   /** Shown when the character overrides the vault's patches. */
   onReset?: () => void;
 }
@@ -54,7 +59,7 @@ const FOLD_PREF = "cm-patch-groups";
 /** At this width and above, a held rule's card is a popover beside it rather than a sheet. */
 const POPOVER_WIDTH = 600;
 
-export function PatchesScreen({ scope, subtitle, access, character, onBack, onReset }: PatchesScreenProps): ReactNode {
+export function PatchesScreen({ scope, subtitle, access, character, onBack, backTo = "Content Management", focus, onReset }: PatchesScreenProps): ReactNode {
   const { plugin, app } = usePlugin();
   const shell = useShell();
   const version = useCatalogVersion();
@@ -63,9 +68,20 @@ export function PatchesScreen({ scope, subtitle, access, character, onBack, onRe
   const [menu, setMenu] = useState(false);
   const [detail, setDetail] = useState<string>();
   const [held, setHeld] = useState<{ option: ShippedOption; anchor?: DOMRect }>();
-  const [folds, setFolds] = useState<Record<string, boolean>>(() => shell.prefs.get(FOLD_PREF) ?? {});
+  const [folds, setFolds] = useState<Record<string, boolean>>(() => {
+    const stored: Record<string, boolean> = shell.prefs.get(FOLD_PREF) ?? {};
+    return focus ? { ...stored, [focus]: true } : stored;
+  });
   const root = useRef<HTMLDivElement>(null);
   const wide = useWiderThan(root, POPOVER_WIDTH);
+
+  useEffect(() => {
+    if (!focus) return;
+    const group = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-anchor]") ?? []).find((el) => el.dataset.anchor === focus);
+    group?.scrollIntoView({ block: "start" });
+    // Only where the screen opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const patches = plugin.catalog.patches(scope);
   const paths = patches.filter((p) => p.kind === "local").map((p) => p.file);
@@ -162,7 +178,7 @@ export function PatchesScreen({ scope, subtitle, access, character, onBack, onRe
   return (
     <div className="dg-cm dg-cm-patches" data-screen="patches" ref={root}>
       <header className="dg-cm-head">
-        <button className="dg-cm-back dg-cm-icon-button" aria-label="Back to Content Management" onClick={onBack}>
+        <button className="dg-cm-back dg-cm-icon-button" aria-label={`Back to ${backTo}`} onClick={onBack}>
           <Icon name="chevron-left" />
         </button>
         <div className="dg-cm-titles">
@@ -258,6 +274,7 @@ export function PatchesScreen({ scope, subtitle, access, character, onBack, onRe
                 label={group.name}
                 count={`${group.on} on`}
                 icons={group.ruleset ? <span className="dg-cm-tag">{group.ruleset}</span> : undefined}
+                anchor={group.source}
                 open={folds[group.source] ?? true}
                 onOpenChange={(open) => setOpen(group, open)}
               >
@@ -363,29 +380,10 @@ function LocalPatchRow({
       )}
     </span>
   );
-  if (reordering)
-    return (
-      <div className="dg-cm-patch" data-enabled={row.enabled} data-reordering>
-        <span className="dg-cm-grip" aria-hidden="true">
-          <Icon name="grip-vertical" />
-        </span>
-        {text}
-        <button className="dg-cm-move dg-cm-icon-button" aria-label={`Move ${row.name} up`} disabled={!canUp} onClick={() => onMove(-1)}>
-          <Icon name="chevron-up" />
-        </button>
-        <button className="dg-cm-move dg-cm-icon-button" aria-label={`Move ${row.name} down`} disabled={!canDown} onClick={() => onMove(1)}>
-          <Icon name="chevron-down" />
-        </button>
-      </div>
-    );
   return (
-    <div className="dg-cm-patch" data-enabled={row.enabled}>
-      <Switch on={row.enabled} label={`${row.enabled ? "Turn off" : "Turn on"} ${row.name}`} onToggle={onToggle} />
-      <button className="dg-cm-patch-open dg-cm-icon-button" onClick={onOpen}>
-        {text}
-        <Icon name="chevron-right" />
-      </button>
-    </div>
+    <ReorderableRow name={row.name} enabled={row.enabled} reordering={reordering} canUp={canUp} canDown={canDown} onToggle={onToggle} onOpen={onOpen} onMove={onMove}>
+      {text}
+    </ReorderableRow>
   );
 }
 

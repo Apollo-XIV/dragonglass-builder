@@ -22,7 +22,7 @@ import type { LocationStatus as CatalogLocationStatus, SourceLoadStatus } from "
 import { contentHash } from "../core/export/hash";
 import { bundleToLoadedSource, shippedPatchLayers, syntheticManifest, type SourceFile } from "../core/content/source-bundle";
 import { CORE_ELEMENTS, CORE_SOURCE_ID, CORE_SOURCE_NAME, CORE_SOURCE_VERSION } from "../generated/core-content";
-import { isVersionTag, newerTag } from "../core/source-version";
+import { byVersionDescending, isVersionTag, newerTag } from "../core/source-version";
 import {
   MANIFEST_FILE,
   MANIFEST_FORMAT,
@@ -49,6 +49,23 @@ export function isWritableSource(location: Pick<LocationRef, "type">): boolean {
 }
 
 /** A source as the writers and the content browser address it: its location and the folder discovery found it in. */
+/** Which of a GitHub repo's versions the version picker lists. */
+export type GithubRefKind = "releases" | "branches" | "commits";
+
+/** One version of a GitHub repo to pin to: a tag, a branch or a commit SHA. */
+export interface GithubRef {
+  /** What the pin is set to. */
+  name: string;
+  /** A release's title, or a commit's first line. */
+  title?: string;
+  /** When it was released or committed, ISO. */
+  date?: string;
+  sha?: string;
+  prerelease?: boolean;
+  /** The repo's default branch. */
+  isDefault?: boolean;
+}
+
 export interface SourceTarget {
   key: SourceKey;
   location: LocationRef;
@@ -487,6 +504,22 @@ export class SourceManager {
       return { location, key, sources: [], diagnostics: status.diagnostics, error: message, origin: where, reader: unreadable(where) };
     } finally {
       this.reportProgress();
+    }
+  }
+
+  /**
+   * Reads a location and finds its sources without recording anything: no status, no cache,
+   * no reconciling. What the add flow shows before anything is added, and what an update would
+   * bring before the pin moves. Never rejects: a failure is `error`.
+   */
+  async peek(location: LocationRef): Promise<{ sources: DiscoveredSource[]; error?: string }> {
+    await this.loadCache();
+    try {
+      const { reader } = await this.openLocation(location);
+      const found = location.type === "url" ? await this.urlDiscovery(location, reader) : await discoverSources(reader, describeLocation(location));
+      return { sources: found.sources, ...(found.error ? { error: found.error } : {}) };
+    } catch (e) {
+      return { sources: [], error: e instanceof Error ? e.message : String(e) };
     }
   }
 
@@ -930,6 +963,11 @@ export class SourceManager {
   }
 
   private async readZipBytes(location: string): Promise<Uint8Array> {
+    if (/^https?:\/\//i.test(location)) {
+      const response = await requestUrl({ url: location, throw: false });
+      if (response.status >= 400) throw new Error(`${response.status} fetching ${location}`);
+      return new Uint8Array(response.arrayBuffer);
+    }
     if (/^(\/|\\|[A-Za-z]:[\\/])/.test(location)) {
       if (!Platform.isDesktopApp) throw new Error("a zip outside the vault needs the desktop app; put it in the vault instead");
       const fs: typeof import("node:fs") = require("node:fs");
@@ -1061,6 +1099,57 @@ export class SourceManager {
     } catch (e) {
       throw new Error(shortReason(e));
     }
+  }
+
+  /**
+   * A GitHub repo's versions to pin to, newest first: its releases (with any tag that has none
+   * after them), its branches (the default first), or its latest commits on the default branch.
+   * Throws an `Error` with a short reason when GitHub can't be asked.
+   */
+  async githubRefs(location: LocationRef, kind: GithubRefKind): Promise<GithubRef[]> {
+    const [owner, repo] = location.location.split("/");
+    if (location.type !== "github" || !owner || !repo) return [];
+    const base = `https://api.github.com/repos/${owner}/${repo}`;
+    try {
+      const token = location.auth ? readGithubToken(this.app, location.auth) : undefined;
+      switch (kind) {
+        case "releases": {
+          const [releases, tags] = await Promise.all([
+            this.json<{ tag_name: string; name?: string; published_at?: string; prerelease?: boolean; draft?: boolean }[]>(`${base}/releases?per_page=100`, token),
+            this.json<{ name: string; commit?: { sha: string } }[]>(`${base}/tags?per_page=100`, token),
+          ]);
+          const out: GithubRef[] = releases
+            .filter((r) => !r.draft)
+            .map((r) => ({ name: r.tag_name, ...(r.name && r.name !== r.tag_name ? { title: r.name } : {}), ...(r.published_at ? { date: r.published_at } : {}), ...(r.prerelease ? { prerelease: true } : {}) }));
+          const named = new Set(out.map((r) => r.name));
+          for (const t of tags) if (!named.has(t.name)) out.push({ name: t.name, ...(t.commit ? { sha: t.commit.sha } : {}) });
+          return byVersionDescending(out, (r) => r.name);
+        }
+        case "branches": {
+          const [branches, fallback] = await Promise.all([
+            this.json<{ name: string; commit?: { sha: string } }[]>(`${base}/branches?per_page=100`, token),
+            this.defaultBranch(owner, repo, token),
+          ]);
+          const list: GithubRef[] = branches.map((b) => ({ name: b.name, ...(b.commit ? { sha: b.commit.sha } : {}), ...(b.name === fallback ? { isDefault: true } : {}) }));
+          return [...list.filter((b) => b.isDefault), ...list.filter((b) => !b.isDefault)];
+        }
+        case "commits": {
+          const commits = await this.json<{ sha: string; commit: { message: string; author?: { date?: string } } }[]>(`${base}/commits?per_page=30`, token);
+          return commits.map((c) => ({ name: c.sha, title: c.commit.message.split("\n")[0], ...(c.commit.author?.date ? { date: c.commit.author.date } : {}) }));
+        }
+      }
+    } catch (e) {
+      throw new Error(shortReason(e));
+    }
+  }
+
+  /** The newest release of a GitHub repo, for the add flow's default version; undefined when it has none. */
+  async latestRelease(location: LocationRef): Promise<string | undefined> {
+    const refs = await this.githubRefs(location, "releases");
+    const stable = refs.filter((r) => !r.prerelease);
+    const versions = stable.map((r) => r.name).filter(isVersionTag);
+    // The highest version tag, else the most recent release.
+    return versions.length ? (newerTag("0", versions) ?? versions[0]) : stable[0]?.name;
   }
 
   private async defaultBranch(owner: string, repo: string, token?: string): Promise<string> {

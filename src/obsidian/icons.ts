@@ -189,6 +189,15 @@ const ALIASES: Record<string, string> = {
   "dg-reset-to-vault": "rotate-ccw",
   "dg-read-only": "lock",
   "dg-editable": "lock-open",
+  // A source's entries that another source supplies too.
+  "dg-status-shared": "layers",
+  // Where a location is: each kind's tile on the Sources screen, and a way out to it.
+  "dg-location-github": "git-branch",
+  "dg-location-vault": "folder",
+  "dg-location-path": "hard-drive",
+  "dg-location-zip": "file-archive",
+  "dg-location-url": "link",
+  "dg-open-location": "external-link",
 
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",

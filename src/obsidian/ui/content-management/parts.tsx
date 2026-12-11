@@ -1,7 +1,8 @@
 /**
  * Pieces the content manager's screens share: a header badge, a tri-state checkbox, a switch,
- * a tag, a group that folds, a menu anchored under its button, and a transient card over the
- * screen (a sheet on a phone, a popover beside the row on a wider screen).
+ * a tag, a row that switches or is reordered, a status card, a group that folds, a menu
+ * anchored under its button, and a transient card over the screen (a sheet on a phone, a
+ * popover beside the row on a wider screen).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -110,12 +111,100 @@ export function Switch({ on, label, disabled, onToggle }: { on: boolean; label: 
   );
 }
 
-/** A small inline pill: "Default for edits", "2 stale". */
-export function Tag({ state, children }: { state: "accent" | "stale" | "orphan"; children: ReactNode }): ReactNode {
+/** A setting in a detail screen's panel: what it is, a line on what it does now, and its switch. */
+export function SettingRow({ label, hint, on, disabled, onToggle }: { label: string; hint: string; on: boolean; disabled?: boolean; onToggle: () => void }): ReactNode {
+  return (
+    <li className="dg-cm-setting" data-disabled={disabled || undefined}>
+      <span className="dg-cm-book-text">
+        <span className="dg-cm-book-name">{label}</span>
+        <span className="dg-cm-book-meta">{hint}</span>
+      </span>
+      <Switch on={on} label={label} disabled={disabled} onToggle={onToggle} />
+    </li>
+  );
+}
+
+/** A small inline pill: "Default for edits", "2 stale". `shared` is the neutral one. */
+export function Tag({ state, children }: { state: "accent" | "stale" | "orphan" | "error" | "missing" | "new" | "shared"; children: ReactNode }): ReactNode {
   return (
     <span className="dg-cm-marker" data-state={state}>
       {children}
     </span>
+  );
+}
+
+/**
+ * A row in a list that is switched on and off and put in order: a switch, then the row's text
+ * as a button that opens it; in reorder mode a grip in the switch's place and up and down
+ * buttons in the chevron's. The Patches and Sources screens' rows are both this.
+ */
+export function ReorderableRow({
+  name,
+  enabled,
+  reordering,
+  canUp,
+  canDown,
+  className,
+  onToggle,
+  onOpen,
+  onMove,
+  children,
+}: {
+  /** For the switch's and the move buttons' labels. */
+  name: string;
+  enabled: boolean;
+  reordering: boolean;
+  canUp: boolean;
+  canDown: boolean;
+  /** An extra class for the row, beside `dg-cm-patch`. */
+  className?: string;
+  onToggle: () => void;
+  onOpen: () => void;
+  onMove: (delta: -1 | 1) => void;
+  /** The row's text. */
+  children: ReactNode;
+}): ReactNode {
+  const cls = className ? `dg-cm-patch ${className}` : "dg-cm-patch";
+  if (reordering)
+    return (
+      <div className={cls} data-enabled={enabled} data-reordering>
+        <span className="dg-cm-grip" aria-hidden="true">
+          <Icon name="grip-vertical" />
+        </span>
+        {children}
+        <button className="dg-cm-move dg-cm-icon-button" aria-label={`Move ${name} up`} disabled={!canUp} onClick={() => onMove(-1)}>
+          <Icon name="chevron-up" />
+        </button>
+        <button className="dg-cm-move dg-cm-icon-button" aria-label={`Move ${name} down`} disabled={!canDown} onClick={() => onMove(1)}>
+          <Icon name="chevron-down" />
+        </button>
+      </div>
+    );
+  return (
+    <div className={cls} data-enabled={enabled}>
+      <Switch on={enabled} label={`${enabled ? "Turn off" : "Turn on"} ${name}`} onToggle={onToggle} />
+      <button className="dg-cm-patch-open dg-cm-icon-button" onClick={onOpen}>
+        {children}
+        <Icon name="chevron-right" />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * A card that says something about the thing a detail screen shows, in a state's colour: an
+ * error, missing, new, entries shared with another source, stale edits. A title with the
+ * state's icon, what to know, and whatever the caller puts under it (an action, chips).
+ */
+export function StatusCard({ state, icon, title, children }: { state: string; icon: string; title: ReactNode; children?: ReactNode }): ReactNode {
+  return (
+    <section className="dg-cm-notice" data-state={state}>
+      <h3 className="dg-cm-notice-title">
+        <Icon name={icon} />
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }
 
@@ -169,6 +258,7 @@ export function CollapsibleGroup({
   open,
   onOpenChange,
   check,
+  anchor,
   children,
 }: {
   label: string;
@@ -178,10 +268,12 @@ export function CollapsibleGroup({
   onOpenChange: (open: boolean) => void;
   /** The group's own checkbox, drawn at the right of the header. */
   check?: ReactNode;
+  /** What finds the group to scroll it into view (`data-anchor`). */
+  anchor?: string;
   children: ReactNode;
 }): ReactNode {
   return (
-    <section className="dg-cm-group" data-open={open}>
+    <section className="dg-cm-group" data-open={open} data-anchor={anchor}>
       <header className="dg-cm-group-head">
         <button className="dg-cm-group-toggle dg-cm-icon-button" aria-expanded={open} onClick={() => onOpenChange(!open)}>
           <Icon name="chevron-right" className="dg-cm-chevron" />

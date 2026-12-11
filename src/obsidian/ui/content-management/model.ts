@@ -7,6 +7,7 @@
 import type { Catalog, CatalogScope, LocationView } from "../../../core/content/catalog";
 import { matchesFilter } from "../../../core/content/source-filter";
 import type { SourcebookCategory, SourcesFile } from "../../../core/types";
+import { errorCount, isMissing } from "./sources";
 
 export type SectionId = "sourcebooks" | "patches" | "sources";
 
@@ -84,8 +85,8 @@ export function overview(catalog: Catalog, scope: CatalogScope, options: Overvie
     sources: sources.map((s) => {
       const location = locations.get(s.location);
       const attention: Attention[] = [];
-      if (s.missing) attention.push("missing");
-      else if (s.state === "error" || s.errors.length) attention.push("error");
+      if (isMissing(s)) attention.push("missing");
+      else if (errorCount(s)) attention.push("error");
       if (location?.updateAvailable) attention.push("update");
       if (s.isNew) attention.push("new");
       return {

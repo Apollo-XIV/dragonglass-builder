@@ -51,6 +51,7 @@ export async function scanForUpdates(
       let to: string | undefined;
       try {
         to = await plugin.sources.latestTag(location, tags);
+        plugin.locationChecked.set(locationKey(location), Date.now());
       } catch (e) {
         problems.set(locationKey(location), e instanceof Error ? e.message : String(e));
       }

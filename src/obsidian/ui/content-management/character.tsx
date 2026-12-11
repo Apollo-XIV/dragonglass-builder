@@ -1,14 +1,12 @@
 /**
  * Content Management at a character's scope: what tapping a character's `sources.5e` opens,
- * filling the tab. Sourcebooks and Patches have their own Edit screens; Sources is, for now, the
- * phase-1 sources panel.
+ * filling the tab.
  */
 
 import type { ReactNode } from "react";
 import { heldBySourcebook } from "../../../core/content/allow-list";
 import type { CharacterStore } from "../../character-store";
 import { blankSources } from "../../character-files";
-import { SourcesPanel } from "../builder/sections/sources";
 import { usePlugin } from "../context";
 import { ContentManagement } from "./ContentManagement";
 import { resetSection } from "./model";
@@ -34,7 +32,6 @@ export function CharacterContentManagement({ store }: { store: CharacterStore })
       profileScope={() => ({ scope: "character", file: store.data.sources ?? blankSources(), vault: plugin.settings })}
       profileName={name}
       imported={file.importedProfile}
-      renderEdit={() => <SourcesPanel store={store} />}
     />
   );
 }

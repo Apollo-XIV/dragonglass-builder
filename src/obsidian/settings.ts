@@ -113,6 +113,17 @@ export interface DragonglassSettings extends SourcesConfig {
   writeDebounceMs: number;
   /** The name a patch made here is signed with; asked for the first time one is made. */
   patchAuthor?: string;
+  /**
+   * When each of the vault's locations was added, and since when it has held what it holds now
+   * (pinned, a zip chosen, a URL downloaded), by `locationKey`, as ISO dates. Only remembered
+   * for the Sources screen to say so; a location with no entry just doesn't.
+   */
+  locationDates?: Record<string, LocationDates>;
+}
+
+export interface LocationDates {
+  added?: string;
+  since?: string;
 }
 
 /** The rulesets a book can be assigned by hand. */

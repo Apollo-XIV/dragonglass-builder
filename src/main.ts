@@ -1,7 +1,18 @@
 import { FileView, Notice, Platform, Plugin, TFile, TFolder, normalizePath, type TAbstractFile } from "obsidian";
 import type { ContentIndex } from "./core/content";
 import type { FileKind, LocationRef, SourcesFile } from "./core/types";
-import { LOCAL_PATCH_EXTENSION, describeLocation, forgetPatchIn, normaliseVaultPath, renameLocalPatch, type EffectiveSources } from "./core/sources";
+import {
+  LOCAL_PATCH_EXTENSION,
+  addPickedSources,
+  describeLocation,
+  forgetPatchIn,
+  locationKey,
+  normaliseVaultPath,
+  renameLocalPatch,
+  repointLocation,
+  type DiscoveredSource,
+  type EffectiveSources,
+} from "./core/sources";
 import { exportAvatar } from "./obsidian/avatar-actions";
 import { CharacterStore } from "./obsidian/character-store";
 import {
@@ -31,12 +42,12 @@ import { registerExplorerBadges } from "./obsidian/explorer-badges";
 import { EXPORT_VIEW, ExportFileView } from "./obsidian/export-view";
 import { registerGameIcons } from "./obsidian/icons";
 import { DragonglassSettingTab } from "./obsidian/settings-tab";
-import { DEFAULT_SETTINGS, hasOldSources, withDefaults, type DragonglassSettings } from "./obsidian/settings";
+import { DEFAULT_SETTINGS, hasOldSources, withDefaults, type DragonglassSettings, type LocationDates } from "./obsidian/settings";
 import { SourceManager, type LocationRead } from "./obsidian/sources";
 import { ScopeIndexes } from "./obsidian/scope-index";
 import { makeCatalog } from "./obsidian/catalog";
 import type { Catalog } from "./core/content/catalog";
-import { addLocation, reconcileRead, renameInSourcesFile, scanLocalPatches, vaultSourceRoots } from "./obsidian/source-config";
+import { addLocation, reconcileRead, removeLocation, renameInSourcesFile, scanLocalPatches, vaultSourceRoots } from "./obsidian/source-config";
 import { PATCH_VIEW, PatchFileView } from "./obsidian/patch-view";
 import { UPDATE_CHECK_MS, UpdatesModal, applyUpdates, scanForUpdates, type UpdateOffer } from "./obsidian/source-updates";
 import { DRAGONGLASS_VIEW, DragonglassFileView } from "./obsidian/view";
@@ -83,6 +94,8 @@ export default class DragonglassPlugin extends Plugin {
   updateOffers: UpdateOffer[] = [];
   /** Location key to why the last scan couldn't check it. */
   updateProblems = new Map<string, string>();
+  /** When each location's releases were last looked at, by `locationKey`, this session. */
+  readonly locationChecked = new Map<string, number>();
   private updateListeners = new Set<() => void>();
   private scanning = false;
 
@@ -366,6 +379,96 @@ export default class DragonglassPlugin extends Plugin {
     if (location.type === "vault") await this.syncLocalPatches();
     await this.saveSettings();
     return read;
+  }
+
+  /**
+   * Adds a location with the sources picked from what discovery found (the Sources screen's
+   * add flow): those on, the rest listed off, all at the bottom of the list.
+   */
+  async addPickedLocation(location: LocationRef, discovered: readonly DiscoveredSource[], picked: ReadonlySet<string>): Promise<void> {
+    const next = addPickedSources(this.settings, location, discovered, picked);
+    this.settings.locations = next.locations;
+    this.settings.sources = next.sources;
+    const now = new Date().toISOString();
+    this.setLocationDates(locationKey(location), { added: this.settings.locationDates?.[locationKey(location)]?.added ?? now, since: now });
+    if (location.type === "vault") await this.syncLocalPatches();
+    await this.saveSettings();
+  }
+
+  /** Removes one of the vault's locations and every source in it. */
+  async removeVaultLocation(location: Pick<LocationRef, "type" | "location">): Promise<void> {
+    const key = locationKey(location);
+    const next = removeLocation(this.settings, location);
+    this.settings.locations = next.locations;
+    this.settings.sources = next.sources;
+    this.setLocationDates(key, undefined);
+    this.sources.invalidate(key);
+    this.setOffers(this.updateOffers.filter((o) => o.location !== key));
+    await this.saveSettings();
+  }
+
+  /** Moves a vault GitHub location to another version, which re-reads it (new sources off, gone ones missing). */
+  async repinLocation(key: string, pin: string): Promise<void> {
+    this.settings.locations = this.settings.locations.map((l) => (locationKey(l) === key ? { ...l, pin } : l));
+    this.setLocationDates(key, { ...this.settings.locationDates?.[key], since: new Date().toISOString() });
+    const location = this.settings.locations.find((l) => locationKey(l) === key);
+    if (location) this.sources.setUpdate(location, undefined);
+    this.sources.invalidate(key);
+    this.setOffers(this.updateOffers.filter((o) => o.location !== key));
+    await this.saveSettings();
+  }
+
+  /**
+   * Points a vault location somewhere new — a folder that moved, a zip chosen again — keeping
+   * every source's switch, place and patch toggles, in the settings and every character's
+   * `sources.5e` that names them.
+   */
+  async repointVaultLocation(from: Pick<LocationRef, "type" | "location">, to: Pick<LocationRef, "type" | "location">): Promise<void> {
+    const before = locationKey(from);
+    const next = repointLocation(this.settings, from, to);
+    this.settings.locations = next.locations ?? this.settings.locations;
+    this.settings.sources = next.sources ?? this.settings.sources;
+    const dates = this.settings.locationDates?.[before];
+    this.setLocationDates(before, undefined);
+    this.setLocationDates(locationKey(to), { ...dates, since: new Date().toISOString() });
+    for (const { folder, file, path } of await this.characterSourcesFiles(true)) {
+      const moved = repointLocation(file, from, to);
+      if (JSON.stringify(moved) === JSON.stringify(file)) continue;
+      const store = this.stores.get(folder)?.store;
+      if (store) store.update("sources", moved as SourcesFile);
+      else if (path) await this.app.vault.adapter.write(path, serialiseJson(moved));
+    }
+    this.sources.invalidate(before);
+    this.sources.invalidate(locationKey(to));
+    await this.saveSettings();
+  }
+
+  /** Reads a vault location afresh, its cached copy dropped: a URL downloaded again, a zip replaced in place. */
+  async refetchLocation(key: string): Promise<void> {
+    this.setLocationDates(key, { ...this.settings.locationDates?.[key], since: new Date().toISOString() });
+    this.sources.invalidate(key);
+    await this.persist();
+    await this.reloadSources();
+  }
+
+  /** Looks for a newer release of one location now (the Location screen opening). Quietly; a failure is kept as a problem. */
+  async checkLocation(location: LocationRef): Promise<void> {
+    const key = locationKey(location);
+    try {
+      const to = await this.sources.latestTag(location);
+      this.sources.setUpdate(location, to);
+      this.updateProblems.delete(key);
+      this.locationChecked.set(key, Date.now());
+    } catch (e) {
+      this.updateProblems.set(key, e instanceof Error ? e.message : String(e));
+    }
+    for (const listener of this.updateListeners) listener();
+  }
+
+  private setLocationDates(key: string, dates: LocationDates | undefined): void {
+    const { [key]: _old, ...rest } = this.settings.locationDates ?? {};
+    void _old;
+    this.settings.locationDates = dates ? { ...rest, [key]: dates } : rest;
   }
 
   onunload(): void {

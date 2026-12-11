@@ -92,7 +92,11 @@ src/obsidian/        the plugin
                      patches.ts, whose toScreenOrder is the one top-wins/apply-order flip;
                      docs/specs/content-management-patches-spec.md); its file operations are
                      obsidian/patch-files.ts, its review and Send as PR placeholders
-                     ui/browser/patch-actions.ts
+                     ui/browser/patch-actions.ts. So is Sources' (SourcesScreen.tsx, which owns
+                     the stack of SourceDetailScreen, LocationDetailScreen, AddSourceScreen and
+                     VersionPicker; the rules in sources.ts, the list's edits in
+                     core/sources/source-list.ts; docs/specs/content-management-sources-spec.md);
+                     what it asks of Obsidian is obsidian/source-actions.ts
   ui/builder/        the builder, for both layouts: sections, picker, change confirmation,
                      session and drafts, the feature flags, the registry that lists sections
   ui/builder/reorder/  dragging levels: the pure state machine, the list, the fold override
