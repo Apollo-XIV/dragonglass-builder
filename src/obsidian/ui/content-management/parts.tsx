@@ -146,9 +146,23 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
   return next;
 }
 
+/** How near the scroller's edge a held row starts it scrolling, and how fast it goes at the edge itself, in px a frame. */
+const DRAG_SCROLL_EDGE = 48;
+const DRAG_SCROLL_SPEED = 16;
+
+/** The nearest ancestor that scrolls vertically, or the document's own scroller. */
+function scrollerOf(el: HTMLElement): HTMLElement {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if ((overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") && at.scrollHeight > at.clientHeight) return at;
+  }
+  return (el.ownerDocument.scrollingElement as HTMLElement | null) ?? el.ownerDocument.documentElement;
+}
+
 /**
  * Dragging a list's rows by their grips: the held row follows the pointer within the list, the
- * rows it passes step aside, and the drop reports where it went. The handler finds its row as
+ * rows it passes step aside, and the drop reports where it went. Held near the top or bottom of
+ * whatever scrolls the list, that scrolls, faster nearer the edge. The handler finds its row as
  * the `<li>` around the grip and the list as that row's parent, and the drag is drawn straight
  * onto them, so nothing re-renders until it lands.
  */
@@ -167,15 +181,22 @@ export function useDragOrder(onDrop: (from: number, to: number) => void): (e: Re
     const own = rects[from];
     const lowest = rects[0].top - own.top;
     const highest = rects[rects.length - 1].bottom - own.bottom;
+    const scroller = scrollerOf(list);
+    const scrolledFrom = scroller.scrollTop;
+    const win = grip.ownerDocument.defaultView ?? window;
+    let pointerY = e.clientY;
     let to = from;
     grip.setPointerCapture(e.pointerId);
     item.dataset.dragging = "";
     for (const el of items) if (el !== item) el.style.transition = "transform 150ms ease";
-    const move = (ev: PointerEvent) => {
+    // Everything is measured in the list's own terms as it was at the start: how far the pointer
+    // has moved, plus how far the list has scrolled under it.
+    const draw = () => {
+      const moved = pointerY - e.clientY + scroller.scrollTop - scrolledFrom;
       // The row stops at the list's ends, but where it lands is read from the pointer: held at
       // an end, the row's centre sits exactly on the end row's and would never pass it.
-      const dy = Math.min(highest, Math.max(lowest, ev.clientY - e.clientY));
-      const centre = (own.top + own.bottom) / 2 + ev.clientY - e.clientY;
+      const dy = Math.min(highest, Math.max(lowest, moved));
+      const centre = (own.top + own.bottom) / 2 + moved;
       to = rects.filter((r, i) => i !== from && (r.top + r.bottom) / 2 < centre).length;
       item.style.transform = `translateY(${dy}px)`;
       items.forEach((el, i) => {
@@ -184,10 +205,36 @@ export function useDragOrder(onDrop: (from: number, to: number) => void): (e: Re
         el.style.transform = shift ? `translateY(${shift}px)` : "";
       });
     };
+    let frame = 0;
+    const scroll = () => {
+      const box = scroller === scroller.ownerDocument.scrollingElement ? { top: 0, bottom: win.innerHeight } : scroller.getBoundingClientRect();
+      const top = Math.max(box.top, 0);
+      const bottom = Math.min(box.bottom, win.innerHeight);
+      const speed = (near: number) => Math.ceil(DRAG_SCROLL_SPEED * Math.min(1, 1 - near / DRAG_SCROLL_EDGE));
+      const step = pointerY < top + DRAG_SCROLL_EDGE ? -speed(pointerY - top) : pointerY > bottom - DRAG_SCROLL_EDGE ? speed(bottom - pointerY) : 0;
+      if (step) {
+        const before = scroller.scrollTop;
+        scroller.scrollTop += step;
+        if (scroller.scrollTop !== before) draw();
+      }
+      frame = win.requestAnimationFrame(scroll);
+    };
+    frame = win.requestAnimationFrame(scroll);
+    const move = (ev: PointerEvent) => {
+      pointerY = ev.clientY;
+      draw();
+    };
+    // Losing the capture ends a drag however it stopped, so one that missed its release never
+    // holds the row or keeps scrolling; only a release drops it.
+    let ended = false;
     const end = (ev: PointerEvent) => {
+      if (ended) return;
+      ended = true;
+      win.cancelAnimationFrame(frame);
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("pointerup", end);
       grip.removeEventListener("pointercancel", end);
+      grip.removeEventListener("lostpointercapture", end);
       for (const el of items) el.style.transform = el.style.transition = "";
       delete item.dataset.dragging;
       if (ev.type === "pointerup" && to !== from) drop.current(from, to);
@@ -195,6 +242,7 @@ export function useDragOrder(onDrop: (from: number, to: number) => void): (e: Re
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
     grip.addEventListener("pointercancel", end);
+    grip.addEventListener("lostpointercapture", end);
   };
 }
 
