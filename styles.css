@@ -12647,8 +12647,12 @@ body.dg-pane-resizing * {
   flex-direction: column;
 }
 
+/* Set against the tab's left edge like every other tab, and given twice the width a phone's or
+ * the modal's column has: a wide tab has the room, and long paths stop wrapping. */
 .dg-b-section[data-section="sources"] > .dg-cm {
   padding: 0;
+  margin: 0;
+  max-width: 80rem;
 }
 
 /* In the builder the screen sits on a box, the tab's body or the sidebar, not on the page, so
