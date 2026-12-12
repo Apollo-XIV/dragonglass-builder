@@ -1,12 +1,11 @@
 /**
- * What the builder's sources section and the content manager's Patches screen share: the edits
- * their controls make, worked out from the catalog's views, and the allow-list's facets.
+ * The edits the content manager's switches make to shipped and local patches, worked out from
+ * the catalog's views.
  * Deliberately plain (sources rework, phase 1). The rules themselves live in
  * core: `setPatchEnabled` (the group rule), `effectiveSources` (the layering).
  */
 
 import type { Catalog, CatalogScope, PatchView } from "../core/content/catalog";
-import { facetsOf, type FilterFacet, type SourceFilter, type SourcebookRef } from "../core/content/source-filter";
 import { normaliseVaultPath, patchToggleKey, setPatchEnabled, togglesForSource, withSourceToggles, type ManifestPatch } from "../core/sources";
 import type { LocalPatchEntry, SourceEntry, SourceKey, SourcesConfig, SourcesFile } from "../core/types";
 
@@ -100,34 +99,4 @@ export function setLocalPatchReadOnly(entries: readonly LocalPatchEntry[], path:
     const { readOnly: _, ...rest } = e;
     return readOnly ? { ...rest, readOnly: true } : rest;
   });
-}
-
-/** "2 stale · 1 orphan": a patch's counts in a few words, or "" when there is nothing to say. */
-export function patchCounts(p: Pick<PatchView, "stale" | "orphan" | "invalid">): string {
-  return [
-    p.stale ? `${p.stale} stale` : "",
-    p.orphan ? `${p.orphan} orphan${p.orphan === 1 ? "" : "s"}` : "",
-    p.invalid ? `${p.invalid} invalid` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/** The rulesets and sourcebooks a scope's content has, for the allow-list control. */
-export function allowListFacets(catalog: Catalog, scope: CatalogScope): { rulesets: FilterFacet[]; sources: FilterFacet[] } {
-  const books = catalog.query({ kind: "sourcebook", limit: 10_000 }, scope).items;
-  const refs: SourcebookRef[] = [];
-  for (const b of books) {
-    if (b.id === "core") continue;
-    const view = catalog.sourcebook(b.id, scope);
-    refs.push({ id: b.id, label: view?.abbreviation ?? b.id, name: view?.name ?? b.name, ...(view?.ruleset ? { ruleset: view.ruleset } : {}) });
-  }
-  return facetsOf(refs);
-}
-
-/** A filter with one facet set to `include` or `exclude`, or cleared by anything else. */
-export function setFilterMode(filter: SourceFilter, key: string, mode: string): SourceFilter {
-  const { [key]: _old, ...rest } = filter;
-  void _old;
-  return mode === "include" || mode === "exclude" ? { ...rest, [key]: mode } : rest;
 }

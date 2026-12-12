@@ -404,10 +404,6 @@
   color: var(--text-on-accent);
 }
 
-.dg-mono {
-  font-family: var(--font-monospace);
-}
-
 .dg-link {
   background: none;
   border: none;
@@ -771,7 +767,6 @@
 .dg-spell-list,
 .dg-option-list,
 .dg-pick-list,
-.dg-source-list,
 .dg-level-list,
 .dg-timeline {
   list-style: none;
@@ -784,7 +779,6 @@
 .dg-feature-list > li,
 .dg-spell-list > li,
 .dg-option-list > li,
-.dg-source-list > li,
 .dg-level,
 .dg-timeline-level {
   border-bottom: 1px solid var(--background-modifier-border);
@@ -805,7 +799,6 @@
 .dg-element-head,
 .dg-choice-head,
 .dg-level-head,
-.dg-source-head,
 .dg-timeline-level-head {
   align-items: center;
   display: flex;
@@ -1059,29 +1052,6 @@
 
 .dg-source-page {
   max-width: 44rem;
-}
-
-.dg-location-input {
-  flex: 1;
-  min-width: 16rem;
-}
-
-.dg-new-source {
-  background: var(--d-surface, var(--background-secondary));
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--dg-radius);
-  margin-bottom: var(--size-2-3);
-  padding: var(--size-4-2);
-}
-
-.dg-attribution {
-  font-size: var(--font-ui-smaller);
-  list-style: none;
-  padding: 0;
-}
-
-.dg-attribution li {
-  margin-bottom: var(--size-2-3);
 }
 
 .dg-wizard {
@@ -6193,46 +6163,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-4-2);
-}
-
-/* Settings: a source's pin and folder get a row under its name, whatever the pane's width. */
-.dg-source-setting {
-  flex-wrap: wrap;
-}
-
-.dg-source-setting .setting-item-info {
-  min-width: 12rem;
-}
-
-.dg-source-fields {
-  display: flex;
-  flex: 1 1 100%;
-  gap: var(--size-4-2);
-  order: 3;
-}
-
-.dg-source-fields input {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-/* A source's shipped patches, under it: plain checkboxes, and radios for a group (phase 1, plain). */
-.dg-patch-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-1);
-  padding: 0 0 var(--size-4-2) var(--size-4-6);
-}
-
-.dg-patch-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--size-4-2);
-}
-
-.dg-patch-group {
-  color: var(--text-muted);
 }
 
 /* The conditions menu lives on the body, so it is not clipped by a scrolling chip row. */

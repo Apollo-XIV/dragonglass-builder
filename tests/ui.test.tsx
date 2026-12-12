@@ -39,8 +39,6 @@ import { SpellsSection as SheetSpells } from "../src/obsidian/ui/narrow/NarrowSh
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { HpPanel } from "../src/obsidian/ui/hp-panel";
 import { RestPane } from "../src/obsidian/ui/rest-pane";
-import { SourceBrowser } from "../src/obsidian/ui/content-browser";
-import { ContentWizard } from "../src/obsidian/ui/content-wizard";
 import { CONTENT_ROOT } from "./helpers";
 import { makeCatalog } from "../src/obsidian/catalog";
 
@@ -1151,67 +1149,6 @@ describe("a planned level", () => {
   it("has nothing to project before a first class", () => {
     const empty = { ...build, levels: [], level: 0 };
     expect(projectProgression(content, empty, progressionRows(empty, 3), () => "average")).toBeUndefined();
-  });
-});
-
-describe("the source browser and entry wizard", () => {
-  const store = makeStore();
-  const srdRef = { key: content.origin("srd:species:dwarf")!.key, location: { type: "github" as const, location: "owner/srd", pin: "v1" }, dir: "", sourceId: "srd", name: "SRD" };
-  const homebrewRef = { key: "vault:Sources#homebrew", location: { type: "vault" as const, location: "Sources" }, dir: "homebrew", sourceId: "homebrew", name: "Homebrew" };
-
-  it("lists a read-only source's elements with no add/edit controls", () => {
-    const html = render(createElement(SourceBrowser, { index: content, source: srdRef, onClose: () => undefined }), store);
-    // A page at a time, through the catalog, by name.
-    const first = catalog.query({ source: srdRef.key, limit: 1 }).items[0];
-    expect(html).toContain(first.name);
-    expect(html).toContain("Show more");
-    expect(html).toContain("read-only");
-    expect(html).not.toContain("Add entry");
-  });
-
-  it("filters by kind and by text", () => {
-    const html = render(createElement(SourceBrowser, { index: content, source: srdRef, onClose: () => undefined }), store);
-    expect(html).toContain("Every kind");
-    expect(html).toContain('placeholder="Filter by name or id"');
-  });
-
-  it("offers Add entry on a writable source and opens the wizard for a new element", () => {
-    const html = render(
-      createElement(SourceBrowser, { index: content, source: homebrewRef, startNew: true, onClose: () => undefined }),
-      store,
-    );
-    expect(html).toContain("New entry");
-    expect(html).toContain("View raw JSON");
-  });
-
-  it("renders the wizard's form fields for a blank new entry", () => {
-    const html = render(
-      createElement(ContentWizard, { index: content, target: homebrewRef, onSaved: () => undefined, onCancel: () => undefined }),
-      store,
-    );
-    expect(html).toContain("Id");
-    expect(html).toContain("Kind");
-    expect(html).toContain("Name");
-    expect(html).toContain("Source");
-    // Nothing filled in yet, so the structural validator flags the missing fields.
-    expect(html).toContain("Validation");
-  });
-
-  it("validates cleanly editing an existing well-formed element", () => {
-    const dwarf = content.get("srd:species:dwarf")!;
-    const html = render(
-      createElement(ContentWizard, {
-        index: content,
-        target: homebrewRef,
-        initial: dwarf,
-        originFile: "content/species/dwarf.json",
-        onSaved: () => undefined,
-        onCancel: () => undefined,
-      }),
-      store,
-    );
-    expect(html).toContain("Edit Dwarf");
-    expect(html).toContain("Validates cleanly");
   });
 });
 

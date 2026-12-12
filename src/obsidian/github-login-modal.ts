@@ -1,7 +1,4 @@
 import { Modal, Notice, requestUrl, type App } from "obsidian";
-import type DragonglassPlugin from "../main";
-import type { LocationRef } from "../core/types";
-import { describeLocation } from "../core/sources";
 import {
     saveLogin,
   savedLoginExists,
@@ -177,17 +174,4 @@ export function ensureLogin(app: App, then: () => void | Promise<void>): void {
   if (sessionLoginToken()) void then();
   else if (savedLoginExists(app)) new PasswordModal(app, "unlock", (password) => unlockLogin(app, password), then).open();
   else new GithubLoginModal(app, then).open();
-}
-
-/**
- * Fetches a login-backed source from GitHub again, asking for the password (or a sign-in) first
- * if this session has no login. The cached copy stays as the fallback, so a failed update loses nothing.
- */
-export async function updateFromGithub(plugin: DragonglassPlugin, location: LocationRef): Promise<void> {
-  const run = async (): Promise<void> => {
-    plugin.sources.refresh(location);
-    await plugin.reloadSources();
-    new Notice(`Updated ${describeLocation(location)} from GitHub`);
-  };
-  ensureLogin(plugin.app, run);
 }

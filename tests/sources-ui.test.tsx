@@ -1,8 +1,7 @@
 /**
  * The phase-1 sources UI (W6): the catalog adapter, shipped-patch toggles through the settings
- * path and a character's override, the allow-list as a wall in the builder's pickers, the
- * content browser on the catalog, and the builder's sources section, which is the content
- * manager at the character's scope.
+ * path and a character's override, the allow-list as a wall in the builder's pickers, and the
+ * builder's sources section, which is the content manager at the character's scope.
  */
 
 import { describe, expect, it } from "vitest";
@@ -16,17 +15,17 @@ import type { Catalog } from "../src/core/content/catalog";
 import { addLocation } from "../src/obsidian/source-config";
 import { ScopeIndexes } from "../src/obsidian/scope-index";
 import { makeCatalog, type CatalogHost } from "../src/obsidian/catalog";
-import { shippedBySource, toggleCharacterLocalPatch, toggleCharacterPatch, toggleVaultPatch, setFilterMode } from "../src/obsidian/sources-ui";
+import { shippedBySource, toggleCharacterLocalPatch, toggleCharacterPatch, toggleVaultPatch } from "../src/obsidian/sources-ui";
 import { CharacterStore, type StoreHost } from "../src/obsidian/character-store";
 import { PluginContext, StoreContext } from "../src/obsidian/ui/context";
 import { prepare, type PickerSpec } from "../src/obsidian/ui/builder/picker";
 import { FacetPicker, offeredRows } from "../src/obsidian/ui/builder/facet-picker";
 import { ITEM_FACETS, itemRows } from "../src/obsidian/ui/builder/item-adapter";
 import { CharacterContentManagement } from "../src/obsidian/ui/content-management/character";
-import { editSeed, SourceBrowser } from "../src/obsidian/ui/content-browser";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import type { SourceManager } from "../src/obsidian/sources";
 import type { BuildFile, LocationRef, SourcesConfig, SourcesFile } from "../src/core/types";
+import type { SourceFilter } from "../src/core/content/source-filter";
 import { CONTENT_ROOT } from "./helpers";
 import { feat, makeManager, manifest, type MemoryAdapter } from "./helpers-vault";
 
@@ -136,7 +135,7 @@ describe("shipped patch toggles through the settings path", () => {
 });
 
 describe("the allow-list is a wall", () => {
-  const filter = setFilterMode({}, "source:srd", "exclude");
+  const filter: SourceFilter = { "source:srd": "exclude" };
   const build: BuildFile = {
     kind: "build",
     schemaVersion: 1,
@@ -310,45 +309,3 @@ describe("the builder's sources section", () => {
   });
 });
 
-describe("the content browser", () => {
-  it("reads through the catalog: the manifest name, a patched marker, and the allow-list as a default it can lift", async () => {
-    const { manager, adapter, vault, scopes } = await vaultWithPatches();
-    vault.localPatches = [{ path: "house.5epatch", enabled: true }];
-    adapter.files.set("house.5epatch", patch("House", "Lucky (house)"));
-    const index = await scopes.indexFor();
-    const catalog = catalogFor(manager, vault, scopes, () => index);
-    const target = { key: "vault:P#p", location: { type: "vault" as const, location: "P" }, dir: "", sourceId: "p", name: "Patchy Source" };
-
-    const html = render(createElement(SourceBrowser, { index, source: target, onClose: () => undefined }), pluginWith(catalog, vault));
-    expect(html).toContain("Lucky (house)");
-    expect(html).toContain("Patchy Source");
-    expect(html).toContain("patched");
-
-    const seeded = render(
-      createElement(SourceBrowser, { index, source: target, allowList: { "source:other": "include" }, onClose: () => undefined }),
-      pluginWith(catalog, vault),
-    );
-    expect(seeded).toContain("Only the allow-list&#x27;s books");
-    expect(seeded).not.toContain("Lucky (house)");
-  });
-
-  it("edits the source's own element, never the patched one, and still finds one a patch deleted", async () => {
-    const { manager, adapter, vault, scopes } = await vaultWithPatches();
-    vault.localPatches = [{ path: "house.5epatch", enabled: true }];
-    adapter.files.set("house.5epatch", patch("House", "Lucky (house)"));
-    let index = await scopes.indexFor();
-    const catalog = catalogFor(manager, vault, scopes, () => index);
-    expect(index.get("p:feat:lucky")?.name).toBe("Lucky (house)");
-    // The locked errata and the house patch both touched it; the wizard gets neither.
-    expect(editSeed(catalog, index, "p:feat:lucky")).toEqual({ element: expect.objectContaining({ name: "Lucky p" }), file: "content/f.json" });
-
-    adapter.files.set("house.5epatch", JSON.stringify({ format: "dragonglass-patch", schemaVersion: 1, name: "House", ops: [{ op: "delete", id: "p:feat:lucky" }] }));
-    index = await scopes.indexFor();
-    expect(index.get("p:feat:lucky")).toBeUndefined();
-    expect(editSeed(catalog, index, "p:feat:lucky")).toEqual({ element: expect.objectContaining({ name: "Lucky p" }), file: "content/f.json" });
-    const target = { key: "vault:P#p", location: { type: "vault" as const, location: "P" }, dir: "", sourceId: "p", name: "Patchy Source" };
-    const html = render(createElement(SourceBrowser, { index, source: target, onClose: () => undefined }), pluginWith(catalog, vault));
-    expect(html).toContain("<strong>Lucky p</strong>");
-    expect(html).toContain("deleted by a patch");
-  });
-});
