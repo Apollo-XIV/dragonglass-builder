@@ -44,6 +44,7 @@ import { registerGameIcons } from "./obsidian/icons";
 import { DragonglassSettingTab } from "./obsidian/settings-tab";
 import { DEFAULT_SETTINGS, hasOldSources, withDefaults, type DragonglassSettings, type LocationDates } from "./obsidian/settings";
 import { SourceManager, type LocationRead } from "./obsidian/sources";
+import { createSource, type CreatedSource, type NewSourceInput } from "./obsidian/content-editor";
 import { ScopeIndexes } from "./obsidian/scope-index";
 import { makeCatalog } from "./obsidian/catalog";
 import type { Catalog } from "./core/content/catalog";
@@ -383,7 +384,7 @@ export default class DragonglassPlugin extends Plugin {
 
   /**
    * Adds a location with the sources picked from what discovery found (the Sources screen's
-   * add flow): those on, the rest listed off, all at the bottom of the list.
+   * add flow): those on, the rest listed off, all at the top of the list.
    */
   async addPickedLocation(location: LocationRef, discovered: readonly DiscoveredSource[], picked: ReadonlySet<string>): Promise<void> {
     const next = addPickedSources(this.settings, location, discovered, picked);
@@ -393,6 +394,21 @@ export default class DragonglassPlugin extends Plugin {
     this.setLocationDates(locationKey(location), { added: this.settings.locationDates?.[locationKey(location)]?.added ?? now, since: now });
     if (location.type === "vault") await this.syncLocalPatches();
     await this.saveSettings();
+  }
+
+  /**
+   * Makes a brand-new source (the Sources screen's create flow) and adds its folder to the vault
+   * as a location of its own, the source on and at the top of the list.
+   */
+  async createVaultSource(input: NewSourceInput): Promise<CreatedSource> {
+    const created = await createSource(this.sources, input);
+    this.settings.locations = [...this.settings.locations, created.location];
+    this.settings.sources = [created.entry, ...this.settings.sources];
+    const now = new Date().toISOString();
+    this.setLocationDates(locationKey(created.location), { added: now, since: now });
+    if (created.location.type === "vault") await this.syncLocalPatches();
+    await this.saveSettings();
+    return created;
   }
 
   /** Removes one of the vault's locations and every source in it. */

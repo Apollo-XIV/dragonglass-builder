@@ -94,7 +94,8 @@ src/obsidian/        the plugin
                      obsidian/patch-files.ts, its review and Send as PR placeholders
                      ui/browser/patch-actions.ts. So is Sources' (SourcesScreen.tsx, which owns
                      the stack of SourceDetailScreen, LocationDetailScreen, AddSourceScreen and
-                     VersionPicker; the rules in sources.ts, the list's edits in
+                     VersionPicker, and CreateSourceScreen, whose rules are
+                     core/sources/new-source.ts; the rules in sources.ts, the list's edits in
                      core/sources/source-list.ts; docs/specs/content-management-sources-spec.md);
                      what it asks of Obsidian is obsidian/source-actions.ts
   ui/builder/        the builder, for both layouts: sections, picker, change confirmation,

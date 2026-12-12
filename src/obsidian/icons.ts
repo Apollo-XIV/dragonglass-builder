@@ -198,6 +198,8 @@ const ALIASES: Record<string, string> = {
   "dg-location-zip": "file-archive",
   "dg-location-url": "link",
   "dg-open-location": "external-link",
+  // Starting a source of your own, from the add flow.
+  "dg-source-new": "folder-plus",
 
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",

@@ -133,11 +133,6 @@ export function Tag({ state, children }: { state: "accent" | "stale" | "orphan" 
   );
 }
 
-/**
- * A row in a list that is switched on and off and put in order: a switch, then the row's text
- * as a button that opens it; in reorder mode a grip in the switch's place and up and down
- * buttons in the chevron's. The Patches and Sources screens' rows are both this.
- */
 /** `items` with the one at `from` moved to `to`, the rest closing up behind it. */
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
   const next = [...items];
@@ -246,6 +241,11 @@ export function useDragOrder(onDrop: (from: number, to: number) => void): (e: Re
   };
 }
 
+/**
+ * A row in a list that is switched on and off and put in order: a switch, then the row's text
+ * as a button that opens it; in reorder mode a grip in the switch's place and up and down
+ * buttons in the chevron's. The Patches and Sources screens' rows are both this.
+ */
 export function ReorderableRow({
   name,
   enabled,

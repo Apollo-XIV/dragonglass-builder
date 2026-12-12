@@ -273,7 +273,7 @@ describe("vault and path locations", () => {
     await manager.writeFile(target, "content/new.json", "[]");
     expect(adapter.files.has("Repo/srd24/content/new.json")).toBe(true);
     await manager.createSource({ location, dir: "mine" }, { id: "m", name: "Mine" });
-    expect(JSON.parse(adapter.files.get("Repo/mine/dragonglass.json")!)).toEqual({ format: "dragonglass-source", schemaVersion: 2, id: "m", name: "Mine" });
+    expect(JSON.parse(adapter.files.get("Repo/mine/dragonglass.json")!)).toEqual({ format: "dragonglass-source", schemaVersion: 2, id: "m", name: "Mine", sourcebooks: [] });
     await expect(manager.createSource({ location, dir: "mine" }, { id: "m" })).rejects.toThrow("already exists");
     await expect(manager.writeFile({ location: { type: "github", location: "a/b" }, dir: "" }, "x", "")).rejects.toThrow("read-only");
   });

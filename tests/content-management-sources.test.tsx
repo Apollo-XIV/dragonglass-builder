@@ -26,6 +26,7 @@ import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { PluginContext } from "../src/obsidian/ui/context";
 import { overview } from "../src/obsidian/ui/content-management/model";
 import { AddSourceScreen } from "../src/obsidian/ui/content-management/AddSourceScreen";
+import { CreateSourceScreen } from "../src/obsidian/ui/content-management/CreateSourceScreen";
 import { LocationDetailScreen } from "../src/obsidian/ui/content-management/LocationDetailScreen";
 import { SourceDetailScreen } from "../src/obsidian/ui/content-management/SourceDetailScreen";
 import { SourcesScreen, type SourceConfigAccess } from "../src/obsidian/ui/content-management/SourcesScreen";
@@ -401,9 +402,21 @@ describe("the screens", () => {
   });
 
   it("starts the add flow at its link field and choices", () => {
-    const html = render(createElement(AddSourceScreen, { onBack: () => undefined, onAdded: () => undefined }));
-    for (const text of ["Add a source", "Paste a link", "A GitHub repo, or a direct link to a .zip", "Or choose", "Vault folder", "Zip file", "Local path", "New sources go to the top of the list"])
+    const html = render(createElement(AddSourceScreen, { onBack: () => undefined, onAdded: () => undefined, onCreate: () => undefined }));
+    for (const text of ["Add a source", "Paste a link", "A GitHub repo, or a direct link to a .zip", "Or choose", "Vault folder", "Zip file", "Local path", "Start a new source", "New sources go to the top of the list"])
       expect(html).toContain(text);
     expect(html).toContain('data-columns="3"');
+  });
+
+  it("starts the create flow empty, with a sourcebook and a vault folder, and says what is missing", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        PluginContext.Provider,
+        { value: { plugin: plugin as never, app: { vault: { getAbstractFileByPath: () => null } } as never, view: {} as never } },
+        createElement(CreateSourceScreen, { onBack: () => undefined, onCreated: () => undefined }),
+      ),
+    );
+    for (const text of ["Create a source", "The source", "Name", "Id", "Its sourcebook", "Include a sourcebook", "Abbreviation", "Ruleset", "Homebrew", "More details", "Where it lives", "In this vault", "Dragonglass/Sources/my-source", "What it writes", "2 files", "Give it a name"])
+      expect(html).toContain(text);
   });
 });

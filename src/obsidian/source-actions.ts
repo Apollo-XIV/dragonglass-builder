@@ -81,6 +81,14 @@ export function openLocation(app: App, location: Pick<LocationRef, "type" | "loc
   if (folder && explorer?.revealInFolder) explorer.revealInFolder(folder);
 }
 
+/** Whether there is already something at a vault folder or a path on this device, for making a new one there. */
+export function pathExists(app: App, location: Pick<LocationRef, "type" | "location">): boolean {
+  if (location.type === "vault") return !!app.vault.getAbstractFileByPath(normaliseVaultPath(location.location));
+  if (location.type !== "path" || !Platform.isDesktopApp) return false;
+  const fs: typeof import("node:fs") = require("node:fs");
+  return fs.existsSync(location.location);
+}
+
 /** Whether a location can be opened where it lives. */
 export function canOpenLocation(location: Pick<LocationRef, "type">): boolean {
   return location.type === "github" || location.type === "vault";

@@ -3,7 +3,8 @@
  * link, or choose a vault folder, a zip or (on a desktop) a folder on this computer; the place
  * is read as soon as it makes sense, without adding anything, and what it holds is listed to
  * pick from. A GitHub repo starts at its latest release. The picked sources arrive on, at the
- * top of the list, so they win over the ones already there.
+ * top of the list, so they win over the ones already there. A source of your own starts here
+ * too: Start a new source pushes the create flow.
  */
 
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -27,7 +28,7 @@ type Discovery =
   | { state: "nothing" }
   | { state: "error"; message: string };
 
-export function AddSourceScreen({ onBack, onAdded }: { onBack: () => void; onAdded: () => void }): ReactNode {
+export function AddSourceScreen({ onBack, onAdded, onCreate }: { onBack: () => void; onAdded: () => void; onCreate: () => void }): ReactNode {
   const { plugin, app } = usePlugin();
   const [text, setText] = useState("");
   const [typed, setTyped] = useState("");
@@ -206,6 +207,14 @@ export function AddSourceScreen({ onBack, onAdded }: { onBack: () => void; onAdd
               {LOCATION_KINDS[chosen.type]}: <span className="dg-cm-mono">{chosen.location}</span>
             </p>
           )}
+          <button className="dg-cm-link-row dg-cm-tile dg-cm-icon-button dg-cm-start-new" onClick={onCreate}>
+            <Icon name="dg-source-new" />
+            <span className="dg-cm-book-text">
+              <span className="dg-cm-book-name">Start a new source</span>
+              <span className="dg-cm-book-meta">An empty source of your own, to write content into</span>
+            </span>
+            <Icon name="chevron-right" />
+          </button>
         </div>
 
         {location && discovery && (

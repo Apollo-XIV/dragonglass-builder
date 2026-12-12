@@ -13701,7 +13701,8 @@ body.dg-pane-resizing * {
   color: var(--text-muted);
 }
 
-.dg-cm .dg-cm-tab[aria-selected="true"] {
+.dg-cm .dg-cm-tab[aria-selected="true"],
+.dg-cm .dg-cm-tab[aria-checked="true"] {
   background: var(--background-primary);
   color: var(--text-normal);
   font-weight: var(--font-semibold);
@@ -13837,6 +13838,80 @@ body.dg-pane-resizing * {
   width: 100%;
   min-height: 52px;
   font-size: var(--font-ui-medium);
+}
+
+/* The add flow's way into the create flow: a row under the choices. */
+.dg-cm .dg-cm-start-new {
+  gap: var(--d-gap);
+  margin-top: var(--d-gap-tight);
+  border-radius: var(--d-radius-box);
+}
+
+.dg-cm .dg-cm-start-new > .dg-icon:first-child {
+  color: var(--d-accent);
+}
+
+/* The create flow: its groups of fields, the select and text area, the preview of its files. */
+.dg-cm-create-group,
+.dg-cm-create-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+}
+
+.dg-cm-create-group > .dg-cm-section-label {
+  margin: var(--d-gap) 0 0;
+}
+
+/* A field's own label: quieter than the group's heading above it. */
+.dg-cm-field-label {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+}
+
+.dg-cm .dg-cm-input select,
+.dg-cm .dg-cm-input textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border: none;
+  /* The colour only: a select's chevron is Obsidian's background image. */
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.dg-cm .dg-cm-input textarea {
+  padding: var(--d-gap-tight) 0;
+  resize: vertical;
+  font: inherit;
+}
+
+.dg-cm-create-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+}
+
+.dg-cm-create-preview figure {
+  margin: 0;
+}
+
+.dg-cm-create-preview figcaption {
+  margin-bottom: 0.25rem;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-create-preview pre {
+  margin: 0;
+  padding: var(--d-pad);
+  overflow-x: auto;
+  border-radius: var(--d-radius-box);
+  background: var(--d-surface-sunken);
+  font-size: var(--font-ui-smaller);
+  white-space: pre;
 }
 
 /* The sourcebook card: standalone, so it carries the design scale itself. */

@@ -25,8 +25,6 @@ import { CORE_ELEMENTS, CORE_SOURCE_ID, CORE_SOURCE_NAME, CORE_SOURCE_VERSION } 
 import { byVersionDescending, isVersionTag, newerTag } from "../core/source-version";
 import {
   MANIFEST_FILE,
-  MANIFEST_FORMAT,
-  MANIFEST_SCHEMA_VERSION,
   MAX_DISCOVERY_DEPTH,
   describeLocation,
   discoverSources,
@@ -39,6 +37,8 @@ import {
   type EffectiveSources,
   type LocationReader,
   type Manifest,
+  newSourceFiles,
+  type NewSource,
 } from "../core/sources";
 import type { PatchLayer } from "../core/patch";
 import type { CacheTier } from "./settings";
@@ -1041,35 +1041,25 @@ export class SourceManager {
   }
 
   /**
-   * Scaffolds a brand-new source: `dragonglass.json` plus an empty `content/` folder, for
-   * "create a source from scratch" to then populate through the wizard. The folder must not exist.
+   * Makes a brand-new source: `dragonglass.json`, an empty `content/` folder, and its book's
+   * `content/sourcebook.json` when it has one (`newSourceFiles`). The folder must not exist.
    */
-  async createSource(target: Pick<SourceTarget, "location" | "dir">, manifest: { id: string; name?: string; description?: string }): Promise<void> {
+  async createSource(target: Pick<SourceTarget, "location" | "dir">, source: Omit<NewSource, "name"> & { name?: string }): Promise<void> {
     if (!isWritableSource(target.location)) throw new Error("only a vault folder or a local path can be created this way");
     if (target.location.type === "path" && !Platform.isDesktopApp)
       throw new Error("paths outside the vault need the desktop app; use a vault folder instead");
-    const text = `${JSON.stringify(
-      {
-        format: MANIFEST_FORMAT,
-        schemaVersion: MANIFEST_SCHEMA_VERSION,
-        id: manifest.id,
-        name: manifest.name ?? manifest.id,
-        ...(manifest.description ? { description: manifest.description } : {}),
-      },
-      null,
-      2,
-    )}\n`;
+    const files = newSourceFiles({ ...source, name: source.name ?? source.id });
     const root = this.rootOf(target);
     if (target.location.type === "vault") {
       if (root && (await this.adapter.exists(root))) throw new Error(`"${root}" already exists`);
       await this.ensureVaultFolder(normalizePath(joinDir(root, "content")));
-      await this.adapter.write(normalizePath(joinDir(root, MANIFEST_FILE)), text);
+      for (const [file, text] of Object.entries(files)) await this.adapter.write(normalizePath(joinDir(root, file)), text);
     } else {
       const fs: typeof import("node:fs") = require("node:fs");
       const path: typeof import("node:path") = require("node:path");
       if (fs.existsSync(root)) throw new Error(`"${root}" already exists`);
       fs.mkdirSync(path.join(root, "content"), { recursive: true });
-      fs.writeFileSync(path.join(root, MANIFEST_FILE), text, "utf8");
+      for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(root, file), text, "utf8");
     }
   }
 

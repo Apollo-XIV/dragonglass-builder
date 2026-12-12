@@ -2,8 +2,9 @@
  * The Sources screen (the sources screen spec): the Edit screen behind the main screen's
  * Sources card. Two jobs, kept apart: the sources, switched on and off and put in order (what
  * is loaded, and which wins), then the locations they come from (adding, versions, sign-in,
- * removal). Tapping a source pushes its detail, a location its own, and + the add flow, each in
- * place; this screen owns that stack, so back steps out of one at a time.
+ * removal). Tapping a source pushes its detail, a location its own, and + the add flow (and from
+ * it the create flow), each in place; this screen owns that stack, so back steps out of one at a
+ * time.
  *
  * What a scope's switches and order are stored in is `SourceConfigAccess`, which the host
  * supplies. Everything about locations belongs to the vault and goes through the plugin; at a
@@ -21,6 +22,7 @@ import { Icon } from "../components";
 import { usePlugin } from "../context";
 import { useShell } from "../narrow/platform";
 import { AddSourceScreen } from "./AddSourceScreen";
+import { CreateSourceScreen } from "./CreateSourceScreen";
 import { LocationDetailScreen } from "./LocationDetailScreen";
 import { Badge, moveItem, OverrideDot, ReorderableRow, Tag, useCatalogVersion, useDragOrder } from "./parts";
 import { PatchesScreen, type PatchConfigAccess } from "./PatchesScreen";
@@ -51,7 +53,7 @@ export interface SourcesScreenProps {
 }
 
 /** A screen pushed over the list. */
-type Pushed = { screen: "source"; key: SourceKey } | { screen: "location"; key: string } | { screen: "add" } | { screen: "patches"; source: SourceKey };
+type Pushed = { screen: "source"; key: SourceKey } | { screen: "location"; key: string } | { screen: "add" } | { screen: "create" } | { screen: "patches"; source: SourceKey };
 
 export function SourcesScreen(props: SourcesScreenProps): ReactNode {
   const { scope, character } = props;
@@ -114,7 +116,9 @@ export function SourcesScreen(props: SourcesScreenProps): ReactNode {
         />
       );
   }
-  if (top?.screen === "add") return <AddSourceScreen onBack={pop} onAdded={() => setStack([])} />;
+  if (top?.screen === "add") return <AddSourceScreen onBack={pop} onAdded={() => setStack([])} onCreate={() => push({ screen: "create" })} />;
+  // A source just made replaces the add flow with its own detail, so back comes out on the list.
+  if (top?.screen === "create") return <CreateSourceScreen onBack={pop} onCreated={(key) => setStack([{ screen: "source", key }])} />;
   if (top?.screen === "patches")
     return (
       <PatchesScreen

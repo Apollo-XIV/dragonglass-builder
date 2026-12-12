@@ -117,8 +117,34 @@ describe("createSource", () => {
       schemaVersion: 2,
       id: "new-homebrew",
       name: "My Homebrew",
+      sourcebooks: [],
     });
+    expect(adapter.files.has("Sources/new-homebrew/content/sourcebook.json")).toBe(false);
     await expect(createSource(manager, { type: "vault", location: "Sources/new-homebrew", id: "again" })).rejects.toThrow("already exists");
+  });
+
+  it("writes the source's first sourcebook beside it, listed in the manifest", async () => {
+    const { manager, adapter } = makeManager();
+    await createSource(manager, {
+      type: "vault",
+      location: "Dragonglass/Sources/greyhawk",
+      id: "greyhawk",
+      name: "Greyhawk Homebrew",
+      description: "Our campaign's rules",
+      book: { name: "Greyhawk Homebrew", abbreviation: "GH", ruleset: "2024", category: "homebrew", version: " ", license: "CC-BY-4.0" },
+    });
+    expect(JSON.parse(adapter.files.get("Dragonglass/Sources/greyhawk/dragonglass.json")!)).toMatchObject({ id: "greyhawk", description: "Our campaign's rules", sourcebooks: ["greyhawk"] });
+    expect(JSON.parse(adapter.files.get("Dragonglass/Sources/greyhawk/content/sourcebook.json")!)).toEqual({
+      id: "greyhawk",
+      kind: "sourcebook",
+      name: "Greyhawk Homebrew",
+      source: "greyhawk",
+      abbreviation: "GH",
+      ruleset: "2024",
+      category: "homebrew",
+      description: "Our campaign's rules",
+      license: "CC-BY-4.0",
+    });
   });
 
   it("refuses a github or url source", async () => {

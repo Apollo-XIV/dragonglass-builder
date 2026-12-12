@@ -198,6 +198,55 @@ One screen, built up in stages:
 5. **Primary button**: "Add N sources". It's disabled, and reads "Pick at least one", when
    nothing is ticked. On success it pops back to the list.
 
+## Create a source
+
+A source you write yourself starts here, and in time it is the main way content is authored, so
+the flow fills in everything a working source needs rather than leaving a bare folder. It is
+reached from the Add screen: under **Or choose**, a full-width **Start a new source** tile, with
+the hint "An empty source of your own, to write content into". Vault only, like adding.
+
+One screen, **Create a source**, in three groups:
+
+1. **The source.**
+   - **Name** (required), "My Homebrew". The manifest's `name`.
+   - **Id**, worked out from the name as it is typed (lower case, words joined by `-`) until it
+     is edited by hand. Checked as you type: it can't be empty or hold `#` or `/` (the manifest
+     rule), and it can't be the id of a source or sourcebook already in the vault. The hint
+     says what the id is for: "How content and characters refer to this source. Hard to change
+     later."
+   - **Description** (optional), one line. The manifest's `description`, and the book's.
+2. **Its sourcebook.** A switch, **Include a sourcebook**, on by default, with the hint "Every
+   entry names the book it's from. Most sources have one." Off, the source is created with no
+   books (a patch pack, or books added by hand later). On:
+   - **Book name**, defaulting to the source's name until edited.
+   - **Abbreviation** (required), the badge: suggested from the book's name (its initials, or
+     the start of a single word, upper case, at most five letters) until edited.
+   - **Ruleset**: 2014, 2024 or None, a segmented control. None by default.
+   - **Category**: the six categories, a dropdown. Homebrew by default.
+   - **More details**, folded: version, license, URL and attribution, all optional.
+   The book takes the source's id as its own, as the SRD's does, so the one check covers both.
+3. **Where it lives.**
+   - **In this vault** (the default): a folder, `Dragonglass/Sources/<id>`, following the id until
+     edited. It must not exist yet.
+   - **On this computer** (desktop only): choose a parent folder; the source is made in
+     `<parent>/<id>`.
+4. **What it writes**: a folded preview of `dragonglass.json`, and `content/sourcebook.json`
+   when there is a book, exactly as they will be written.
+5. **Create source** (primary), disabled with the reason while anything required is missing or
+   invalid ("Give it a name", "That id is taken"). It writes the files, adds the folder to the
+   vault as a location of its own with the source on and at the top of the list, and replaces
+   the add flow with the new source's detail screen.
+
+The files it writes:
+
+```
+<folder>/
+  dragonglass.json      { format, schemaVersion, id, name, description?, sourcebooks: [id] | [] }
+  content/
+    sourcebook.json     { id, kind: "sourcebook", name, source: id, abbreviation, ruleset?,
+                          category, description?, version?, license?, url?, attribution? }
+```
+
 ## New, missing and error rules
 
 - **New**: a source discovered after the location was added, either from an update or because
@@ -236,6 +285,7 @@ New components:
 | `LocationDetailScreen` | Shared shell, plus one version-area component per location kind |
 | `VersionPicker` | Releases / Branches / Commits tabs. Used by Location detail and Add |
 | `AddSourceScreen` | Input, pickers, discovery card states |
+| `CreateSourceScreen` | The create flow's form, preview and create button |
 | `StatusCard` | A shared card for error, missing, new, shared and stale (the patches stale card can switch to it) |
 
 ## Data
@@ -321,3 +371,11 @@ Where the build had to decide something the spec leaves open, or departs from it
     belongs to the device or the plugin rather than a scope — the GitHub account, scanning for
     updates automatically, and the ruleset of a book that names none — is in the plugin's settings
     tab, under Manage (`source-account-settings.ts`). The builder's own sources section is unchanged.
+16. **Creating a source.** Its rules are `core/sources/new-source.ts` (the suggested id and badge,
+    what is refused, the files), written by `SourceManager.createSource` and added to the vault by
+    `plugin.createVaultSource`. Taken ids are every vault source's id and every book they list. The
+    folder is checked against the vault (or the disk, for a path) as it is typed, but not while
+    creating, since the folder exists from the moment it is written. Saving reloads every source,
+    so the form says "Creating…" until the detail screen can be opened. The builder's older
+    new-source form (`sections/sources.tsx`) is left as it was, and now writes an empty
+    `sourcebooks` too.

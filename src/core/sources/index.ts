@@ -12,3 +12,4 @@ export * from "./patch-toggles";
 export * from "./local-patches";
 export * from "./scope";
 export * from "./source-list";
+export * from "./new-source";

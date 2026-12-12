@@ -10,7 +10,7 @@
  */
 
 import type { Element, LocationRef, SourceEntry } from "../core/types";
-import { sourceKey } from "../core/sources";
+import { sourceKey, type NewSourcebook } from "../core/sources";
 import type { SourceManager, SourceTarget } from "./sources";
 import { isWritableSource } from "./sources";
 
@@ -92,6 +92,8 @@ export interface NewSourceInput {
   id: string;
   name?: string;
   description?: string;
+  /** The source's first sourcebook, which takes its id; absent for a source with no book. */
+  book?: NewSourcebook;
 }
 
 export interface CreatedSource {
@@ -100,10 +102,10 @@ export interface CreatedSource {
   target: SourceTarget;
 }
 
-/** Scaffolds `dragonglass.json` and an empty `content/` folder for a brand-new source, as a location of its own. */
+/** Scaffolds `dragonglass.json`, an empty `content/` folder and any first sourcebook for a brand-new source, as a location of its own. */
 export async function createSource(sources: SourceManager, input: NewSourceInput): Promise<CreatedSource> {
   const location: LocationRef = { type: input.type, location: input.location };
-  await sources.createSource({ location, dir: "" }, { id: input.id, name: input.name, description: input.description });
+  await sources.createSource({ location, dir: "" }, { id: input.id, name: input.name, description: input.description, book: input.book });
   const key = sourceKey(location, input.id);
   const name = input.name ?? input.id;
   return {
