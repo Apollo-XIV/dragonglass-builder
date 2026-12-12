@@ -167,6 +167,7 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "ac.min",
             "target": "ac",
             "op": "min",
             "value": 16
@@ -327,6 +328,7 @@
         "duration": "8 hours",
         "modifiers": [
           {
+            "key": "senses.darkvision.base",
             "target": "senses.darkvision",
             "op": "base",
             "value": 60
@@ -790,12 +792,14 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "attacks.weapon.add",
             "target": "attacks.weapon",
             "op": "add",
             "value": 1,
             "stackKey": "magic-weapon"
           },
           {
+            "key": "damage.weapon.add",
             "target": "damage.weapon",
             "op": "add",
             "value": 1,
@@ -901,6 +905,7 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "skills.stealth.add",
             "target": "skills.stealth",
             "op": "add",
             "value": 10
@@ -965,6 +970,7 @@
         "duration": "1 hour",
         "modifiers": [
           {
+            "key": "saves.all.advantage",
             "target": "saves.all",
             "op": "advantage",
             "when": {
@@ -973,6 +979,7 @@
             }
           },
           {
+            "key": "resistances.include",
             "target": "resistances",
             "op": "include",
             "value": [
@@ -1154,6 +1161,7 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "speed.climb.base",
             "target": "speed.climb",
             "op": "base",
             "value": "@speed.walk"

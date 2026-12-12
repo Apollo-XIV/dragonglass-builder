@@ -5,8 +5,8 @@
 
 import { describe, expect, it } from "vitest";
 import { SourceManager } from "../src/obsidian/sources";
-import { createSource, defaultFileFor, removeElement, upsertElement } from "../src/obsidian/content-editor";
-import type { Element, SourceRef } from "../src/core/types";
+import { createSource, defaultFileFor, removeElement, upsertElement, type WriteTarget } from "../src/obsidian/content-editor";
+import type { Element } from "../src/core/types";
 
 /** A vault adapter backed by a plain map; folders are implicit in path prefixes. */
 class MemoryAdapter {
@@ -38,7 +38,8 @@ function makeManager(): { manager: SourceManager; adapter: MemoryAdapter } {
   return { manager: new SourceManager(app, ".obsidian/plugins/dragonglass", "none"), adapter };
 }
 
-const ref: SourceRef = { id: "homebrew", type: "vault", location: "Sources/homebrew", enabled: true };
+// A source found in the `homebrew` folder of a vault location: paths are relative to that folder.
+const ref: WriteTarget = { location: { type: "vault", location: "Sources" }, dir: "homebrew", name: "Homebrew" };
 
 const feat: Element = { id: "homebrew:feat:lucky-break", kind: "feat", name: "Lucky Break", source: "homebrew:book" };
 
@@ -100,7 +101,7 @@ describe("removeElement", () => {
 });
 
 describe("createSource", () => {
-  it("scaffolds source.json and an empty content folder", async () => {
+  it("scaffolds dragonglass.json and an empty content folder, as a location of its own", async () => {
     const { manager, adapter } = makeManager();
     const created = await createSource(manager, {
       type: "vault",
@@ -108,18 +109,48 @@ describe("createSource", () => {
       id: "new-homebrew",
       name: "My Homebrew",
     });
-    expect(created).toEqual({ id: "new-homebrew", type: "vault", location: "Sources/new-homebrew", name: "My Homebrew", enabled: true });
-    expect(JSON.parse(adapter.files.get("Sources/new-homebrew/source.json")!)).toEqual({
+    expect(created.location).toEqual({ type: "vault", location: "Sources/new-homebrew" });
+    expect(created.entry).toEqual({ source: "vault:Sources/new-homebrew#new-homebrew", enabled: true, found: { dir: "", name: "My Homebrew" } });
+    expect(created.target).toMatchObject({ key: "vault:Sources/new-homebrew#new-homebrew", dir: "", sourceId: "new-homebrew", name: "My Homebrew" });
+    expect(JSON.parse(adapter.files.get("Sources/new-homebrew/dragonglass.json")!)).toEqual({
+      format: "dragonglass-source",
+      schemaVersion: 2,
       id: "new-homebrew",
       name: "My Homebrew",
-      description: undefined,
+      sourcebooks: [],
+    });
+    expect(adapter.files.has("Sources/new-homebrew/content/sourcebook.json")).toBe(false);
+    await expect(createSource(manager, { type: "vault", location: "Sources/new-homebrew", id: "again" })).rejects.toThrow("already exists");
+  });
+
+  it("writes the source's first sourcebook beside it, listed in the manifest", async () => {
+    const { manager, adapter } = makeManager();
+    await createSource(manager, {
+      type: "vault",
+      location: "Dragonglass/Sources/greyhawk",
+      id: "greyhawk",
+      name: "Greyhawk Homebrew",
+      description: "Our campaign's rules",
+      book: { name: "Greyhawk Homebrew", abbreviation: "GH", ruleset: "2024", category: "homebrew", version: " ", license: "CC-BY-4.0" },
+    });
+    expect(JSON.parse(adapter.files.get("Dragonglass/Sources/greyhawk/dragonglass.json")!)).toMatchObject({ id: "greyhawk", description: "Our campaign's rules", sourcebooks: ["greyhawk"] });
+    expect(JSON.parse(adapter.files.get("Dragonglass/Sources/greyhawk/content/sourcebook.json")!)).toEqual({
+      id: "greyhawk",
+      kind: "sourcebook",
+      name: "Greyhawk Homebrew",
+      source: "greyhawk",
+      abbreviation: "GH",
+      ruleset: "2024",
+      category: "homebrew",
+      description: "Our campaign's rules",
+      license: "CC-BY-4.0",
     });
   });
 
   it("refuses a github or url source", async () => {
     const { manager } = makeManager();
     await expect(
-      upsertElement(manager, { id: "x", type: "github", location: "a/b", enabled: true }, feat),
+      upsertElement(manager, { location: { type: "github", location: "a/b", pin: "v1" }, dir: "" }, feat),
     ).rejects.toThrow(/read-only/);
   });
 });

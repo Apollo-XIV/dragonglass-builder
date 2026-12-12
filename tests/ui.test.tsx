@@ -39,9 +39,8 @@ import { SpellsSection as SheetSpells } from "../src/obsidian/ui/narrow/NarrowSh
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import { HpPanel } from "../src/obsidian/ui/hp-panel";
 import { RestPane } from "../src/obsidian/ui/rest-pane";
-import { SourceBrowser } from "../src/obsidian/ui/content-browser";
-import { ContentWizard } from "../src/obsidian/ui/content-wizard";
 import { CONTENT_ROOT } from "./helpers";
+import { makeCatalog } from "../src/obsidian/catalog";
 
 const content = indexFromDisk(join(CONTENT_ROOT, "srd"), join(CONTENT_ROOT, "core"));
 
@@ -162,9 +161,25 @@ function makeStore(overrides: Partial<CharacterStore["data"]> = {}): CharacterSt
   return store;
 }
 
+const catalog = makeCatalog({
+  config: () => DEFAULT_SETTINGS,
+  sources: { catalogSourceStatus: () => new Map(), catalogLocationStatus: () => new Map(), locationStatusList: () => [] },
+  localPatches: () => new Map(),
+  characters: () => [["Characters/Ilsa", { index: content }]],
+  vaultIndex: () => content,
+});
+
 const plugin = {
   settings: DEFAULT_SETTINGS,
-  sources: { statusFor: () => undefined, statusList: () => [], invalidate: () => undefined },
+  catalog,
+  reloadContent: async () => undefined,
+  sources: {
+    statusFor: () => undefined,
+    statusList: () => [],
+    locationStatus: () => undefined,
+    targetFor: () => undefined,
+    invalidate: () => undefined,
+  },
   saveSettings: async () => undefined,
   reloadSources: async () => undefined,
   updateOffers: [],
@@ -377,7 +392,7 @@ describe("panel dispatch by file kind", () => {
     ["inventory", "Carried"],
     ["state", "Since the last rest"],
     ["details", "Backstory"],
-    ["sources", "This character&#x27;s sources"],
+    ["sources", "Content Management"],
   ] as const)("renders the %s viewer", (kind, expected) => {
     const html = render(createElement(CharacterApp, { store, kind, path: `Characters/Ilsa/${kind}.5e` }), store);
     expect(html).toContain(expected);
@@ -1134,64 +1149,6 @@ describe("a planned level", () => {
   it("has nothing to project before a first class", () => {
     const empty = { ...build, levels: [], level: 0 };
     expect(projectProgression(content, empty, progressionRows(empty, 3), () => "average")).toBeUndefined();
-  });
-});
-
-describe("the source browser and entry wizard", () => {
-  const store = makeStore();
-  const srdRef = { id: "srd", type: "github" as const, location: "owner/srd", enabled: true };
-  const homebrewRef = { id: "homebrew", type: "vault" as const, location: "Sources/homebrew", enabled: true };
-
-  it("lists a read-only source's elements with no add/edit controls", () => {
-    const html = render(createElement(SourceBrowser, { index: content, sourceRef: srdRef, onClose: () => undefined }), store);
-    expect(html).toContain("Dwarf");
-    expect(html).toContain("read-only");
-    expect(html).not.toContain("Add entry");
-  });
-
-  it("filters by kind and by text", () => {
-    const html = render(createElement(SourceBrowser, { index: content, sourceRef: srdRef, onClose: () => undefined }), store);
-    expect(html).toContain("Every kind");
-    expect(html).toContain('placeholder="Filter by name or id"');
-  });
-
-  it("offers Add entry on a writable source and opens the wizard for a new element", () => {
-    const html = render(
-      createElement(SourceBrowser, { index: content, sourceRef: homebrewRef, startNew: true, onClose: () => undefined }),
-      store,
-    );
-    expect(html).toContain("New entry");
-    expect(html).toContain("View raw JSON");
-  });
-
-  it("renders the wizard's form fields for a blank new entry", () => {
-    const html = render(
-      createElement(ContentWizard, { index: content, sourceRef: homebrewRef, onSaved: () => undefined, onCancel: () => undefined }),
-      store,
-    );
-    expect(html).toContain("Id");
-    expect(html).toContain("Kind");
-    expect(html).toContain("Name");
-    expect(html).toContain("Source");
-    // Nothing filled in yet, so the structural validator flags the missing fields.
-    expect(html).toContain("Validation");
-  });
-
-  it("validates cleanly editing an existing well-formed element", () => {
-    const dwarf = content.get("srd:species:dwarf")!;
-    const html = render(
-      createElement(ContentWizard, {
-        index: content,
-        sourceRef: homebrewRef,
-        initial: dwarf,
-        originFile: "content/species/dwarf.json",
-        onSaved: () => undefined,
-        onCancel: () => undefined,
-      }),
-      store,
-    );
-    expect(html).toContain("Edit Dwarf");
-    expect(html).toContain("Validates cleanly");
   });
 });
 

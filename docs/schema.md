@@ -89,6 +89,36 @@ Core kinds ship in a built-in core source (`content/core/`, bundled at build tim
 **never hand-edit it as content**). Any other source may add kinds, and the sheet grows a
 tab for them with no plugin change.
 
+**`creature` is reserved.** Core declares it, not browsable and with no fields beyond an
+element's, only so that no source can define a `creature` kind of its own before creatures
+are designed. Nothing reads it yet: there is no creature schema, content or rendering.
+
+### Sourcebooks
+
+An element's `source` names a `sourcebook` element: the book it is from. One source may carry
+many books. Beside the element fields a sourcebook has `abbreviation` (required: the badge,
+"PHB"), and optionally `ruleset` (`2014`, `2024`: picker filters group by it), `version`,
+`license`, `attribution`, `url`, and:
+
+| Field | Meaning |
+| --- | --- |
+| `description` | One line for someone who has never heard of the book. |
+| `category` | What sort of book it is: `core`, `supplement`, `setting`, `adventure`, `playtest` or `homebrew`. Setting and playtest books are flagged as "ask your DM". An unknown value is a warning and kept. |
+
+Book metadata lives in content, not in a source's manifest, so it can be patched like any
+other element.
+
+### Sources
+
+Elements are delivered by **sources**: a folder holding a manifest, `dragonglass.json`, and
+optionally a `content/` folder whose every `.json` file holds one element or an array of them.
+The manifest is `{ format: "dragonglass-source", schemaVersion: 2, id, name, description?,
+sourcebooks, patches? }`. `id` is the source's identity (no `#` or `/`), `name` is what every view
+shows, and `sourcebooks` lists the sourcebook element ids it provides. A `dragonglass.json` without
+that `format` is someone else's file and is ignored. `patches` lists the patches the source ships;
+`docs/patches.md` defines them, and `docs/conversion-guide.md`, **Source layout**, how a source is
+laid out and found.
+
 ## Parts
 
 | Part | What it does |
@@ -105,6 +135,46 @@ tab for them with no plugin change.
 Any part may carry its own `text` or `notes` for the part of the rule it does not
 mechanise. A resource `cost` is a map of pool key to amount, or to `{ min, max }` for a
 variable spend.
+
+### Part keys
+
+A patch names one item of a part list by its identifier: `effects[srd:dwarf:darkvision]`. Most
+parts carry an `id` already. Modifiers and equipment lines do not, so each carries a **`key`**
+instead, required wherever they appear: an element's `modifiers` and `equipment`, an effect's
+`modifiers`, and the same in every `levels` entry.
+
+**A key is derived from what names the item, never from what describes it.** Fixing a typo in a
+modifier's `value` or `text` must not change its key, or every patch written against it would
+go stale.
+
+| Item | Key |
+| --- | --- |
+| A modifier | `${target}.${op}`: `abilities.con.score.add`, `senses.darkvision.base`. Not `value`, `text`, `notes`, `when`, `stackKey` or `provenance`. |
+| An equipment line with `item` | The item id: `srd:item:chain-mail`. With a `name`, the id, `#` and the name lower-cased with spaces as hyphens: `srd:item:book#prayer-book`. Not `quantity`. |
+| An equipment line with `currency` | `currency`. Not the amounts. |
+| An equipment line with `gold` | `gold`. Not the dice or multiplier. |
+| An equipment line with none of these | `entry`. |
+
+- **A repeat is suffixed in order.** The first item with a given key keeps it; the next is `.2`,
+  then `.3`: two `resistances` includes are `resistances.include` and `resistances.include.2`.
+- **It is unique within its list, non-empty, and has no whitespace or `]`**, which a patch path
+  reads as the end of the key. Derivation turns spaces into `-` and drops `]`, so a derived key
+  always qualifies.
+- **`src/core/content/part-keys.ts` is the derivation**, and the converter carries a copy. Both
+  are tested against `tests/fixtures/part-keys.vectors.json`, which spells the rules out case by
+  case; a change to one is a change to all three. The content wizard fills in a key that was not
+  typed, and a custom item's modifiers are keyed as they are made.
+- **A missing, malformed or repeated key is an error** (`invalid-key`), but the element still
+  loads and resolves: the engine never reads a key, and all it costs is that a patch can't reach
+  that item.
+
+Other id-less lists stay that way and are patched whole: `requires.all`, `multiclassRequires.all`,
+a resource's `recharge` and the rest. `docs/patches.md`, **Array modes**, has the full table of how
+each list is patched.
+
+For the same reason, **no object key may contain `.` or `[`**, which a patch path reads as
+syntax (`invalid-key` again). A `cost` is the one exception: its keys are pool keys
+(`slots.1`), and a cost is patched whole.
 
 ## The choice model
 
@@ -169,7 +239,7 @@ choices), and it is how any "pick a thing, then configure the thing" rule is mod
 // …and the options its nested choice offers. `ability-point` is an untabbed
 // kind, like skill or language: a mechanism a feature spends, not a feature.
 { "id": "srd:ability-point:str", "kind": "ability-point", "name": "Strength +1",
-  "modifiers": [{ "target": "abilities.str.score", "op": "add", "value": 1 }] }
+  "modifiers": [{ "key": "abilities.str.score.add", "target": "abilities.str.score", "op": "add", "value": 1 }] }
 ```
 
 The player picks ASI (or a feat — a sibling option, so the branch costs no vocabulary),
@@ -289,7 +359,8 @@ for what the player picks:
   "from": { "kind": "equipment-option", "ids": ["srd:paladin:kit", "srd:paladin:gold"] } }
 
 { "id": "srd:paladin:kit", "kind": "equipment-option", "name": "Equipment", "source": "srd",
-  "equipment": [ { "item": "srd:item:chain-mail" }, { "item": "srd:item:javelin", "quantity": 5 } ],
+  "equipment": [ { "key": "srd:item:chain-mail", "item": "srd:item:chain-mail" },
+                 { "key": "srd:item:javelin", "item": "srd:item:javelin", "quantity": 5 } ],
   "choices": [
     { "id": "srd:paladin:kit:weapons", "count": 1,                // an "(a) or (b)" group: more options
       "from": { "kind": "equipment-option", "ids": ["srd:paladin:kit:martial-and-shield", "srd:paladin:kit:two-martial"] } },
@@ -297,11 +368,12 @@ for what the player picks:
       "from": { "kind": "item", "ids": ["srd:item:priests-pack", "srd:item:explorers-pack"] } } ] }
 
 { "id": "srd:paladin:gold", "kind": "equipment-option", "name": "Starting gold", "source": "srd",
-  "equipment": [ { "gold": { "dice": "5d4", "multiplier": 10 } } ] }
+  "equipment": [ { "key": "gold", "gold": { "dice": "5d4", "multiplier": 10 } } ] }
 ```
 
 - **`equipment`** is a list of lines, each exactly one of `{ item, quantity? }` (an item element id),
-  `{ currency: { gp: 15 } }`, or `{ gold: { dice?, multiplier? } }`. `gold` with `dice` is the 2014
+  `{ currency: { gp: 15 } }`, or `{ gold: { dice?, multiplier? } }`, and each with its `key` (see
+  **Part keys**). `gold` with `dice` is the 2014
   alternative: the player types or rolls X on the dice and gets X × `multiplier` gp. Without `dice`,
   `multiplier` is a fixed amount, as the 2024 rules give it. The part is also allowed on a background
   itself, for a fixed list with no alternative (the Acolyte).
@@ -790,7 +862,7 @@ stat path; a `skill` element declares one skill and the ability its checks use:
 ```jsonc
 { "id": "srd:skill:animal-handling", "kind": "skill", "name": "Animal Handling",
   "source": "srd", "ability": "wis",
-  "modifiers": [{ "target": "skills.animal-handling", "op": "proficiency", "value": "proficient" }] }
+  "modifiers": [{ "key": "skills.animal-handling.proficiency", "target": "skills.animal-handling", "op": "proficiency", "value": "proficient" }] }
 ```
 
 `ability` is required and must be one of the six — nothing else knows what a skill
@@ -1130,8 +1202,13 @@ provenance**), lifted off the definition. Nothing existing changed meaning.
 gains `scaled`: its `damage`, `heal`, `count` and `targets` at the character's level, substituted.
 `spells[].innate[].castAt` is the slot level an innate cast is at, when the grant fixes one.
 
+**Export 2.8** is additive. `envelope.sources[].key` is the source's key (`github:owner/repo#id`), present
+for a source read from GitHub or a URL, whose key means the same on another machine; absent for a vault
+folder, path or zip. `id` is still the manifest id, and `dir` is now the folder discovery found the
+source in. An element only a local patch supplies has no source to pin and adds nothing to `sources`.
+
 **Export 2.6** is additive. `envelope.sources[].dir` is the folder of the repository the source lives in
-(`srd24`), written when its `SourceRef` had one. A git pin names a whole repo, so with several sources in
+(`srd24`), written when the source is not at its location's root. A git pin names a whole repo, so with several sources in
 one repository the pin alone no longer identifies the source. Absent for a source at the root, and a
 reader that does not know it reads the root, as before. A `hash` pin is unchanged: it covers the files
 read, which exclude the folder.
@@ -1166,6 +1243,17 @@ interface Resource {
 type CostAmount = number | { min: Expr; max?: Expr };  // object = chosen when used; max is a cap
 type Cost = Record<string, CostAmount>;                 // pool key -> amount
 
+// Modifier.key: string is required in content: see "Part keys". (Optional in types.ts, where
+// content that lacks it still loads.)
+
+interface Sourcebook extends Element {
+  kind: "sourcebook";
+  abbreviation: string; ruleset?: string; version?: string;
+  license?: string; attribution?: string; url?: string;
+  description?: string;              // one line for someone who has never heard of the book
+  category?: "core" | "supplement" | "setting" | "adventure" | "playtest" | "homebrew";
+}
+
 // Modifier.value may be dice ("1d6") only with op "add" on a "damage.*" target: see
 // "Dice riders on damage". Everywhere else it is a number or an expression.
 
@@ -1180,7 +1268,8 @@ interface ExportCost { pool: string; amount?: number; min?: number; max?: number
 
 // Starting equipment (see "Starting equipment"):
 interface EquipmentEntry {
-  item?: string; quantity?: number;                          // exactly one of these three
+  key: string;                                               // see "Part keys"
+  item?: string; quantity?: number; name?: string;           // exactly one of these three
   currency?: { cp?: number; sp?: number; ep?: number; gp?: number; pp?: number };
   gold?: { dice?: string; multiplier?: number };             // dice: 2014's X-times-multiplier; none: fixed
 }
@@ -1272,8 +1361,9 @@ with `mode: "always-prepared"`.
 
 - Content is validated by `npm run validate -- <source> --strict`, which shares the
   plugin's validator. Core fields are strict; `x-` keys are allowed and ignored.
-- Ids are namespaced by source; a later source may replace or patch an earlier element,
-  resolved by source priority.
+- Ids are namespaced by source. When two sources supply the same id, the one first in load
+  order wins. Changing someone else's element is a patch (`docs/patches.md`), applied after
+  every source.
 - A change to this document is a change to the schema. It wants a matching change to
   `types.ts`, to the validator if the rule is checkable, and a test in `tests/content` or
   `tests/srd/`.

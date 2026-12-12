@@ -25,7 +25,9 @@ import {
 export interface SourceRefInfo {
   ref: string;
   refType: "git" | "hash";
-  /** The folder of the repository the source lives in, when it is not at the root. */
+  /** The source key, when its location means the same thing on another machine (GitHub, a URL). */
+  key?: string;
+  /** The folder of its location the source was found in, when it is not at the root. */
   dir?: string;
 }
 
@@ -41,8 +43,8 @@ export interface BuildExportInput {
   avatar?: string;
   exportedAt: string;
   pluginVersion: string;
-  /** The pin or content hash for a source, by the id its source.json gives it. */
-  sourceRef: (sourceId: string) => Promise<SourceRefInfo | undefined>;
+  /** The pin or content hash for a source, by its key (and its manifest id, for callers that pin by id). */
+  sourceRef: (key: string, sourceId: string) => Promise<SourceRefInfo | undefined>;
 }
 
 /** Sources that hold the plugin's own definitions rather than content. */
@@ -473,20 +475,23 @@ async function sourcesUsed(
   content: ContentIndex,
   sourceRef: BuildExportInput["sourceRef"],
 ): Promise<ExportSource[]> {
-  const bySource = new Map<string, string | undefined>();
+  // Grouped by key: two locations may both offer a source with the manifest id `srd`.
+  const byKey = new Map<string, { id: string; name?: string }>();
   for (const id of ids) {
     const o = content.origin(id);
-    if (o && !INTERNAL_SOURCES.has(o.source)) bySource.set(o.source, o.sourceName);
+    // An element only a local patch put has no source to pin; its layer is not exported.
+    if (o && !o.layer && !INTERNAL_SOURCES.has(o.source)) byKey.set(o.key, { id: o.source, name: o.sourceName });
   }
   const out: ExportSource[] = [];
-  for (const sourceId of [...bySource.keys()].sort()) {
-    const books = content.allSourcebooks().filter((b) => content.origin(b.id)?.source === sourceId);
+  const order = [...byKey].sort(([ka, a], [kb, b]) => (a.id < b.id ? -1 : a.id > b.id ? 1 : ka < kb ? -1 : ka > kb ? 1 : 0));
+  for (const [key, { id: sourceId, name }] of order) {
+    const books = content.allSourcebooks().filter((b) => content.origin(b.id)?.key === key);
     const version = books.find((b) => b.version)?.version;
-    const pin = await sourceRef(sourceId);
+    const pin = await sourceRef(key, sourceId);
     if (!pin) throw new Error(`Cannot pin source "${sourceId}": no reference for it`);
-    const name = bySource.get(sourceId);
     out.push({
       id: sourceId,
+      ...(pin.key ? { key: pin.key } : {}),
       ...(name ? { name } : {}),
       ...(version ? { version } : {}),
       ref: pin.ref,

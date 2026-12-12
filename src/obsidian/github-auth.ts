@@ -1,5 +1,5 @@
 /**
- * Credentials for private GitHub sources. A `SourceRef` only names a secret; the
+ * Credentials for private GitHub sources. A `LocationRef` only names a secret; the
  * token lives in Obsidian's secret storage (1.11.4+), which doesn't travel with the
  * vault the way `data.json` and a character's `sources.5e` do.
  */
@@ -28,7 +28,7 @@ export function secretIdFor(location: string): string {
 }
 
 /**
- * Saves a token and returns the reference to put on the `SourceRef`. Throws on an Obsidian too old to hold it.
+ * Saves a token and returns the reference to put on the `LocationRef`. Throws on an Obsidian too old to hold it.
  * Pass the secret a source already names to replace its token in place: nothing but the secret changes,
  * so the source's pin and the rest of its entry are left alone.
  */

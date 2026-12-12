@@ -7,7 +7,9 @@
  * doesn't thrash the file. Changes that span files are staged and flushed together.
  */
 
-import { normalizePath, type App, type EventRef, type TAbstractFile } from "obsidian";
+import { allowListViolations, allowsId } from "../core/content/allow-list";
+import { Notice, normalizePath, type App, type EventRef, type TAbstractFile } from "obsidian";
+import type { EffectiveSources } from "../core/sources";
 import type { ContentIndex } from "../core/content";
 import { applyStarting, idProblems, resolve, type ResolvedCharacter } from "../core/index";
 import type {
@@ -27,7 +29,9 @@ import { coinsEvent, withCategory, type CoinsEntry } from "../core/currency/ledg
 import { isEmptyCoins } from "../core/currency/denominations";
 import type { RestEvent } from "../core/state/rest";
 import {
+  blankSources,
   blankState,
+  hasOldSourcesShape,
   parseDetails,
   parseJsonFile,
   resolvePaths,
@@ -58,6 +62,8 @@ export interface StoreHost {
   app: App;
   /** Builds an index for this character, honouring its own source overrides. */
   indexFor(sources?: SourcesFile): Promise<ContentIndex>;
+  /** The sources configuration in force for this character (vault over character), for the allow-list. */
+  scopeFor?(sources?: SourcesFile): EffectiveSources;
   enforceRequirements(): boolean;
   writeDebounceMs(): number;
 }
@@ -78,6 +84,19 @@ export class CharacterStore {
   version = 0;
   /** Every toast shown for this character, so a missed one can be read again. */
   readonly toasts = new ToastLog();
+  /**
+   * The sourcebook allow-list in force for this character (spec §5): its own when its
+   * `sources.5e` has one, otherwise the vault's. Builder pickers treat it as a wall.
+   */
+  get sourcebookFilter(): EffectiveSources["sourcebookFilter"] {
+    return this.host.scopeFor?.(this.data.sources).sourcebookFilter ?? {};
+  }
+
+  /** The whole sources configuration in force for this character. */
+  get scope(): EffectiveSources | undefined {
+    return this.host.scopeFor?.(this.data.sources);
+  }
+
   /** Unflushed changes, so a view can warn before closing. */
   get dirty(): boolean {
     return this.pending.size > 0;
@@ -135,7 +154,16 @@ export class CharacterStore {
       const overrideKind = manifest?.kinds?.[path] ?? manifest?.kinds?.[path.slice(this.folder.length + 1)];
       const parsed = parseJsonFile(text, kind, overrideKind);
       if (parsed.error) this.fileError(path, parsed.error);
-      else data[kind] = parsed.data as never;
+      else if (kind === "sources" && hasOldSourcesShape(parsed.data as SourcesFile)) {
+        // An old-shape file names sources by id, which no longer means anything: reset it, and say so.
+        const blank = blankSources();
+        data.sources = blank;
+        const message = `${path} listed sources in the old format, so it was reset. Add this character's own locations again in the builder's Sources section.`;
+        this.fileDiagnostics.push({ severity: "warning", code: "missing-source", message, subject: path, file: path });
+        new Notice(message);
+        this.pending.set(path, serialiseJson(blank));
+        this.scheduleFlush();
+      } else data[kind] = parsed.data as never;
     }
 
     const detailsPath = paths.byKind.details;
@@ -274,6 +302,16 @@ export class CharacterStore {
       details: this.detailsSummary(),
       options: { enforceRequirements: this.host.enforceRequirements() },
     });
+    // What the character holds from outside its allow-list stays, and says so (spec §5).
+    this.resolved.diagnostics.push(...allowListViolations(this.index, this.sourcebookFilter, this.data));
+  }
+
+  /**
+   * Whether the builder may offer this option id: the allow-list as a wall (spec §5). An id
+   * that isn't content is always offered.
+   */
+  allows(id: string): boolean {
+    return !this.index || allowsId(this.index, this.sourcebookFilter, id);
   }
 
   /** Pool rules for the event log, taken from the resolved character. */

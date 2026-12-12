@@ -4,12 +4,13 @@ An Obsidian plugin for D&D 5e: a data-driven character builder and an interactiv
 character sheet. Built from `docs/specs/design-spec.md`, which is the
 authority on intent — read it before making a design decision.
 
-Four documents are authoritative, each over its own territory:
+Five documents are authoritative, each over its own territory:
 
 | Document | Authority on |
 | --- | --- |
 | `docs/specs/design-spec.md` | Intent, and everything not below |
 | `docs/schema.md` | The content format: elements, parts, choices, stat paths |
+| `docs/patches.md` | The `.5epatch` format: ops, paths, array modes, staleness, evaluation order |
 | `docs/specs/mobile-ux-spec.md` | The narrow layout |
 | `docs/specs/desktop-sheet-spec.md` | The desktop sheet |
 
@@ -43,7 +44,13 @@ and UI tests can run in node.
 src/core/            the rules engine, no Obsidian imports
   types.ts           elements, parts, character files, diagnostics
   expr/              the expression language: parser and evaluator, never eval
-  content/           validator, ContentIndex, requirements, source bundles
+  content/           validator, ContentIndex (and its patch overlay), requirements, source
+                     bundles, part keys; catalog.ts is the query layer the sources UI and
+                     content browser read
+  patch/             the .5epatch format: paths, array modes, base hashes, apply, diff, squash
+  sources/           manifests, discovery, source keys, reconciling a re-read, patch toggles,
+                     local patches, and effectiveSources: what is in force for a scope
+  profile/           .5etable table profiles: build, plan, apply (no UI yet)
   resolver/          collect → stats → resolve; resolved.ts is the output shape
   state/fold.ts      folding the live-state event log
   currency/          coins as data, the transaction field's grammar, change-making, the
@@ -53,7 +60,10 @@ src/core/            the rules engine, no Obsidian imports
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
   character-store.ts one store per character folder; owns reads, writes and resolution
-  sources.ts         vault, path and pinned GitHub source loading
+  sources.ts         reading locations (GitHub, vault, path, zip, URL), discovery, the cache
+  source-config.ts   folding a location's re-read and the vault's .5epatch files into settings
+  scope-index.ts     one ContentIndex per sources configuration, vault or character
+  patch-view.ts      the read-only summary a .5epatch or .5etable opens to
   icons.ts           the dg- icons: game icons (d20, vial), the spell icon roles
                      (dg-concentration, dg-damage-fire, dg-school-evocation...)
   ui/                React
@@ -65,9 +75,32 @@ src/obsidian/        the plugin
                      (ui/currency-accounts.tsx), the purse scoped to it, and its history as
                      a list, a summary or a graph (ui/currency-graph.tsx). Buying is the item
                      picker's Shop toggle (builder/sections/collections.tsx)
+  ui/browser/open-content-browser.ts  the one way into the content browser, a placeholder
+                     until it is built: every "open in browser" goes through it
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position
+  ui/content-management/  the content manager's main screen
+                     (docs/specs/content-management-main-screen-spec.md): three read-only section cards
+                     sharing the height (layout.ts), rows read from the catalog (model.ts), each
+                     Edit pushing that section's screen in place. Hosted by a modal over the
+                     settings (content-management-modal.ts), by a character's sources.5e, and by
+                     the builder's Sources tab, where every pushed screen is a layer in the
+                     sidebar instead, its trail the breadcrumbs (pushed.tsx: each screen says
+                     what it pushes, and Pushed draws it in place or as a sheet).
+                     Sourcebooks' Edit screen is its own (SourcebooksScreen.tsx, the rules in
+                     sourcebooks.ts; docs/specs/content-management-sourcebooks-spec.md); the
+                     held book's card is ui/sourcebook-card.tsx, standalone for reuse. So is
+                     Patches' (PatchesScreen.tsx and PatchDetailScreen.tsx, the rules in
+                     patches.ts, whose toScreenOrder is the one top-wins/apply-order flip;
+                     docs/specs/content-management-patches-spec.md); its file operations are
+                     obsidian/patch-files.ts, its review and Send as PR placeholders
+                     ui/browser/patch-actions.ts. So is Sources' (SourcesScreen.tsx, which owns
+                     the stack of SourceDetailScreen, LocationDetailScreen, AddSourceScreen and
+                     VersionPicker, and CreateSourceScreen, whose rules are
+                     core/sources/new-source.ts; the rules in sources.ts, the list's edits in
+                     core/sources/source-list.ts; docs/specs/content-management-sources-spec.md);
+                     what it asks of Obsidian is obsidian/source-actions.ts
   ui/builder/        the builder, for both layouts: sections, picker, change confirmation,
                      session and drafts, the feature flags, the registry that lists sections
   ui/builder/reorder/  dragging levels: the pure state machine, the list, the fold override
@@ -77,7 +110,8 @@ src/cli/validate.ts  the validation CLI
 src/node/            filesystem source loading, for the CLI and tests only
 content/core/        kinds and stat paths, bundled into the plugin at build time
 content/srd/         a small hand-converted SRD slice for tests and the CLI; not a default source
-                     (the plugin loads the full SRD repos, see DEFAULT_SOURCES in settings.ts)
+                     (the plugin loads the full SRD repos, see DEFAULT_LOCATIONS in settings.ts).
+                     Each is a source: a dragonglass.json manifest beside its content/
 vault/               local test vault, git-ignored (see docs/development.md)
 docs/specs/          the three specs named above
 ```
@@ -170,7 +204,8 @@ sections exist and what each says about itself — and nothing about how they ar
 `NarrowBuilder` scrolls them under the rail; `desktop/DesktopBuilder` sets them out as tabs with a
 reading sidebar. Levels and Planned are one section, the Progression list. Shared code never imports `narrow/scroller` or
 `rail`. Two known exceptions: the picker still uses narrow's `hold` and sheet host (which the desktop
-docks in its sidebar), and `sections/sources.tsx` imports `obsidian`. The seams that differ are:
+docks in its sidebar), and the Sources section is the content manager (`content-management/character.tsx`),
+which imports `obsidian`. The seams that differ are:
 
 - **`builder/nav.tsx`**: register a card, jump to a card. The narrow scroller and the desktop tab shell
   each answer it, so Review's "go to this choice" works in both.
@@ -377,6 +412,16 @@ code: nothing else knows a gold piece is a hundred copper.
 namespaced by its owning element (`srd:barbarian:rage:rages`). Pool targets in the event
 log are `slots.<n>`, `pact`, `hitDice.<die>`, or `resources.<key>`; `bucketOf` and
 `canonicalPoolKey` in `fold.ts` normalise them.
+
+**Patches are an overlay inside the index build** (`docs/patches.md`). A `.5epatch` changes
+entities by id, never by source. `ContentIndex` applies the enabled patches once per configuration
+(memoised by the sources' keys and pins and the layers' hashes, `overlay-cache.ts`): after
+first-wins shadowing, before kinds, aliases and tags are indexed, shipped patches in load and
+manifest order and then local ones. Nothing downstream knows patches exist — the resolver never
+applies one — so a patch never needs a code path of its own. A source is identified by its
+`SourceKey` (`${type}:${location}#${manifest id}`), never its folder, and shown by its manifest
+`name`. Which sources and patches are in force for a vault or a character is
+`effectiveSources` (`core/sources/scope.ts`), the one place the layering lives.
 
 **Writes are debounced and batched.** `store.update` stages a file and schedules a flush;
 `store.updateMany` stages several so a level-up writes them together. Serialisation

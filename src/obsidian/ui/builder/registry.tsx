@@ -9,7 +9,7 @@ import { type ReactNode } from "react";
 import type { ResolvedCharacter } from "../../../core/resolver/resolved";
 import { isEquipmentChoice } from "../../../core/starting-equipment";
 import type { CharacterStore } from "../../character-store";
-import { SourcesPanel } from "./sections/sources";
+import { CharacterContentManagement } from "../content-management/character";
 import { ProgressionBrowser } from "./sections/browse";
 import type { BuilderFeatures } from "./features";
 import { BUILDER_ICONS } from "./model";
@@ -85,7 +85,8 @@ export function builderSections(
 
   if (features.browse)
     sections.push({ id: "browse", label: "Browse", body: <ProgressionBrowser store={store} /> });
-  if (features.sources) sections.push({ id: "sources", label: "Sources", body: <SourcesPanel store={store} /> });
+  // The content manager's overview; its Edit screens, and what they push, open in the sidebar.
+  if (features.sources) sections.push({ id: "sources", label: "Sources", body: <CharacterContentManagement store={store} inSheets /> });
 
   return sections.map((section) => ({ ...section, icon: BUILDER_ICONS[section.id] ?? "circle" }));
 }

@@ -21,7 +21,7 @@ const FIXTURES = join(__dirname, "fixtures");
 const AT = "2026-01-01T00:00:00.000Z";
 const NOTES = { "Hall description": "A low hall of **black stone**, warmed by one forge.\n\n![[Hall description]]" };
 
-const run = (character: string, pins?: Record<string, string | { ref: string; dir?: string }>): Promise<ExportDocument> =>
+const run = (character: string, pins?: Record<string, string | { ref: string; dir?: string; key?: string }>): Promise<ExportDocument> =>
   exportFromDisk({
     characterDir: join(FIXTURES, "characters", character),
     sourceDirs: [join(CONTENT_ROOT, "srd")],
@@ -95,6 +95,14 @@ describe("what the export contains", () => {
     const atRoot = await run("paladin-3", { srd: "v1.2.0" });
     expect(atRoot.envelope.sources[0]).not.toHaveProperty("dir");
     expect(validateExport(clone(atRoot)).ok).toBe(true);
+  });
+
+  it("carries the source key when the location is portable, and leaves it out otherwise", async () => {
+    const keyed = await run("paladin-3", { srd: { ref: "v1.2.0", key: "github:apollo-xiv/dragonglass-source-5e-all#srd", dir: "srd" } });
+    expect(keyed.envelope.sources[0]).toMatchObject({ id: "srd", key: "github:apollo-xiv/dragonglass-source-5e-all#srd", ref: "v1.2.0", dir: "srd" });
+    expect(validateExport(clone(keyed)).ok).toBe(true);
+    const local = await run("paladin-3");
+    expect(local.envelope.sources[0]).not.toHaveProperty("key");
   });
 
   it("uses the sheet's id, not the folder name", async () => {
@@ -572,7 +580,7 @@ describe("validateExport", () => {
 
   it("accepts a later minor version and fields it does not know", async () => {
     const doc = clone(await base()) as ExportDocument & { extra?: number };
-    doc.envelope.schemaVersion = "2.7";
+    doc.envelope.schemaVersion = "2.9";
     doc.extra = 1;
     expect(validateExport(doc).ok).toBe(true);
   });

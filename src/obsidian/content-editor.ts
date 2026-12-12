@@ -9,9 +9,13 @@
  * file doesn't exist yet).
  */
 
-import type { Element, SourceRef } from "../core/types";
-import type { SourceManager } from "./sources";
+import type { Element, LocationRef, SourceEntry } from "../core/types";
+import { sourceKey, type NewSourcebook } from "../core/sources";
+import type { SourceManager, SourceTarget } from "./sources";
 import { isWritableSource } from "./sources";
+
+/** What the writers need of a source: where it is. Paths are relative to its discovered folder. */
+export type WriteTarget = Pick<SourceTarget, "location" | "dir"> & { name?: string };
 
 /** The file a new element of this kind lands in, absent an origin to keep. */
 export function defaultFileFor(kind: string): string {
@@ -25,7 +29,7 @@ function idOf(raw: unknown): string | undefined {
     : undefined;
 }
 
-async function readJsonFile(sources: SourceManager, ref: SourceRef, file: string): Promise<unknown> {
+async function readJsonFile(sources: SourceManager, ref: WriteTarget, file: string): Promise<unknown> {
   if (!(await sources.fileExists(ref, file))) return undefined;
   const text = await sources.readFile(ref, file);
   try {
@@ -35,7 +39,7 @@ async function readJsonFile(sources: SourceManager, ref: SourceRef, file: string
   }
 }
 
-async function writeJsonFile(sources: SourceManager, ref: SourceRef, file: string, data: unknown): Promise<void> {
+async function writeJsonFile(sources: SourceManager, ref: WriteTarget, file: string, data: unknown): Promise<void> {
   await sources.writeFile(ref, file, `${JSON.stringify(data, null, 2)}\n`);
 }
 
@@ -46,11 +50,11 @@ async function writeJsonFile(sources: SourceManager, ref: SourceRef, file: strin
  */
 export async function upsertElement(
   sources: SourceManager,
-  ref: SourceRef,
+  ref: WriteTarget,
   element: Element,
   options: { file?: string; previousId?: string } = {},
 ): Promise<{ file: string }> {
-  if (!isWritableSource(ref)) throw new Error(`"${ref.id}" is read-only; only a vault folder or a local path source can be edited`);
+  if (!isWritableSource(ref.location)) throw new Error(`"${ref.name ?? ref.location.location}" is read-only; only a vault folder or a local path source can be edited`);
   const file = options.file ?? defaultFileFor(element.kind);
   const matchId = options.previousId ?? element.id;
   const existing = await readJsonFile(sources, ref, file);
@@ -70,8 +74,8 @@ export async function upsertElement(
 }
 
 /** Removes one element from a writable source's file by id. */
-export async function removeElement(sources: SourceManager, ref: SourceRef, id: string, file: string): Promise<void> {
-  if (!isWritableSource(ref)) throw new Error(`"${ref.id}" is read-only; only a vault folder or a local path source can be edited`);
+export async function removeElement(sources: SourceManager, ref: WriteTarget, id: string, file: string): Promise<void> {
+  if (!isWritableSource(ref.location)) throw new Error(`"${ref.name ?? ref.location.location}" is read-only; only a vault folder or a local path source can be edited`);
   const existing = await readJsonFile(sources, ref, file);
   if (existing === undefined) return;
   if (Array.isArray(existing)) {
@@ -83,17 +87,30 @@ export async function removeElement(sources: SourceManager, ref: SourceRef, id: 
 
 export interface NewSourceInput {
   type: "vault" | "path";
+  /** The new source's own folder; it becomes a location of its own, with the source at its root. */
   location: string;
   id: string;
   name?: string;
   description?: string;
+  /** The source's first sourcebook, which takes its id; absent for a source with no book. */
+  book?: NewSourcebook;
 }
 
-/** Scaffolds `source.json` and an empty `content/` folder for a brand-new source. */
-export async function createSource(sources: SourceManager, input: NewSourceInput): Promise<SourceRef> {
-  await sources.createSource(
-    { type: input.type, location: input.location, id: input.id, name: input.name, enabled: true },
-    { id: input.id, name: input.name, description: input.description },
-  );
-  return { id: input.id, type: input.type, location: input.location, name: input.name, enabled: true };
+export interface CreatedSource {
+  location: LocationRef;
+  entry: SourceEntry;
+  target: SourceTarget;
+}
+
+/** Scaffolds `dragonglass.json`, an empty `content/` folder and any first sourcebook for a brand-new source, as a location of its own. */
+export async function createSource(sources: SourceManager, input: NewSourceInput): Promise<CreatedSource> {
+  const location: LocationRef = { type: input.type, location: input.location };
+  await sources.createSource({ location, dir: "" }, { id: input.id, name: input.name, description: input.description, book: input.book });
+  const key = sourceKey(location, input.id);
+  const name = input.name ?? input.id;
+  return {
+    location,
+    entry: { source: key, enabled: true, found: { dir: "", name } },
+    target: { key, location, dir: "", sourceId: input.id, name },
+  };
 }

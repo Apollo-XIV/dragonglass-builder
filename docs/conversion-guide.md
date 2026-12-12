@@ -133,6 +133,12 @@ Operations: `add`, `multiply`, `set`, `min` (a floor), `max` (a ceiling), `advan
 `disadvantage`, `include` (add to a set), `proficiency` (`half`/`proficient`/`expertise`),
 and `base`.
 
+**Every modifier carries a `key`**, `${target}.${op}`, with `.2`, `.3` for a repeat in the same
+list: `{ "key": "speed.walk.add", "target": "speed.walk", "op": "add", "value": 10 }`. It is how a
+patch names that modifier, so it is derived from what the modifier *is*, never its value, and the
+validator requires it. Equipment lines carry one too. `docs/schema.md`, **Part keys**, has the rule;
+the one-line snippets in this guide leave it out, the worked examples don't.
+
 **"Your speed is doubled" is `multiply`.** It applies after the bonuses and before the
 floor and ceiling, and rounds down. Use it only where the rule really is a multiple —
 a flat increase is `add`.
@@ -356,10 +362,10 @@ left as text.
   "effects": [{
     "id": "raging", "name": "Raging", "duration": "1 minute",
     "modifiers": [
-      { "target": "checks.str", "op": "advantage" },
-      { "target": "saves.str", "op": "advantage" },
-      { "target": "damage.weapon.melee.str", "op": "add", "value": "@table(barbarian, rage-damage)" },
-      { "target": "resistances", "op": "include", "value": ["bludgeoning", "piercing", "slashing"] }
+      { "key": "checks.str.advantage", "target": "checks.str", "op": "advantage" },
+      { "key": "saves.str.advantage", "target": "saves.str", "op": "advantage" },
+      { "key": "damage.weapon.melee.str.add", "target": "damage.weapon.melee.str", "op": "add", "value": "@table(barbarian, rage-damage)" },
+      { "key": "resistances.include", "target": "resistances", "op": "include", "value": ["bludgeoning", "piercing", "slashing"] }
     ],
     "notes": "Can't cast spells or concentrate on them while raging."
   }]
@@ -385,14 +391,14 @@ A Mystic-style variable cost is `{ "psi": { "min": 2, "max": 7 } }`.
 
 ```json
 "modifiers": [
-  { "target": "saves.all", "op": "advantage", "when": { "text": "against poison", "context": "poison" } },
-  { "target": "resistances", "op": "include", "value": ["poison"] }
+  { "key": "saves.all.advantage", "target": "saves.all", "op": "advantage", "when": { "text": "against poison", "context": "poison" } },
+  { "key": "resistances.include", "target": "resistances", "op": "include", "value": ["poison"] }
 ]
 ```
 
 ```json
 "modifiers": [
-  { "target": "skills.history", "op": "proficiency", "value": "expertise",
+  { "key": "skills.history.proficiency", "target": "skills.history", "op": "proficiency", "value": "expertise",
     "when": { "text": "on History checks related to the origin of stonework", "context": "stonecunning" } }
 ]
 ```
@@ -441,16 +447,63 @@ player reads it and applies it.
 
 ```
 my-source/
-  source.json          # { "id": "...", "name": "...", "sourcebooks": ["..."] }
+  dragonglass.json     # the manifest: format, id, name, sourcebooks, shipped patches
   content/
     sourcebook.json    # the sourcebook element: abbreviation, version, license, attribution
     species/…          # folder structure under content/ is free
     classes/…
+  patches/             # optional: shipped .5epatch files, maintained by hand
 ```
 
-A repository may hold several sources, one directory each (`srd/`, `srd24/`), every one with its
-own `source.json` and `content/`. The user adds each as its own source with the **folder in the
-repository** set to that directory (`dir` on its source entry); the repository, pin and token are the same.
+**The manifest is `dragonglass.json`** (it replaced `source.json`, and there is no fallback to the
+old name):
+
+```json
+{
+  "format": "dragonglass-source",
+  "schemaVersion": 2,
+  "id": "srd",
+  "name": "System Reference Document 5.1",
+  "description": "The 2014 SRD, converted.",
+  "sourcebooks": ["srd"],
+  "patches": [
+    { "file": "patches/errata.5epatch", "name": "Errata", "locked": true }
+  ]
+}
+```
+
+- `format` must be `dragonglass-source`. A `dragonglass.json` without it is ignored with a warning,
+  so another project's file of the same name is never mistaken for a source.
+- `schemaVersion` is `2`. Another version is read anyway, with a warning.
+- `id` is the source's **identity**: it may not contain `#` or `/`, and a manifest without one is
+  refused. `name` is what the plugin shows everywhere (absent, the id is shown, with a warning).
+  `description` is optional.
+- `sourcebooks` lists the sourcebook element ids the source provides, for display before loading.
+- `patches` lists the patches the source ships, in apply order: `file`, `name`, and optionally
+  `description`, `default`, `locked` and `group`. `docs/patches.md` defines them.
+- `content/` is optional. A source with only patches is a valid patch pack.
+
+**A location may hold several sources, and they are found, not configured.** The user adds a
+location (a GitHub repo, a vault folder, a local path, a zip) and the plugin runs discovery over it:
+every folder holding a `dragonglass.json` is a source, and claims its whole subtree, so a manifest
+nested inside another source's folder is ignored with a warning. Folders starting with `.` and
+`node_modules` are skipped, and manifests are looked for at most six folders deep. A repository with
+`srd/` and `srd24/`, each with its own manifest and `content/`, offers both from its URL alone, with
+one pin and one login for the location; nobody types a folder. Two manifests in one location with
+the same `id` can't both be sources: the second is ignored with a warning.
+
+A source is identified by its location and manifest id (`github:owner/repo#srd`), never its folder,
+so moving a source to another folder in its repo loses nobody's settings. **Keep the `id` stable**:
+changing it makes it a different source, and every toggle and character that named the old one
+loses it.
+
+**Shipped patches live in `patches/` and are maintained by hand.** The converter regenerates
+`content/` and the manifest, but never writes into `patches/` or deletes it. When it regenerates the
+manifest it carries the existing `patches` list over, adds an entry (on by default) for a new file
+in `patches/`, and drops an entry whose file is gone. That is what lets a human fix to converted
+content survive the next conversion: write it as an op against the entity id, with a `base`, and if
+the upstream text it fixed changes, validation reports it stale for review instead of the fix being
+silently lost. Validate with the patches applied (section 13).
 
 Every `.json` file under `content/` is loaded. A file holds one element or an array of
 them. Group however you like; the loader does not care.
@@ -472,7 +525,11 @@ loaded sourcebook in one place; it can only do that if you fill the field in.
 
 Before you call a conversion done:
 
-- [ ] `npm run validate -- <source-dir> --strict` passes.
+- [ ] `npm run validate -- <source-dir> --strict` passes. It finds every source under the directory
+      and applies their shipped patches: an `orphan-op` there is an error, and a `stale-op` is for a
+      human to review (`docs/patches.md`, **Checking a patch**).
+- [ ] Every modifier and equipment line has its `key`, derived from what names it
+      (`docs/schema.md`, **Part keys**).
 - [ ] Every element's `source` is the sourcebook's id.
 - [ ] Every grant and choice id resolves (the validator checks this).
 - [ ] Choice points carry a class-named tag, and every option carries it too.

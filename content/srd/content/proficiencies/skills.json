@@ -11,6 +11,7 @@
     "text": "Proficiency in the Acrobatics skill.",
     "modifiers": [
       {
+        "key": "skills.acrobatics.proficiency",
         "target": "skills.acrobatics",
         "op": "proficiency",
         "value": "proficient"
@@ -29,6 +30,7 @@
     "text": "Proficiency in the Animal Handling skill.",
     "modifiers": [
       {
+        "key": "skills.animal-handling.proficiency",
         "target": "skills.animal-handling",
         "op": "proficiency",
         "value": "proficient"
@@ -47,6 +49,7 @@
     "text": "Proficiency in the Arcana skill.",
     "modifiers": [
       {
+        "key": "skills.arcana.proficiency",
         "target": "skills.arcana",
         "op": "proficiency",
         "value": "proficient"
@@ -65,6 +68,7 @@
     "text": "Proficiency in the Athletics skill.",
     "modifiers": [
       {
+        "key": "skills.athletics.proficiency",
         "target": "skills.athletics",
         "op": "proficiency",
         "value": "proficient"
@@ -83,6 +87,7 @@
     "text": "Proficiency in the Deception skill.",
     "modifiers": [
       {
+        "key": "skills.deception.proficiency",
         "target": "skills.deception",
         "op": "proficiency",
         "value": "proficient"
@@ -101,6 +106,7 @@
     "text": "Proficiency in the History skill.",
     "modifiers": [
       {
+        "key": "skills.history.proficiency",
         "target": "skills.history",
         "op": "proficiency",
         "value": "proficient"
@@ -119,6 +125,7 @@
     "text": "Proficiency in the Insight skill.",
     "modifiers": [
       {
+        "key": "skills.insight.proficiency",
         "target": "skills.insight",
         "op": "proficiency",
         "value": "proficient"
@@ -137,6 +144,7 @@
     "text": "Proficiency in the Intimidation skill.",
     "modifiers": [
       {
+        "key": "skills.intimidation.proficiency",
         "target": "skills.intimidation",
         "op": "proficiency",
         "value": "proficient"
@@ -155,6 +163,7 @@
     "text": "Proficiency in the Investigation skill.",
     "modifiers": [
       {
+        "key": "skills.investigation.proficiency",
         "target": "skills.investigation",
         "op": "proficiency",
         "value": "proficient"
@@ -173,6 +182,7 @@
     "text": "Proficiency in the Medicine skill.",
     "modifiers": [
       {
+        "key": "skills.medicine.proficiency",
         "target": "skills.medicine",
         "op": "proficiency",
         "value": "proficient"
@@ -191,6 +201,7 @@
     "text": "Proficiency in the Nature skill.",
     "modifiers": [
       {
+        "key": "skills.nature.proficiency",
         "target": "skills.nature",
         "op": "proficiency",
         "value": "proficient"
@@ -209,6 +220,7 @@
     "text": "Proficiency in the Perception skill.",
     "modifiers": [
       {
+        "key": "skills.perception.proficiency",
         "target": "skills.perception",
         "op": "proficiency",
         "value": "proficient"
@@ -227,6 +239,7 @@
     "text": "Proficiency in the Performance skill.",
     "modifiers": [
       {
+        "key": "skills.performance.proficiency",
         "target": "skills.performance",
         "op": "proficiency",
         "value": "proficient"
@@ -245,6 +258,7 @@
     "text": "Proficiency in the Persuasion skill.",
     "modifiers": [
       {
+        "key": "skills.persuasion.proficiency",
         "target": "skills.persuasion",
         "op": "proficiency",
         "value": "proficient"
@@ -263,6 +277,7 @@
     "text": "Proficiency in the Religion skill.",
     "modifiers": [
       {
+        "key": "skills.religion.proficiency",
         "target": "skills.religion",
         "op": "proficiency",
         "value": "proficient"
@@ -281,6 +296,7 @@
     "text": "Proficiency in the Sleight of Hand skill.",
     "modifiers": [
       {
+        "key": "skills.sleight-of-hand.proficiency",
         "target": "skills.sleight-of-hand",
         "op": "proficiency",
         "value": "proficient"
@@ -299,6 +315,7 @@
     "text": "Proficiency in the Stealth skill.",
     "modifiers": [
       {
+        "key": "skills.stealth.proficiency",
         "target": "skills.stealth",
         "op": "proficiency",
         "value": "proficient"
@@ -317,6 +334,7 @@
     "text": "Proficiency in the Survival skill.",
     "modifiers": [
       {
+        "key": "skills.survival.proficiency",
         "target": "skills.survival",
         "op": "proficiency",
         "value": "proficient"
