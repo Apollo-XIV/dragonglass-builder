@@ -135,14 +135,10 @@ export const RULESETS = ["2014", "2024"] as const;
  * content underneath it. Moving to a newer conversion is a pin edit in settings. They are only
  * seeded when no settings have been saved (or old-shape settings were reset), so removing
  * them sticks.
- *
- * TODO(sources-rework §10): these pins predate `dragonglass.json`. Move them to the first tags
- * of the regenerated output repos once Alix has published them; until then discovery finds no
- * manifest at 0.4.0 and both sources load as errors.
  */
 export const DEFAULT_LOCATIONS: readonly LocationRef[] = [
-  { type: "github", location: "Apollo-XIV/dragonglass-source-5e-srd-5.1", pin: "0.4.0" },
-  { type: "github", location: "Apollo-XIV/dragonglass-source-5e-srd-5.2", pin: "0.4.0" },
+  { type: "github", location: "Apollo-XIV/dragonglass-source-5e-srd-5.1", pin: "0.5.0" },
+  { type: "github", location: "Apollo-XIV/dragonglass-source-5e-srd-5.2", pin: "0.5.0" },
 ];
 
 /** The one source in each default location, by its manifest id, enabled. */
