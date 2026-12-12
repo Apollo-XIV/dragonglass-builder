@@ -5,8 +5,9 @@
  * in place, and an import/export menu in the corner.
  *
  * The screen never assumes where it is. Its host supplies the container (a modal over the
- * settings for the vault, the `sources.5e` view for a character) and the scope; the screen
- * fills whatever height it is given.
+ * settings for the vault, the `sources.5e` view or the builder's Sources tab for a character)
+ * and the scope; the screen fills whatever height it is given. In the builder the Edit screens
+ * open in the sidebar instead of in place (`inSheets`, `pushed.tsx`).
  */
 
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -19,8 +20,8 @@ import { ConfirmModal } from "../../modals/confirm";
 import { profileOf, profileStatus, saveProfile, type ProfileStatus } from "../../profile-io";
 import { Icon } from "../components";
 import { usePlugin } from "../context";
-import { useShell } from "../narrow/platform";
 import { shareHeights } from "./layout";
+import { InSheetsContext, Pushed } from "./pushed";
 import { AnchoredMenu, Badge, useCatalogVersion } from "./parts";
 import { SourcebooksScreen, type AllowListAccess } from "./SourcebooksScreen";
 import { PatchesScreen, type PatchConfigAccess } from "./PatchesScreen";
@@ -63,6 +64,8 @@ export interface ContentManagementProps {
   profileName: string;
   /** The profile this scope was last imported from. */
   imported?: ImportedProfile;
+  /** Open each Edit screen, and what it pushes, as a sheet: in the builder, its sidebar. */
+  inSheets?: boolean;
 }
 
 const TITLES: Record<SectionId, string> = {
@@ -71,17 +74,20 @@ const TITLES: Record<SectionId, string> = {
   sources: "Sources",
 };
 
+/** An Edit screen's name in the sidebar's trail. */
+const SCREEN_TITLES: Record<SectionId, string> = {
+  sourcebooks: "Sourcebooks",
+  patches: "Patches",
+  sources: "Sources",
+};
+
 export function ContentManagement(props: ContentManagementProps): ReactNode {
   const [editing, setEditing] = useState<SectionId>();
-  const shell = useShell();
   const { plugin, app } = usePlugin();
   const access = useAllowListAccess(plugin, props.scope, props.character);
   const patchAccess = usePatchAccess(plugin, props.scope, props.character);
   const sourceAccess = useSourceAccess(plugin, props.scope, props.character);
   const { character } = props;
-
-  // A pushed Edit screen is one step back, on a phone's back button as well as the arrow.
-  useEffect(() => (editing ? shell.claimBack(() => setEditing(undefined)) : undefined), [editing, shell]);
 
   const reset = character
     ? async (section: SectionId) => {
@@ -96,44 +102,52 @@ export function ContentManagement(props: ContentManagementProps): ReactNode {
     : undefined;
   const canReset = (section: SectionId) => (reset && overrides(character?.file, section) ? () => void reset(section) : undefined);
 
-  if (editing === "sourcebooks")
-    return (
-      <SourcebooksScreen
-        scope={props.scope}
-        subtitle={props.subtitle}
-        access={access}
-        {...(character ? { character: { name: character.name, ...(character.usage ? { usage: character.usage } : {}) } } : {})}
-        onBack={() => setEditing(undefined)}
-        onReset={canReset("sourcebooks")}
-      />
-    );
+  const screen = (section: SectionId): ReactNode => {
+    switch (section) {
+      case "sourcebooks":
+        return (
+          <SourcebooksScreen
+            scope={props.scope}
+            subtitle={props.subtitle}
+            access={access}
+            {...(character ? { character: { name: character.name, ...(character.usage ? { usage: character.usage } : {}) } } : {})}
+            onBack={() => setEditing(undefined)}
+            onReset={canReset("sourcebooks")}
+          />
+        );
+      case "patches":
+        return (
+          <PatchesScreen
+            scope={props.scope}
+            subtitle={props.subtitle}
+            access={patchAccess}
+            {...(character ? { character: { name: character.name } } : {})}
+            onBack={() => setEditing(undefined)}
+            onReset={canReset("patches")}
+          />
+        );
+      case "sources":
+        return (
+          <SourcesScreen
+            scope={props.scope}
+            subtitle={props.subtitle}
+            access={sourceAccess}
+            patchAccess={patchAccess}
+            {...(character ? { character: { name: character.name } } : {})}
+            onBack={() => setEditing(undefined)}
+            onReset={canReset("sources")}
+          />
+        );
+    }
+  };
 
-  if (editing === "patches")
-    return (
-      <PatchesScreen
-        scope={props.scope}
-        subtitle={props.subtitle}
-        access={patchAccess}
-        {...(character ? { character: { name: character.name } } : {})}
-        onBack={() => setEditing(undefined)}
-        onReset={canReset("patches")}
-      />
-    );
-
-  if (editing === "sources")
-    return (
-      <SourcesScreen
-        scope={props.scope}
-        subtitle={props.subtitle}
-        access={sourceAccess}
-        patchAccess={patchAccess}
-        {...(character ? { character: { name: character.name } } : {})}
-        onBack={() => setEditing(undefined)}
-        onReset={canReset("sources")}
-      />
-    );
-
-  return <Overview {...props} access={access} canReset={canReset} onEdit={setEditing} />;
+  return (
+    <InSheetsContext.Provider value={!!props.inSheets}>
+      <Pushed screens={editing ? [{ key: editing, title: SCREEN_TITLES[editing], render: () => screen(editing) }] : []} onPop={() => setEditing(undefined)}>
+        <Overview {...props} access={access} canReset={canReset} onEdit={setEditing} />
+      </Pushed>
+    </InSheetsContext.Provider>
+  );
 }
 
 /**

@@ -84,7 +84,10 @@ src/obsidian/        the plugin
                      (docs/specs/content-management-main-screen-spec.md): three read-only section cards
                      sharing the height (layout.ts), rows read from the catalog (model.ts), each
                      Edit pushing that section's screen in place. Hosted by a modal over the
-                     settings (content-management-modal.ts) and by a character's sources.5e.
+                     settings (content-management-modal.ts), by a character's sources.5e, and by
+                     the builder's Sources tab, where every pushed screen is a layer in the
+                     sidebar instead, its trail the breadcrumbs (pushed.tsx: each screen says
+                     what it pushes, and Pushed draws it in place or as a sheet).
                      Sourcebooks' Edit screen is its own (SourcebooksScreen.tsx, the rules in
                      sourcebooks.ts; docs/specs/content-management-sourcebooks-spec.md); the
                      held book's card is ui/sourcebook-card.tsx, standalone for reuse. So is
@@ -201,7 +204,8 @@ sections exist and what each says about itself — and nothing about how they ar
 `NarrowBuilder` scrolls them under the rail; `desktop/DesktopBuilder` sets them out as tabs with a
 reading sidebar. Levels and Planned are one section, the Progression list. Shared code never imports `narrow/scroller` or
 `rail`. Two known exceptions: the picker still uses narrow's `hold` and sheet host (which the desktop
-docks in its sidebar), and `sections/sources.tsx` imports `obsidian`. The seams that differ are:
+docks in its sidebar), and the Sources section is the content manager (`content-management/character.tsx`),
+which imports `obsidian`. The seams that differ are:
 
 - **`builder/nav.tsx`**: register a card, jump to a card. The narrow scroller and the desktop tab shell
   each answer it, so Review's "go to this choice" works in both.

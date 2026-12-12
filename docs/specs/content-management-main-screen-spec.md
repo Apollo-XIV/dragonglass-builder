@@ -20,6 +20,11 @@ screen itself never assumes it's in a sheet; the host supplies the container.
   browser (bottom sheet over settings, or a page, whichever the theme browser does).
 - **Per-character:** opened by tapping the sources file in the character folder. It fills the
   page/tab (no sheet).
+- **The builder's Sources tab** (as built): the same per-character screen, filling the tab. Each
+  Edit screen, and every screen it pushes in turn, opens as a layer in the builder's sidebar
+  rather than in place, so the overview stays beside it and the sidebar's trail ("Sources › System
+  Reference Document 5.1 › its location") is the way back; the screens' own back arrows are
+  hidden there. Leaving the tab closes them (`pushed.tsx`).
 
 Contents:
 

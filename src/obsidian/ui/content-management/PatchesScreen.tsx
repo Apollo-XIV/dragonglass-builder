@@ -25,6 +25,7 @@ import { useShell } from "../narrow/platform";
 import { sinceLabel } from "./model";
 import { changeRows, PatchChangeList } from "./patch-changes";
 import { PatchDetailScreen } from "./PatchDetailScreen";
+import { Pushed, type PushedScreen } from "./pushed";
 import { AnchoredMenu, Badge, CheckMark, CollapsibleGroup, OverrideDot, ReadOnlyLock, moveItem, ReorderableRow, Tag, Transient, useCatalogVersion, useDragOrder, useWiderThan } from "./parts";
 import { editsLabel, fileName, moveInScreen, patchesView, type LocalFileInfo, type LocalRow, type ShippedGroup, type ShippedItem, type ShippedOption } from "./patches";
 
@@ -94,23 +95,27 @@ export function PatchesScreen({ scope, subtitle, access, character, onBack, back
     ...(plugin.settings.defaultPatch ? { defaultPatch: plugin.settings.defaultPatch } : {}),
   });
 
-  // The detail screen is one step back, on a phone's back button as well as its arrow.
-  useEffect(() => (detail ? shell.claimBack(() => setDetail(undefined)) : undefined), [detail, shell]);
-
   const detailRow = detail ? view.local.find((r) => r.id === detail) : undefined;
-  if (detail && detailRow)
-    return (
-      <PatchDetailScreen
-        scope={scope}
-        row={detailRow}
-        file={files.get(detailRow.path)}
-        view={view}
-        access={access}
-        character={character}
-        onChanged={() => redraw((n) => n + 1)}
-        onBack={() => setDetail(undefined)}
-      />
-    );
+  const pushed: PushedScreen[] = detailRow
+    ? [
+        {
+          key: detailRow.id,
+          title: detailRow.name,
+          render: () => (
+            <PatchDetailScreen
+              scope={scope}
+              row={detailRow}
+              file={files.get(detailRow.path)}
+              view={view}
+              access={access}
+              character={character}
+              onChanged={() => redraw((n) => n + 1)}
+              onBack={() => setDetail(undefined)}
+            />
+          ),
+        },
+      ]
+    : [];
 
   const newPatch = async () => {
     setMenu(false);
@@ -177,140 +182,142 @@ export function PatchesScreen({ scope, subtitle, access, character, onBack, back
   };
 
   return (
-    <div className="dg-cm dg-cm-patches" data-screen="patches" ref={root}>
-      <header className="dg-cm-head">
-        <button className="dg-cm-back dg-cm-icon-button" aria-label={`Back to ${backTo}`} onClick={onBack}>
-          <Icon name="chevron-left" />
-        </button>
-        <div className="dg-cm-titles">
-          <h2 className="dg-cm-title">Patches</h2>
-          <p className="dg-cm-subtitle dg-cm-books-sub">
-            <em>{subtitle}</em> · {view.yoursOn} of {view.local.length} of yours on
-          </p>
-        </div>
-        <div className="dg-cm-card-tools">
-          {view.stale > 0 && <Badge state="stale" icon="dg-status-stale" count={view.stale} label={`${editsLabel(view.stale)} out of date`} />}
-          {view.orphan > 0 && <Badge state="orphan" icon="dg-status-orphan" count={view.orphan} label={`${editsLabel(view.orphan)} pointing at nothing`} />}
-          {onReset && (
-            <button className="dg-cm-reset dg-cm-icon-button" aria-label="Reset patches to the vault's settings" onClick={onReset}>
-              <Icon name="dg-reset-to-vault" />
-            </button>
-          )}
-          <AnchoredMenu
-            open={menu}
-            onOpenChange={setMenu}
-            button={
-              <button className="dg-cm-add dg-cm-icon-button" aria-label="Add a patch" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>
-                <Icon name="plus" />
-              </button>
-            }
-          >
-            <button className="dg-cm-menu-item dg-cm-icon-button" role="menuitem" onClick={() => void newPatch()}>
-              <Icon name="file-plus" />
-              New empty patch
-            </button>
-            <button className="dg-cm-menu-item dg-cm-icon-button" role="menuitem" onClick={importFile}>
-              <Icon name="download" />
-              Import a .5epatch file
-            </button>
-          </AnchoredMenu>
-        </div>
-      </header>
-
-      <div className="dg-cm-edit-body dg-cm-books-body">
-        <p className="dg-cm-explainer">
-          {character && (
-            <>
-              Changes here apply to {character.name} only. Rows marked <span className="dg-cm-dot" aria-hidden="true" />
-              <span className="dg-sr-only">with a dot</span> differ from the vault.{" "}
-            </>
-          )}
-          Patches change content from your sources. When two patches change the same thing, the one higher on this screen wins.
-        </p>
-
-        <section className="dg-cm-patch-section" aria-labelledby="dg-cm-yours">
-          <header className="dg-cm-section-head">
-            <h3 className="dg-cm-section-label" id="dg-cm-yours">
-              Your patches
-            </h3>
-            {view.local.length > 1 && (
-              <button className="dg-cm-reorder dg-cm-pill" aria-pressed={reordering} onClick={() => setReordering((r) => !r)}>
-                {reordering ? "Done" : "Reorder"}
+    <Pushed screens={pushed} onPop={() => setDetail(undefined)}>
+      <div className="dg-cm dg-cm-patches" data-screen="patches" ref={root}>
+        <header className="dg-cm-head">
+          <button className="dg-cm-back dg-cm-icon-button" aria-label={`Back to ${backTo}`} onClick={onBack}>
+            <Icon name="chevron-left" />
+          </button>
+          <div className="dg-cm-titles">
+            <h2 className="dg-cm-title">Patches</h2>
+            <p className="dg-cm-subtitle dg-cm-books-sub">
+              <em>{subtitle}</em> · {view.yoursOn} of {view.local.length} of yours on
+            </p>
+          </div>
+          <div className="dg-cm-card-tools">
+            {view.stale > 0 && <Badge state="stale" icon="dg-status-stale" count={view.stale} label={`${editsLabel(view.stale)} out of date`} />}
+            {view.orphan > 0 && <Badge state="orphan" icon="dg-status-orphan" count={view.orphan} label={`${editsLabel(view.orphan)} pointing at nothing`} />}
+            {onReset && (
+              <button className="dg-cm-reset dg-cm-icon-button" aria-label="Reset patches to the vault's settings" onClick={onReset}>
+                <Icon name="dg-reset-to-vault" />
               </button>
             )}
-          </header>
-          {view.local.length === 0 ? (
-            <p className="dg-cm-empty">No patches yet. Edits you make to read-only content are saved into a patch, or tap + to start one.</p>
-          ) : (
-            <ul className="dg-cm-panel dg-cm-patch-list">
-              {view.local.map((row, i) => (
-                <li key={row.id}>
-                  <LocalPatchRow
-                    row={row}
-                    marked={!!character && row.differs}
-                    reordering={reordering}
-                    canUp={i > 0}
-                    canDown={i < view.local.length - 1}
-                    onToggle={() => access.setEnabled(row, !row.enabled)}
-                    onOpen={() => setDetail(row.id)}
-                    onMove={(delta) => move(i, delta)}
-                    onGripDown={onGripDown}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+            <AnchoredMenu
+              open={menu}
+              onOpenChange={setMenu}
+              button={
+                <button className="dg-cm-add dg-cm-icon-button" aria-label="Add a patch" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>
+                  <Icon name="plus" />
+                </button>
+              }
+            >
+              <button className="dg-cm-menu-item dg-cm-icon-button" role="menuitem" onClick={() => void newPatch()}>
+                <Icon name="file-plus" />
+                New empty patch
+              </button>
+              <button className="dg-cm-menu-item dg-cm-icon-button" role="menuitem" onClick={importFile}>
+                <Icon name="download" />
+                Import a .5epatch file
+              </button>
+            </AnchoredMenu>
+          </div>
+        </header>
 
-        {view.shipped.length > 0 && (
-          <section className="dg-cm-patch-section" aria-labelledby="dg-cm-shipped">
+        <div className="dg-cm-edit-body dg-cm-books-body">
+          <p className="dg-cm-explainer">
+            {character && (
+              <>
+                Changes here apply to {character.name} only. Rows marked <span className="dg-cm-dot" aria-hidden="true" />
+                <span className="dg-sr-only">with a dot</span> differ from the vault.{" "}
+              </>
+            )}
+            Patches change content from your sources. When two patches change the same thing, the one higher on this screen wins.
+          </p>
+
+          <section className="dg-cm-patch-section" aria-labelledby="dg-cm-yours">
             <header className="dg-cm-section-head">
-              <h3 className="dg-cm-section-label" id="dg-cm-shipped">
-                From your sources
+              <h3 className="dg-cm-section-label" id="dg-cm-yours">
+                Your patches
               </h3>
+              {view.local.length > 1 && (
+                <button className="dg-cm-reorder dg-cm-pill" aria-pressed={reordering} onClick={() => setReordering((r) => !r)}>
+                  {reordering ? "Done" : "Reorder"}
+                </button>
+              )}
             </header>
-            <p className="dg-cm-explainer">Optional rules your sources come with. Turn them on or off here; to change one, make your own patch. Yours always win over these.</p>
-            {view.shipped.map((group) => (
-              <CollapsibleGroup
-                key={group.source}
-                label={group.name}
-                count={`${group.on} on`}
-                icons={group.ruleset ? <span className="dg-cm-tag">{group.ruleset}</span> : undefined}
-                anchor={group.source}
-                open={folds[group.source] ?? true}
-                onOpenChange={(open) => setOpen(group, open)}
-              >
-                <ul className="dg-cm-panel dg-cm-rule-list">
-                  {group.items.map((item) => (
-                    <li key={item.type === "radio" ? `group:${item.group}` : item.option.id}>
-                      <ShippedPatchItem
-                        item={item}
-                        character={!!character}
-                        onSet={(option, on) => access.setShipped(option, on)}
-                        onHold={(option, anchor) => setHeld({ option, ...(anchor ? { anchor } : {}) })}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </CollapsibleGroup>
-            ))}
+            {view.local.length === 0 ? (
+              <p className="dg-cm-empty">No patches yet. Edits you make to read-only content are saved into a patch, or tap + to start one.</p>
+            ) : (
+              <ul className="dg-cm-panel dg-cm-patch-list">
+                {view.local.map((row, i) => (
+                  <li key={row.id}>
+                    <LocalPatchRow
+                      row={row}
+                      marked={!!character && row.differs}
+                      reordering={reordering}
+                      canUp={i > 0}
+                      canDown={i < view.local.length - 1}
+                      onToggle={() => access.setEnabled(row, !row.enabled)}
+                      onOpen={() => setDetail(row.id)}
+                      onMove={(delta) => move(i, delta)}
+                      onGripDown={onGripDown}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
+
+          {view.shipped.length > 0 && (
+            <section className="dg-cm-patch-section" aria-labelledby="dg-cm-shipped">
+              <header className="dg-cm-section-head">
+                <h3 className="dg-cm-section-label" id="dg-cm-shipped">
+                  From your sources
+                </h3>
+              </header>
+              <p className="dg-cm-explainer">Optional rules your sources come with. Turn them on or off here; to change one, make your own patch. Yours always win over these.</p>
+              {view.shipped.map((group) => (
+                <CollapsibleGroup
+                  key={group.source}
+                  label={group.name}
+                  count={`${group.on} on`}
+                  icons={group.ruleset ? <span className="dg-cm-tag">{group.ruleset}</span> : undefined}
+                  anchor={group.source}
+                  open={folds[group.source] ?? true}
+                  onOpenChange={(open) => setOpen(group, open)}
+                >
+                  <ul className="dg-cm-panel dg-cm-rule-list">
+                    {group.items.map((item) => (
+                      <li key={item.type === "radio" ? `group:${item.group}` : item.option.id}>
+                        <ShippedPatchItem
+                          item={item}
+                          character={!!character}
+                          onSet={(option, on) => access.setShipped(option, on)}
+                          onHold={(option, anchor) => setHeld({ option, ...(anchor ? { anchor } : {}) })}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </CollapsibleGroup>
+              ))}
+            </section>
+          )}
+
+          <p className="dg-cm-hint">Tap a patch for details · hold a source's rule to see what it changes</p>
+        </div>
+
+        {held && (
+          <RuleCard
+            scope={scope}
+            option={held.option}
+            mode={wide ? "popover" : "sheet"}
+            anchor={held.anchor}
+            doc={root.current?.ownerDocument ?? document}
+            onClose={() => setHeld(undefined)}
+          />
         )}
-
-        <p className="dg-cm-hint">Tap a patch for details · hold a source's rule to see what it changes</p>
       </div>
-
-      {held && (
-        <RuleCard
-          scope={scope}
-          option={held.option}
-          mode={wide ? "popover" : "sheet"}
-          anchor={held.anchor}
-          doc={root.current?.ownerDocument ?? document}
-          onClose={() => setHeld(undefined)}
-        />
-      )}
-    </div>
+    </Pushed>
   );
 }
 

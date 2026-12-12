@@ -370,12 +370,12 @@ Where the build had to decide something the spec leaves open, or departs from it
 15. **The phase-1 controls are gone** from the content manager at both scopes. What they held that
     belongs to the device or the plugin rather than a scope — the GitHub account, scanning for
     updates automatically, and the ruleset of a book that names none — is in the plugin's settings
-    tab, under Manage (`source-account-settings.ts`). The builder's own sources section is unchanged.
+    tab, under Manage (`source-account-settings.ts`). The builder's own sources section is now the
+    content manager too (see the main screen spec's hosts).
 16. **Creating a source.** Its rules are `core/sources/new-source.ts` (the suggested id and badge,
     what is refused, the files), written by `SourceManager.createSource` and added to the vault by
     `plugin.createVaultSource`. Taken ids are every vault source's id and every book they list. The
     folder is checked against the vault (or the disk, for a path) as it is typed, but not while
     creating, since the folder exists from the moment it is written. Saving reloads every source,
     so the form says "Creating…" until the detail screen can be opened. The builder's older
-    new-source form (`sections/sources.tsx`) is left as it was, and now writes an empty
-    `sourcebooks` too.
+    new-source form went with the rest of its sources section.

@@ -5,12 +5,11 @@
  * drawing it in place of its own body.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { LocationRef } from "../../../core/types";
 import type { GithubRef, GithubRefKind } from "../../sources";
 import { Icon } from "../components";
 import { usePlugin } from "../context";
-import { useShell } from "../narrow/platform";
 import { shortDate } from "./sources";
 
 const TABS: { kind: GithubRefKind; label: string }[] = [
@@ -21,14 +20,10 @@ const TABS: { kind: GithubRefKind; label: string }[] = [
 
 export function VersionPicker({ location, current, onPick, onBack }: { location: LocationRef; current?: string; onPick: (pin: string) => void; onBack: () => void }): ReactNode {
   const { plugin } = usePlugin();
-  const shell = useShell();
   const [kind, setKind] = useState<GithubRefKind>("releases");
   const [query, setQuery] = useState("");
   const [lists, setLists] = useState<Partial<Record<GithubRefKind, GithubRef[] | { error: string }>>>({});
 
-  const back = useRef(onBack);
-  back.current = onBack;
-  useEffect(() => shell.claimBack(() => back.current()), [shell]);
   useEffect(() => {
     if (lists[kind]) return;
     let live = true;

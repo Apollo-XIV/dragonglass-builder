@@ -3,8 +3,8 @@
  * Sources card. Two jobs, kept apart: the sources, switched on and off and put in order (what
  * is loaded, and which wins), then the locations they come from (adding, versions, sign-in,
  * removal). Tapping a source pushes its detail, a location its own, and + the add flow (and from
- * it the create flow), each in place; this screen owns that stack, so back steps out of one at a
- * time.
+ * it the create flow), each in place or in the sidebar (`pushed.tsx`); this screen owns that
+ * stack, so back steps out of one at a time.
  *
  * What a scope's switches and order are stored in is `SourceConfigAccess`, which the host
  * supplies. Everything about locations belongs to the vault and goes through the plugin; at a
@@ -20,12 +20,12 @@ import { sessionLoginToken } from "../../github-auth";
 import { signInFor } from "../../source-actions";
 import { Icon } from "../components";
 import { usePlugin } from "../context";
-import { useShell } from "../narrow/platform";
 import { AddSourceScreen } from "./AddSourceScreen";
 import { CreateSourceScreen } from "./CreateSourceScreen";
 import { LocationDetailScreen } from "./LocationDetailScreen";
 import { Badge, moveItem, OverrideDot, ReorderableRow, Tag, useCatalogVersion, useDragOrder } from "./parts";
 import { PatchesScreen, type PatchConfigAccess } from "./PatchesScreen";
+import { Pushed, type PushedScreen } from "./pushed";
 import { SourceDetailScreen } from "./SourceDetailScreen";
 import { moveKey, sourcesView, type LocationRow, type SourceRow, type SourcesView } from "./sources";
 
@@ -53,14 +53,13 @@ export interface SourcesScreenProps {
 }
 
 /** A screen pushed over the list. */
-type Pushed = { screen: "source"; key: SourceKey } | { screen: "location"; key: string } | { screen: "add" } | { screen: "create" } | { screen: "patches"; source: SourceKey };
+type Entry = { screen: "source"; key: SourceKey } | { screen: "location"; key: string } | { screen: "add" } | { screen: "create" } | { screen: "patches"; source: SourceKey };
 
 export function SourcesScreen(props: SourcesScreenProps): ReactNode {
   const { scope, character } = props;
   const { plugin } = usePlugin();
-  const shell = useShell();
   useCatalogVersion();
-  const [stack, setStack] = useState<Pushed[]>([]);
+  const [stack, setStack] = useState<Entry[]>([]);
   const [, rebuilt] = useState(0);
 
   // Who shares which entries needs the scope's index; the vault's is built on demand.
@@ -68,14 +67,9 @@ export function SourcesScreen(props: SourcesScreenProps): ReactNode {
     if (scope === "vault" && !plugin.vaultIndex) void plugin.indexFor().then(() => rebuilt((n) => n + 1));
   }, [plugin, scope]);
 
-  // Each pushed screen is one step back, on a phone's back button as well as its arrow.
-  const depth = stack.length;
-  useEffect(() => (depth ? shell.claimBack(() => setStack((s) => s.slice(0, -1))) : undefined), [depth, shell]);
-
-  const push = (next: Pushed) => setStack((s) => [...s, next]);
+  const push = (next: Entry) => setStack((s) => [...s, next]);
   const pop = () => setStack((s) => s.slice(0, -1));
   const view = useSourcesView(scope, props.access, !!character);
-  const top = stack[stack.length - 1];
   const backTo = (i: number) => {
     const under = stack[i - 1];
     if (!under) return "Sources";
@@ -84,55 +78,76 @@ export function SourcesScreen(props: SourcesScreenProps): ReactNode {
     return "Sources";
   };
 
-  if (top?.screen === "source") {
-    const row = view.rows.find((r) => r.key === top.key);
-    if (row)
-      return (
-        <SourceDetailScreen
-          scope={scope}
-          row={row}
-          view={view}
-          access={props.access}
-          character={character}
-          backTo={backTo(stack.length - 1)}
-          onBack={pop}
-          onLocation={(key) => push({ screen: "location", key })}
-          onPatches={() => push({ screen: "patches", source: row.key })}
-        />
-      );
+  /** What a pushed entry draws; nothing for a source or location that has since gone. */
+  const screenFor = (entry: Entry, i: number): PushedScreen | undefined => {
+    switch (entry.screen) {
+      case "source": {
+        const row = view.rows.find((r) => r.key === entry.key);
+        if (!row) return undefined;
+        return {
+          key: `source:${entry.key}`,
+          title: row.name,
+          render: () => (
+            <SourceDetailScreen
+              scope={scope}
+              row={row}
+              view={view}
+              access={props.access}
+              character={character}
+              backTo={backTo(i)}
+              onBack={pop}
+              onLocation={(key) => push({ screen: "location", key })}
+              onPatches={() => push({ screen: "patches", source: row.key })}
+            />
+          ),
+        };
+      }
+      case "location": {
+        const row = view.locations.find((l) => l.key === entry.key);
+        if (!row) return undefined;
+        return {
+          key: `location:${entry.key}`,
+          title: row.name,
+          render: () => (
+            <LocationDetailScreen row={row} view={view} access={props.access} character={character} backTo={backTo(i)} onBack={pop} onRemoved={() => setStack([])} />
+          ),
+        };
+      }
+      case "add":
+        return { key: "add", title: "Add a source", render: () => <AddSourceScreen onBack={pop} onAdded={() => setStack([])} onCreate={() => push({ screen: "create" })} /> };
+      case "create":
+        // A source just made replaces the add flow with its own detail, so back comes out on the list.
+        return { key: "create", title: "Create a source", render: () => <CreateSourceScreen onBack={pop} onCreated={(key) => setStack([{ screen: "source", key }])} /> };
+      case "patches":
+        return {
+          key: `patches:${entry.source}`,
+          title: "Optional rules",
+          render: () => (
+            <PatchesScreen
+              scope={scope}
+              subtitle={props.subtitle}
+              access={props.patchAccess}
+              {...(character ? { character } : {})}
+              backTo={backTo(i)}
+              focus={entry.source}
+              onBack={pop}
+            />
+          ),
+        };
+    }
+  };
+  const screens: PushedScreen[] = [];
+  for (const [i, entry] of stack.entries()) {
+    const screen = screenFor(entry, i);
+    if (!screen) break;
+    screens.push(screen);
   }
-  if (top?.screen === "location") {
-    const row = view.locations.find((l) => l.key === top.key);
-    if (row)
-      return (
-        <LocationDetailScreen
-          row={row}
-          view={view}
-          access={props.access}
-          character={character}
-          backTo={backTo(stack.length - 1)}
-          onBack={pop}
-          onRemoved={() => setStack([])}
-        />
-      );
-  }
-  if (top?.screen === "add") return <AddSourceScreen onBack={pop} onAdded={() => setStack([])} onCreate={() => push({ screen: "create" })} />;
-  // A source just made replaces the add flow with its own detail, so back comes out on the list.
-  if (top?.screen === "create") return <CreateSourceScreen onBack={pop} onCreated={(key) => setStack([{ screen: "source", key }])} />;
-  if (top?.screen === "patches")
-    return (
-      <PatchesScreen
-        scope={scope}
-        subtitle={props.subtitle}
-        access={props.patchAccess}
-        {...(character ? { character } : {})}
-        backTo={backTo(stack.length - 1)}
-        focus={top.source}
-        onBack={pop}
-      />
-    );
 
-  return <SourcesList {...props} view={view} onOpenSource={(key) => push({ screen: "source", key })} onOpenLocation={(key) => push({ screen: "location", key })} onAdd={() => push({ screen: "add" })} />;
+  return (
+    <Pushed screens={screens} onPop={(depth) => setStack((s) => s.slice(0, depth))}>
+      <SourcesList {...props} view={view} onOpenSource={(key) => push({ screen: "source", key })} onOpenLocation={(key) => push({ screen: "location", key })} onAdd={() => push({ screen: "add" })} />
+    </Pushed>
+  );
 }
 
 /** The scope's sources and locations as the screens show them, from the catalog. */

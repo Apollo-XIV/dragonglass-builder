@@ -1,6 +1,6 @@
 /**
  * Content Management at a character's scope: what tapping a character's `sources.5e` opens,
- * filling the tab.
+ * filling the tab, and the builder's Sources tab, whose Edit screens open in its sidebar.
  */
 
 import type { ReactNode } from "react";
@@ -11,7 +11,7 @@ import { usePlugin } from "../context";
 import { ContentManagement } from "./ContentManagement";
 import { resetSection } from "./model";
 
-export function CharacterContentManagement({ store }: { store: CharacterStore }): ReactNode {
+export function CharacterContentManagement({ store, inSheets }: { store: CharacterStore; inSheets?: boolean }): ReactNode {
   const { plugin } = usePlugin();
   const file = store.data.sources ?? blankSources();
   const name = store.data.sheet?.name ?? store.data.build?.name ?? store.folder.split("/").pop() ?? store.folder;
@@ -32,6 +32,7 @@ export function CharacterContentManagement({ store }: { store: CharacterStore })
       profileScope={() => ({ scope: "character", file: store.data.sources ?? blankSources(), vault: plugin.settings })}
       profileName={name}
       imported={file.importedProfile}
+      inSheets={inSheets}
     />
   );
 }

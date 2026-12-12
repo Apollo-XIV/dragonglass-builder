@@ -1,8 +1,8 @@
 /**
  * The phase-1 sources UI (W6): the catalog adapter, shipped-patch toggles through the settings
  * path and a character's override, the allow-list as a wall in the builder's pickers, the
- * content browser on the catalog, and the sources section rendering patches, groups, locked,
- * new and missing sources by their manifest names.
+ * content browser on the catalog, and the builder's sources section, which is the content
+ * manager at the character's scope.
  */
 
 import { describe, expect, it } from "vitest";
@@ -22,7 +22,7 @@ import { PluginContext, StoreContext } from "../src/obsidian/ui/context";
 import { prepare, type PickerSpec } from "../src/obsidian/ui/builder/picker";
 import { FacetPicker, offeredRows } from "../src/obsidian/ui/builder/facet-picker";
 import { ITEM_FACETS, itemRows } from "../src/obsidian/ui/builder/item-adapter";
-import { SourcesPanel } from "../src/obsidian/ui/builder/sections/sources";
+import { CharacterContentManagement } from "../src/obsidian/ui/content-management/character";
 import { editSeed, SourceBrowser } from "../src/obsidian/ui/content-browser";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 import type { SourceManager } from "../src/obsidian/sources";
@@ -277,8 +277,8 @@ function render(node: ReactNode, plugin: unknown, store?: CharacterStore): strin
 }
 
 describe("the builder's sources section", () => {
-  it("renders shipped patches, a group, a locked patch, new and missing sources, every source by its manifest name", async () => {
-    const { manager, adapter, vault, scopes, key } = await vaultWithPatches();
+  it("is the content manager's overview at the character's scope, every source by its manifest name", async () => {
+    const { manager, adapter, vault, scopes } = await vaultWithPatches();
     // A second location also offering a source with id "p": two sources, one id, two names.
     (adapter as MemoryAdapter).files.set("Q/dragonglass.json", manifest("p", { name: "Other P" }));
     (adapter as MemoryAdapter).files.set("Q/content/f.json", feat("q"));
@@ -289,7 +289,6 @@ describe("the builder's sources section", () => {
     vault.sources = [
       ...both.sources.map((e) => (e.source === "vault:Q#p" ? { ...e, enabled: true } : e)),
       { source: "vault:P#gone", enabled: true, found: { dir: "gone", name: "Gone Source", missing: true } },
-      { source: "vault:P#fresh", enabled: false, found: { dir: "fresh", name: "Fresh Source", isNew: true } },
     ];
     vault.localPatches = [{ path: "house.5epatch", enabled: true }];
     adapter.files.set("house.5epatch", JSON.stringify({ format: "dragonglass-patch", schemaVersion: 1, name: "House rules", ops: [] }));
@@ -301,18 +300,13 @@ describe("the builder's sources section", () => {
     store.data = { sources: { kind: "sources", schemaVersion: 1 } };
     store.index = index;
     const catalog = catalogFor(manager, vault, scopes, () => index, [["Characters/Ilsa", { sources: store.data.sources, index }]]);
+    const plugin = { ...(pluginWith(catalog, vault) as object), vaultIndex: index, onContentReloaded: () => () => undefined };
 
-    const html = render(createElement(SourcesPanel, { store }), pluginWith(catalog, vault), store);
-    for (const text of ["Patchy Source", "Other P", "Gone Source", "Errata", "always on", "Rest A", "Rest B", "None", "House rules", "missing", "Use the vault&#x27;s allow-list"])
+    const html = render(createElement(CharacterContentManagement, { store, inSheets: true }), plugin, store);
+    for (const text of ["Content Management", "Ilsa", "Enabled Sourcebooks", "Patches", "Sources", "Patchy Source", "Other P", "Gone Source", "house.5epatch"])
       expect(html).toContain(text);
-    expect(html).toContain('type="radio"');
-    expect(html).toMatch(/type="checkbox" disabled="" checked=""\/> Errata/);
-    expect(html).not.toContain("p-2");
-    expect(html).not.toContain("srd-2");
-    expect(key).toBe("vault:P#p");
-    // The new source is listed in the catalog as new; it is off, so the builder shows it in the diagnostics only.
-    expect(catalog.sources("vault").find((s) => s.key === "vault:P#fresh")).toMatchObject({ isNew: true, name: "Fresh Source" });
-    expect(html).toContain("<strong>Fresh Source</strong>");
+    // The overview, not an Edit screen: those open in the sidebar.
+    expect(html).toContain('data-screen="overview"');
   });
 });
 

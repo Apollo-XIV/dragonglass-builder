@@ -12639,6 +12639,48 @@ body.dg-pane-resizing * {
   overflow-y: auto;
 }
 
+/* The builder's Sources tab is the overview, filling the tab, whose body is already padded. */
+.dg-b-section[data-section="sources"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dg-b-section[data-section="sources"] > .dg-cm {
+  padding: 0;
+}
+
+/* In the builder the screen sits on a box, the tab's body or the sidebar, not on the page, so
+ * its cards and panels are a rung up: what is a box elsewhere is a tile here. */
+.dg-b-section > .dg-cm,
+.dg-dock-body > .dg-cm {
+  --d-surface: color-mix(in srgb, var(--background-secondary) 86%, var(--text-normal));
+  --d-tile: color-mix(in srgb, var(--background-secondary) 78%, var(--text-normal));
+  --d-tile-hover: color-mix(in srgb, var(--background-secondary) 70%, var(--text-normal));
+}
+
+/* An Edit screen, and what it pushes, open in the builder's sidebar (`pushed.tsx`). The screen
+ * fills the layer and scrolls below its own header, as it does in place; the panel's trail is
+ * the way back, so the screen's back arrow goes. */
+.dg-dock-body:has(> .dg-cm) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dg-dock-body > .dg-cm {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.dg-dock .dg-cm-back {
+  display: none;
+}
+
 /* -- The Sourcebooks screen (the sourcebooks screen spec) -----------------
  * Ruleset switches, a search, then the books in their categories. A row is one
  * button: tapped it ticks, held it opens the book's card over the screen. */
@@ -14030,13 +14072,14 @@ body.dg-pane-resizing * {
   padding: 0;
 }
 
-/* A character's sources tab: the screen takes the pane rather than scrolling in it. */
-.dragonglass:has(.dg-cm) {
+/* A character's sources tab: the screen takes the pane rather than scrolling in it. Only where
+ * the screen is the whole view: the builder has one in a tab, and scrolls as it always does. */
+.dragonglass:has(> .dg-root > .dg-layout > .dg-cm) {
   position: relative;
   overflow: hidden;
 }
 
-.dragonglass:has(.dg-cm) .dg-root {
+.dragonglass:has(> .dg-root > .dg-layout > .dg-cm) .dg-root {
   position: absolute;
   inset: 0;
   max-width: none;

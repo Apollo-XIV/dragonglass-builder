@@ -22,6 +22,7 @@ import { Switch } from "./parts";
 import type { SourceConfigAccess } from "./SourcesScreen";
 import { LOCATION_KINDS, shortDate, updateSummary, type LocationRow, type SourcesView } from "./sources";
 import { VersionPicker } from "./VersionPicker";
+import { Pushed, type PushedScreen } from "./pushed";
 
 export function LocationDetailScreen({
   row,
@@ -56,18 +57,26 @@ export function LocationDetailScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [row.key]);
 
-  if (picking && ref)
-    return (
-      <VersionPicker
-        location={ref}
-        {...(ref.pin ? { current: ref.pin } : {})}
-        onBack={() => setPicking(false)}
-        onPick={(pin) => {
-          setPicking(false);
-          if (pin !== ref.pin) void plugin.repinLocation(row.key, pin).catch(fail);
-        }}
-      />
-    );
+  const pushed: PushedScreen[] =
+    picking && ref
+      ? [
+          {
+            key: "versions",
+            title: "Versions",
+            render: () => (
+              <VersionPicker
+                location={ref}
+                {...(ref.pin ? { current: ref.pin } : {})}
+                onBack={() => setPicking(false)}
+                onPick={(pin) => {
+                  setPicking(false);
+                  if (pin !== ref.pin) void plugin.repinLocation(row.key, pin).catch(fail);
+                }}
+              />
+            ),
+          },
+        ]
+      : [];
 
   const remove = async () => {
     if (!ref) return;
@@ -86,84 +95,86 @@ export function LocationDetailScreen({
   const [title, subtitle] = headings(row, ref);
 
   return (
-    <div className="dg-cm dg-cm-sources" data-screen="location-detail">
-      <header className="dg-cm-head">
-        <button className="dg-cm-back dg-cm-icon-button" aria-label={`Back to ${backTo}`} onClick={onBack}>
-          <Icon name="chevron-left" />
-        </button>
-        <div className="dg-cm-titles">
-          <h2 className="dg-cm-title dg-cm-wrap">{title}</h2>
-          <p className="dg-cm-subtitle dg-cm-plain">{subtitle}</p>
-        </div>
-        {canOpenLocation(location) && (
-          <div className="dg-cm-card-tools">
-            <button className="dg-cm-icon-button" aria-label={location.type === "github" ? "Open on GitHub" : "Show in the file explorer"} onClick={() => openLocation(app, location)}>
-              <Icon name="dg-open-location" />
-            </button>
+    <Pushed screens={pushed} onPop={() => setPicking(false)}>
+      <div className="dg-cm dg-cm-sources" data-screen="location-detail">
+        <header className="dg-cm-head">
+          <button className="dg-cm-back dg-cm-icon-button" aria-label={`Back to ${backTo}`} onClick={onBack}>
+            <Icon name="chevron-left" />
+          </button>
+          <div className="dg-cm-titles">
+            <h2 className="dg-cm-title dg-cm-wrap">{title}</h2>
+            <p className="dg-cm-subtitle dg-cm-plain">{subtitle}</p>
           </div>
-        )}
-      </header>
-
-      <div className="dg-cm-edit-body dg-cm-books-body">
-        <VersionArea row={row} locationRef={ref} vaultOwned={vaultOwned} since={dates?.since} onPick={() => setPicking(true)} onFail={fail} />
-
-        <section className="dg-cm-patch-section" aria-labelledby="dg-cm-location-sources">
-          <header className="dg-cm-section-head">
-            <h3 className="dg-cm-section-label" id="dg-cm-location-sources">
-              Sources in this {location.type === "github" ? "repo" : location.type === "zip" ? "zip" : location.type === "url" ? "file" : "folder"}
-            </h3>
-          </header>
-          {sources.length === 0 ? (
-            <p className="dg-cm-empty">{location.errors[0] ?? "No sources found here yet."}</p>
-          ) : (
-            <ul className="dg-cm-panel">
-              {sources.map((s) => (
-                <li key={s.key} className="dg-cm-setting">
-                  <span className="dg-cm-book-text">
-                    <span className="dg-cm-book-name">
-                      <span className="dg-cm-source-name">{s.name}</span>
-                      {s.ruleset && <span className="dg-cm-tag">{s.ruleset}</span>}
-                    </span>
-                    <span className="dg-cm-book-meta dg-cm-mono">{manifestPath(s.dir)}</span>
-                  </span>
-                  <Switch on={s.enabled} label={`${s.enabled ? "Turn off" : "Turn on"} ${s.name}`} onToggle={() => access.setEnabled(s.key, !s.enabled)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <dl className="dg-cm-panel dg-cm-details">
-          <div>
-            <dt>Access</dt>
-            <dd>{accessLabel(ref ?? location)}</dd>
-          </div>
-          <div>
-            <dt>Added</dt>
-            <dd>{dates?.added ? shortDate(dates.added) : "—"}</dd>
-          </div>
-          {location.type === "github" && (
-            <div>
-              <dt>Last checked</dt>
-              <dd>{plugin.locationChecked.has(row.key) ? sinceLabel(plugin.locationChecked.get(row.key)!, Date.now()) : "Not this session"}</dd>
+          {canOpenLocation(location) && (
+            <div className="dg-cm-card-tools">
+              <button className="dg-cm-icon-button" aria-label={location.type === "github" ? "Open on GitHub" : "Show in the file explorer"} onClick={() => openLocation(app, location)}>
+                <Icon name="dg-open-location" />
+              </button>
             </div>
           )}
-        </dl>
+        </header>
 
-        {vaultOwned ? (
-          <div className="dg-cm-actions">
-            <button className="dg-cm-action dg-cm-tile" data-danger onClick={() => void remove()}>
-              Remove this location
-            </button>
-            <p className="dg-cm-hint">
-              Removes its {sources.length} {sources.length === 1 ? "source" : "sources"} from the vault. Characters keep their notes; options from these sources show as missing.
-            </p>
-          </div>
-        ) : (
-          <p className="dg-cm-hint">Locations are managed for the whole vault.</p>
-        )}
+        <div className="dg-cm-edit-body dg-cm-books-body">
+          <VersionArea row={row} locationRef={ref} vaultOwned={vaultOwned} since={dates?.since} onPick={() => setPicking(true)} onFail={fail} />
+
+          <section className="dg-cm-patch-section" aria-labelledby="dg-cm-location-sources">
+            <header className="dg-cm-section-head">
+              <h3 className="dg-cm-section-label" id="dg-cm-location-sources">
+                Sources in this {location.type === "github" ? "repo" : location.type === "zip" ? "zip" : location.type === "url" ? "file" : "folder"}
+              </h3>
+            </header>
+            {sources.length === 0 ? (
+              <p className="dg-cm-empty">{location.errors[0] ?? "No sources found here yet."}</p>
+            ) : (
+              <ul className="dg-cm-panel">
+                {sources.map((s) => (
+                  <li key={s.key} className="dg-cm-setting">
+                    <span className="dg-cm-book-text">
+                      <span className="dg-cm-book-name">
+                        <span className="dg-cm-source-name">{s.name}</span>
+                        {s.ruleset && <span className="dg-cm-tag">{s.ruleset}</span>}
+                      </span>
+                      <span className="dg-cm-book-meta dg-cm-mono">{manifestPath(s.dir)}</span>
+                    </span>
+                    <Switch on={s.enabled} label={`${s.enabled ? "Turn off" : "Turn on"} ${s.name}`} onToggle={() => access.setEnabled(s.key, !s.enabled)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <dl className="dg-cm-panel dg-cm-details">
+            <div>
+              <dt>Access</dt>
+              <dd>{accessLabel(ref ?? location)}</dd>
+            </div>
+            <div>
+              <dt>Added</dt>
+              <dd>{dates?.added ? shortDate(dates.added) : "—"}</dd>
+            </div>
+            {location.type === "github" && (
+              <div>
+                <dt>Last checked</dt>
+                <dd>{plugin.locationChecked.has(row.key) ? sinceLabel(plugin.locationChecked.get(row.key)!, Date.now()) : "Not this session"}</dd>
+              </div>
+            )}
+          </dl>
+
+          {vaultOwned ? (
+            <div className="dg-cm-actions">
+              <button className="dg-cm-action dg-cm-tile" data-danger onClick={() => void remove()}>
+                Remove this location
+              </button>
+              <p className="dg-cm-hint">
+                Removes its {sources.length} {sources.length === 1 ? "source" : "sources"} from the vault. Characters keep their notes; options from these sources show as missing.
+              </p>
+            </div>
+          ) : (
+            <p className="dg-cm-hint">Locations are managed for the whole vault.</p>
+          )}
+        </div>
       </div>
-    </div>
+    </Pushed>
   );
 }
 
