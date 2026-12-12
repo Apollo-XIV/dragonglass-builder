@@ -5,7 +5,7 @@
  * popover beside the row on a wider screen).
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../components";
 import { usePlugin } from "../context";
@@ -138,6 +138,66 @@ export function Tag({ state, children }: { state: "accent" | "stale" | "orphan" 
  * as a button that opens it; in reorder mode a grip in the switch's place and up and down
  * buttons in the chevron's. The Patches and Sources screens' rows are both this.
  */
+/** `items` with the one at `from` moved to `to`, the rest closing up behind it. */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const next = [...items];
+  if (from < 0 || from >= next.length || to < 0 || to >= next.length) return next;
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+/**
+ * Dragging a list's rows by their grips: the held row follows the pointer within the list, the
+ * rows it passes step aside, and the drop reports where it went. The handler finds its row as
+ * the `<li>` around the grip and the list as that row's parent, and the drag is drawn straight
+ * onto them, so nothing re-renders until it lands.
+ */
+export function useDragOrder(onDrop: (from: number, to: number) => void): (e: ReactPointerEvent<HTMLElement>) => void {
+  const drop = useRef(onDrop);
+  drop.current = onDrop;
+  return (e) => {
+    const grip = e.currentTarget;
+    const item = grip.closest("li");
+    const list = item?.parentElement;
+    if (!e.isPrimary || e.button !== 0 || !item || !list) return;
+    e.preventDefault();
+    const items = Array.from(list.children) as HTMLElement[];
+    const rects = items.map((el) => el.getBoundingClientRect());
+    const from = items.indexOf(item);
+    const own = rects[from];
+    const lowest = rects[0].top - own.top;
+    const highest = rects[rects.length - 1].bottom - own.bottom;
+    let to = from;
+    grip.setPointerCapture(e.pointerId);
+    item.dataset.dragging = "";
+    for (const el of items) if (el !== item) el.style.transition = "transform 150ms ease";
+    const move = (ev: PointerEvent) => {
+      // The row stops at the list's ends, but where it lands is read from the pointer: held at
+      // an end, the row's centre sits exactly on the end row's and would never pass it.
+      const dy = Math.min(highest, Math.max(lowest, ev.clientY - e.clientY));
+      const centre = (own.top + own.bottom) / 2 + ev.clientY - e.clientY;
+      to = rects.filter((r, i) => i !== from && (r.top + r.bottom) / 2 < centre).length;
+      item.style.transform = `translateY(${dy}px)`;
+      items.forEach((el, i) => {
+        if (i === from) return;
+        const shift = i > from && i <= to ? -own.height : i < from && i >= to ? own.height : 0;
+        el.style.transform = shift ? `translateY(${shift}px)` : "";
+      });
+    };
+    const end = (ev: PointerEvent) => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", end);
+      grip.removeEventListener("pointercancel", end);
+      for (const el of items) el.style.transform = el.style.transition = "";
+      delete item.dataset.dragging;
+      if (ev.type === "pointerup" && to !== from) drop.current(from, to);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+  };
+}
+
 export function ReorderableRow({
   name,
   enabled,
@@ -148,6 +208,7 @@ export function ReorderableRow({
   onToggle,
   onOpen,
   onMove,
+  onGripDown,
   children,
 }: {
   /** For the switch's and the move buttons' labels. */
@@ -161,6 +222,8 @@ export function ReorderableRow({
   onToggle: () => void;
   onOpen: () => void;
   onMove: (delta: -1 | 1) => void;
+  /** Starts dragging the row by its grip: `useDragOrder`'s handler. */
+  onGripDown?: (e: ReactPointerEvent<HTMLElement>) => void;
   /** The row's text. */
   children: ReactNode;
 }): ReactNode {
@@ -168,7 +231,7 @@ export function ReorderableRow({
   if (reordering)
     return (
       <div className={cls} data-enabled={enabled} data-reordering>
-        <span className="dg-cm-grip" aria-hidden="true">
+        <span className="dg-cm-grip" aria-hidden="true" onPointerDown={onGripDown}>
           <Icon name="grip-vertical" />
         </span>
         {children}

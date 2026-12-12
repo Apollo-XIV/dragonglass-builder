@@ -3,7 +3,7 @@
  * link, or choose a vault folder, a zip or (on a desktop) a folder on this computer; the place
  * is read as soon as it makes sense, without adding anything, and what it holds is listed to
  * pick from. A GitHub repo starts at its latest release. The picked sources arrive on, at the
- * bottom of the list, so the ones already there keep winning.
+ * top of the list, so they win over the ones already there.
  */
 
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -290,7 +290,7 @@ export function AddSourceScreen({ onBack, onAdded }: { onBack: () => void; onAdd
           </section>
         )}
 
-        <p className="dg-cm-explainer">New sources go to the bottom of the list, so the ones you already have keep winning.</p>
+        <p className="dg-cm-explainer">New sources go to the top of the list, so they win over the ones you already have.</p>
 
         <button className="dg-cm-primary dg-cm-pill dg-cm-add-button" disabled={!count || adding} onClick={() => void add()}>
           {discovery?.state === "found" ? addLabel(count, addable.length) : "Add sources"}

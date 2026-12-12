@@ -93,17 +93,17 @@ describe("the source list's edits", () => {
     expect(characterSourceList(file, vault, rows)).toEqual({ ...file, sources: [{ source: k(own, "mine"), enabled: false }] });
   });
 
-  it("adds the picked sources on and the rest off, none new, at the bottom", () => {
+  it("adds the picked sources on and the rest off, none new, at the top", () => {
     const found = (id: string, dir = id): DiscoveredSource => ({ id, dir, files: [], manifest: { format: "dragonglass-source", schemaVersion: 1, id, name: id.toUpperCase(), sourcebooks: [], patches: [] } as never });
     const next = addPickedSources(vault, ZIP, [found("a"), found("b")], new Set(["a"]));
     expect(next.locations.at(-1)).toEqual(ZIP);
-    expect(next.sources.slice(-2)).toEqual([
+    expect(next.sources.slice(0, 2)).toEqual([
       { source: k(ZIP, "a"), enabled: true, found: { dir: "a", name: "A" } },
       { source: k(ZIP, "b"), enabled: false, found: { dir: "b", name: "B" } },
     ]);
     // A source already listed keeps its entry and its place.
     const again = addPickedSources(vault, REPO, [found("srd52"), found("monsters")], new Set(["srd52", "monsters"]));
-    expect(again.sources.map((e) => [e.source, e.enabled])).toEqual([...vault.sources.map((e) => [e.source, e.enabled]), [k(REPO, "monsters"), true]]);
+    expect(again.sources.map((e) => [e.source, e.enabled])).toEqual([[k(REPO, "monsters"), true], ...vault.sources.map((e) => [e.source, e.enabled])]);
   });
 
   it("points a location somewhere new, taking every key in it along", () => {
@@ -402,7 +402,7 @@ describe("the screens", () => {
 
   it("starts the add flow at its link field and choices", () => {
     const html = render(createElement(AddSourceScreen, { onBack: () => undefined, onAdded: () => undefined }));
-    for (const text of ["Add a source", "Paste a link", "A GitHub repo, or a direct link to a .zip", "Or choose", "Vault folder", "Zip file", "Local path", "New sources go to the bottom of the list"])
+    for (const text of ["Add a source", "Paste a link", "A GitHub repo, or a direct link to a .zip", "Or choose", "Vault folder", "Zip file", "Local path", "New sources go to the top of the list"])
       expect(html).toContain(text);
     expect(html).toContain('data-columns="3"');
   });

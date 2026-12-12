@@ -22,7 +22,7 @@ import { usePlugin } from "../context";
 import { useShell } from "../narrow/platform";
 import { AddSourceScreen } from "./AddSourceScreen";
 import { LocationDetailScreen } from "./LocationDetailScreen";
-import { Badge, OverrideDot, ReorderableRow, Tag, useCatalogVersion } from "./parts";
+import { Badge, moveItem, OverrideDot, ReorderableRow, Tag, useCatalogVersion, useDragOrder } from "./parts";
 import { PatchesScreen, type PatchConfigAccess } from "./PatchesScreen";
 import { SourceDetailScreen } from "./SourceDetailScreen";
 import { moveKey, sourcesView, type LocationRow, type SourceRow, type SourcesView } from "./sources";
@@ -166,6 +166,7 @@ function SourcesList({
   const root = useRef<HTMLDivElement>(null);
   const keys = view.rows.map((r) => r.key);
   const empty = view.locations.length === 0 && view.rows.length === 0;
+  const onGripDown = useDragOrder((from, to) => access.setOrder(moveItem(keys, from, to)));
 
   return (
     <div className="dg-cm dg-cm-sources" data-screen="sources" ref={root}>
@@ -244,6 +245,7 @@ function SourcesList({
                         onToggle={() => access.setEnabled(row.key, !row.enabled)}
                         onOpen={() => onOpenSource(row.key)}
                         onMove={(delta) => access.setOrder(moveKey(keys, i, delta))}
+                        onGripDown={onGripDown}
                       >
                         <SourceRowText row={row} marked={!!character && row.differs} />
                       </ReorderableRow>

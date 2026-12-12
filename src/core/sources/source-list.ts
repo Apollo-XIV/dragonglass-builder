@@ -88,7 +88,7 @@ function ownEntries(file: Partial<SourcesFile>, vault: Pick<SourcesConfig, "loca
 /**
  * Adds a location with the sources the person picked from what discovery found: the picked
  * ones on, the rest listed off, none of them new (they have been seen). New entries go to the
- * bottom of the list, so the sources already there keep winning. A location already listed
+ * top of the list, so what was just added wins over what was already there. A location already listed
  * keeps its place, takes the new pin and auth, and keeps its entries as they were.
  */
 export function addPickedSources<T extends { locations?: LocationRef[]; sources?: SourceEntry[] }>(
@@ -108,7 +108,7 @@ export function addPickedSources<T extends { locations?: LocationRef[]; sources?
   return {
     ...config,
     locations: exists ? locations.map((l) => (locationKey(l) === key ? { ...l, ...location } : l)) : [...locations, location],
-    sources: [...sources, ...added],
+    sources: [...added, ...sources],
   };
 }
 

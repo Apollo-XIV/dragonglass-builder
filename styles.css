@@ -13099,9 +13099,29 @@ body.dg-pane-resizing * {
   vertical-align: middle;
 }
 
+/* The grip is the drag's handle: a 44px target that keeps a touch from scrolling the screen. */
 .dg-cm-grip {
   display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: calc(-1 * var(--d-gap-tight));
   color: var(--text-faint);
+  cursor: grab;
+  touch-action: none;
+}
+
+.dg-cm-panel > li[data-dragging] {
+  position: relative;
+  z-index: 1;
+  background: var(--d-tile);
+  box-shadow: 0 4px 16px color-mix(in srgb, black 25%, transparent);
+}
+
+.dg-cm-panel > li[data-dragging] .dg-cm-grip {
+  cursor: grabbing;
 }
 
 .dg-cm .dg-cm-move {

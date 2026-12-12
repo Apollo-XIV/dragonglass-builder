@@ -10,7 +10,7 @@
  * `patch-files.ts` and the plugin settings.
  */
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Notice } from "obsidian";
 import type { CatalogScope } from "../../../core/content/catalog";
 import type { SourceKey } from "../../../core/types";
@@ -25,7 +25,7 @@ import { useShell } from "../narrow/platform";
 import { sinceLabel } from "./model";
 import { changeRows, PatchChangeList } from "./patch-changes";
 import { PatchDetailScreen } from "./PatchDetailScreen";
-import { AnchoredMenu, Badge, CheckMark, CollapsibleGroup, OverrideDot, ReadOnlyLock, ReorderableRow, Tag, Transient, useCatalogVersion, useWiderThan } from "./parts";
+import { AnchoredMenu, Badge, CheckMark, CollapsibleGroup, OverrideDot, ReadOnlyLock, moveItem, ReorderableRow, Tag, Transient, useCatalogVersion, useDragOrder, useWiderThan } from "./parts";
 import { editsLabel, fileName, moveInScreen, patchesView, type LocalFileInfo, type LocalRow, type ShippedGroup, type ShippedItem, type ShippedOption } from "./patches";
 
 /** How the scope's switches and order are changed: the plugin settings for the vault, `sources.5e` for a character. */
@@ -169,6 +169,7 @@ export function PatchesScreen({ scope, subtitle, access, character, onBack, back
   };
 
   const move = (index: number, delta: -1 | 1) => access.setOrder(moveInScreen(view.local.map((r) => r.path), index, delta));
+  const onGripDown = useDragOrder((from, to) => access.setOrder(moveItem(view.local.map((r) => r.path), from, to)));
   const setOpen = (group: ShippedGroup, open: boolean) => {
     const next = { ...folds, [group.source]: open };
     setFolds(next);
@@ -253,6 +254,7 @@ export function PatchesScreen({ scope, subtitle, access, character, onBack, back
                     onToggle={() => access.setEnabled(row, !row.enabled)}
                     onOpen={() => setDetail(row.id)}
                     onMove={(delta) => move(i, delta)}
+                    onGripDown={onGripDown}
                   />
                 </li>
               ))}
@@ -350,6 +352,7 @@ function LocalPatchRow({
   onToggle,
   onOpen,
   onMove,
+  onGripDown,
 }: {
   row: LocalRow;
   marked: boolean;
@@ -359,6 +362,7 @@ function LocalPatchRow({
   onToggle: () => void;
   onOpen: () => void;
   onMove: (delta: -1 | 1) => void;
+  onGripDown: (e: ReactPointerEvent<HTMLElement>) => void;
 }): ReactNode {
   const meta = [row.edits !== undefined ? editsLabel(row.edits) : "", row.authors.join(", "), row.modified !== undefined ? sinceLabel(row.modified, Date.now()) : "", fileName(row.path)]
     .filter(Boolean)
@@ -381,7 +385,7 @@ function LocalPatchRow({
     </span>
   );
   return (
-    <ReorderableRow name={row.name} enabled={row.enabled} reordering={reordering} canUp={canUp} canDown={canDown} onToggle={onToggle} onOpen={onOpen} onMove={onMove}>
+    <ReorderableRow name={row.name} enabled={row.enabled} reordering={reordering} canUp={canUp} canDown={canDown} onToggle={onToggle} onOpen={onOpen} onMove={onMove} onGripDown={onGripDown}>
       {text}
     </ReorderableRow>
   );

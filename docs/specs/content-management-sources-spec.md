@@ -193,8 +193,8 @@ One screen, built up in stages:
    - **Nothing found**: "No `dragonglass.json` found here." Explain where the file needs to be.
    - **Auth needed**: "This repo is private" with **Sign in to GitHub**. Discovery reruns after
      sign-in.
-4. **Placement note**: "New sources go to the bottom of the list, so the ones you already have
-   keep winning."
+4. **Placement note**: "New sources go to the top of the list, so they win over the ones you
+   already have."
 5. **Primary button**: "Add N sources". It's disabled, and reads "Pick at least one", when
    nothing is ticked. On success it pops back to the list.
 
