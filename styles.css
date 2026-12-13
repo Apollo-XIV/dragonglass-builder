@@ -1756,7 +1756,8 @@
 .dg-cm .dg-sr-only,
 .dg-cm-portal .dg-sr-only,
 .dg-spell-level .dg-sr-only,
-.dg-currency .dg-sr-only {
+.dg-currency .dg-sr-only,
+.dg-editor-view .dg-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -14018,4 +14019,309 @@ body.dg-pane-resizing * {
   inset: 0;
   max-width: none;
   padding: 0;
+}
+
+/* -- Content editor prototype (PROTOTYPE: throwaway) ---------------------------------
+   docs/specs/content-editor-prototype-spec.md. One column as wide as the reading view; no
+   cards, borders or dividers between sections, only the kind label and a gap. */
+
+.dg-editor-view {
+  padding: var(--size-4-8) var(--file-margins, var(--size-4-8));
+}
+.dg-editor-view.is-compact {
+  padding: var(--size-4-4) var(--size-4-4) var(--size-4-12);
+}
+.dg-editor-page {
+  max-width: var(--file-line-width);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.dg-editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.dg-editor-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.dg-editor-kind-sep {
+  color: var(--text-faint);
+}
+.dg-editor-level-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+/* The native select sits invisibly over the chip, so a tap anywhere on it opens the list. */
+.dg-editor-level-chip select,
+.dg-editor-add-other select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.dg-editor-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+}
+.dg-editor-view input.dg-editor-title {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  font-size: var(--h1-size);
+  font-weight: var(--h1-weight, 700);
+  line-height: var(--h1-line-height, 1.2);
+  color: var(--h1-color, var(--text-normal));
+  font-family: var(--h1-font, inherit);
+}
+.dg-editor-view input.dg-editor-title:focus {
+  box-shadow: none;
+}
+.dg-editor-lenses {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+}
+.dg-editor-view .dg-editor-lens {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-editor-view .dg-editor-lens.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.dg-editor-lens .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* The prose: no border, card or background, and it grows to its content. The view scrolls. */
+.dg-editor-body {
+  min-height: 2em;
+}
+.dg-editor-prose .markdown-source-view,
+.dg-editor-prose .cm-editor,
+.dg-editor-prose .cm-scroller {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+}
+.dg-editor-prose .cm-scroller {
+  padding: 0;
+}
+.dg-editor-prose .cm-sizer {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0 !important;
+}
+.dg-editor-prose .cm-contentContainer {
+  max-width: none;
+}
+.dg-editor-prose .cm-content {
+  padding-bottom: 0;
+  min-height: 1.5em;
+}
+/* The click target is the whole body down to the bar, not a strip around the first line. */
+.dg-editor-prose-host {
+  min-height: 3em;
+  cursor: text;
+}
+.dg-editor-prose .cm-placeholder {
+  color: var(--text-faint);
+}
+.dg-editor-view textarea.dg-editor-prose-fallback,
+.dg-editor-view textarea.dg-editor-json-area {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  min-height: 3em;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+}
+.dg-editor-view textarea.dg-editor-json-area {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+.dg-editor-json-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+  margin-top: var(--size-4-1);
+}
+.dg-editor-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: 0 0 var(--size-4-2);
+}
+.dg-editor-fields dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-4-1) var(--size-4-4);
+  margin: 0;
+}
+.dg-editor-field {
+  display: contents;
+}
+.dg-editor-field dt {
+  color: var(--text-muted);
+}
+.dg-editor-field dd {
+  margin: 0;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+/* The Mechanics bar: under the prose, muted, opening in place. */
+.dg-editor-view .dg-editor-mechanics-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: var(--size-4-1) var(--size-4-3);
+  border-radius: var(--radius-l);
+  background: var(--background-secondary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  justify-content: flex-start;
+}
+.dg-editor-mechanics-label {
+  flex: 1;
+  text-align: left;
+}
+.dg-editor-count {
+  min-width: 1.5em;
+  padding: 0 var(--size-4-1);
+  border-radius: var(--radius-s);
+  font-weight: var(--font-semibold);
+  text-align: center;
+}
+.dg-editor-count.is-error {
+  color: var(--text-error);
+}
+.dg-editor-count.is-warning {
+  color: var(--text-warning, var(--color-orange));
+}
+.dg-editor-mechanics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  font-size: var(--font-ui-small);
+}
+.dg-editor-parts,
+.dg-editor-diagnostics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+.dg-editor-part {
+  display: grid;
+  grid-template-columns: 8em 2em 1fr;
+  gap: var(--size-4-2);
+}
+.dg-editor-part-name {
+  color: var(--text-muted);
+}
+.dg-editor-part-count {
+  text-align: right;
+  color: var(--text-faint);
+}
+.dg-editor-part-summary {
+  overflow-wrap: anywhere;
+}
+.dg-editor-diagnostics .is-error {
+  color: var(--text-error);
+}
+.dg-editor-diagnostics .is-warning {
+  color: var(--text-warning, var(--color-orange));
+}
+.dg-editor-json-link {
+  align-self: flex-start;
+}
+.dg-editor-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+.dg-editor-view .dg-editor-add-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--size-4-1) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.dg-editor-view .dg-editor-delete {
+  align-self: flex-start;
+}
+.dg-editor-gone {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+  color: var(--text-muted);
+}
+
+/* A phone: 44 px touch targets on the toggle, the bar, the chip and the add buttons. */
+.dg-editor-view.is-compact .dg-editor-lens,
+.dg-editor-view.is-compact .dg-editor-mechanics-bar,
+.dg-editor-view.is-compact .dg-editor-add-button {
+  min-height: 44px;
+}
+.dg-editor-view.is-compact .dg-editor-lens {
+  width: 44px;
+}
+.dg-editor-view.is-compact .dg-editor-level-chip {
+  min-height: 44px;
+  padding: 0 var(--size-4-3);
+}
+.dg-editor-view.is-compact input.dg-editor-title {
+  font-size: var(--h2-size);
 }

@@ -344,6 +344,15 @@ export class DragonglassSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         }),
       );
+    new Setting(containerEl)
+      .setName("Experimental content editor")
+      .setDesc("A throwaway prototype for editing a subclass and its features. Adds the \"Edit content (prototype)\" command.")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.experimentalContentEditor).onChange(async (value) => {
+          await this.plugin.setExperimentalContentEditor(value);
+        }),
+      );
+
     // So a running copy can be matched to a commit: a reload that didn't take shows here.
     containerEl.createEl("p", {
       cls: "setting-item-description",
