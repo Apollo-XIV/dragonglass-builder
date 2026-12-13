@@ -13,6 +13,7 @@ import {
   RECHARGE_TRIGGERS,
   SCALED_FIELDS,
   SOURCEBOOK_CATEGORIES,
+  BROWSE_CATEGORY_KEYS,
   SPELL_GRANT_MODES,
   type ChoiceDef,
   type Diagnostic,
@@ -937,6 +938,10 @@ export function validateElement(raw: unknown): ValidationResult {
   // Kind definitions and stat paths need their own key.
   if (el.kind === "kind" && typeof el.key !== "string")
     out.push(err("invalid-element", "kind definition needs a key", subject, "key"));
+  if (el.kind === "kind" && el.category !== undefined && !(BROWSE_CATEGORY_KEYS as readonly unknown[]).includes(el.category))
+    out.push(
+      warn("invalid-element", `unknown browse category ${JSON.stringify(el.category)}, not one of ${BROWSE_CATEGORY_KEYS.join(", ")}; the kind is uncategorised`, subject, "category"),
+    );
   if (el.kind === "stat-path") {
     if (typeof el.key !== "string")
       out.push(err("invalid-element", "stat-path needs a key", subject, "key"));

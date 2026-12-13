@@ -1757,7 +1757,8 @@
 .dg-cm-portal .dg-sr-only,
 .dg-spell-level .dg-sr-only,
 .dg-currency .dg-sr-only,
-.dg-editor-view .dg-sr-only {
+.dg-editor-view .dg-sr-only,
+.dg-browser-view .dg-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -14332,4 +14333,334 @@ body.dg-pane-resizing * {
 }
 .dg-editor-view.is-compact input.dg-editor-title {
   font-size: var(--h2-size);
+}
+
+/* -- Content browser ------------------------------------------------------------------
+   docs/specs/content-browser-landing-spec.md. One column, capped and centred; the page scrolls
+   inside the view, so each route's scroll position is its own. Nothing depends on hover, and
+   every row and tile is at least a 44px target. */
+
+.dg-browser-view {
+  padding: 0;
+  overflow: hidden;
+}
+.dg-browser-mount,
+.dg-browser-scroll {
+  height: 100%;
+}
+.dg-browser-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.dg-browser {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--size-4-6) var(--size-4-6) var(--size-4-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-5);
+}
+.dg-browser-view.is-compact .dg-browser {
+  padding: var(--size-4-4) 16px var(--size-4-12);
+  gap: var(--size-4-4);
+}
+
+.dg-browser-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.dg-browser-search .dg-browser-search-icon {
+  position: absolute;
+  left: var(--size-4-3);
+  display: flex;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.dg-browser-search .dg-browser-search-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+.dg-browser-view input.dg-browser-search-input {
+  width: 100%;
+  min-height: 44px;
+  padding-left: calc(var(--size-4-3) + 1.5rem);
+  padding-right: 44px;
+  font-size: var(--font-ui-medium);
+}
+/* The box draws its own clear button. */
+.dg-browser-view input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+.dg-browser-view button.dg-browser-clear {
+  position: absolute;
+  right: 0;
+  width: 44px;
+  height: 44px;
+}
+
+.dg-browser-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.dg-browser-heading {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.dg-browser-heading-count {
+  margin-left: var(--size-4-1);
+  color: var(--text-faint);
+  font-weight: var(--font-normal);
+}
+.dg-browser-note {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.dg-browser-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--size-4-2);
+}
+.dg-browser-view.is-compact .dg-browser-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dg-browser-view button.dg-browser-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  height: auto;
+  min-height: 72px;
+  padding: var(--size-4-3);
+  border: none;
+  border-radius: var(--radius-m);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 6%);
+  color: var(--text-normal);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.dg-browser-view button.dg-browser-tile:focus-visible {
+  box-shadow: 0 0 0 2px var(--dg-accent);
+}
+.dg-browser-tile-label {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+}
+.dg-browser-tile-count {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.dg-browser-view button.dg-browser-tile.is-muted {
+  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 3%);
+  color: var(--text-faint);
+}
+.dg-browser-view button.dg-browser-tile.is-muted .dg-browser-tile-count {
+  color: var(--text-faint);
+}
+
+.dg-browser-list {
+  display: flex;
+  flex-direction: column;
+}
+.dg-browser-view button.dg-browser-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: var(--size-4-2) var(--size-4-2);
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.dg-browser-view button.dg-browser-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dg-accent);
+}
+.dg-browser-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.dg-browser-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dg-browser-row-detail {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.dg-browser-row-count {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dg-browser-row-chevron {
+  display: flex;
+  color: var(--text-faint);
+}
+.dg-browser-view button.dg-browser-more {
+  justify-content: space-between;
+  color: var(--text-accent);
+}
+
+.dg-browser-badge {
+  flex: none;
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--color-orange), transparent 80%);
+  color: var(--color-orange);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.6;
+}
+.dg-browser-badges {
+  display: flex;
+  gap: var(--size-4-1);
+}
+.dg-browser-banner {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--color-red), transparent 85%);
+  color: var(--text-normal);
+}
+
+.dg-browser-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-browser-view button.dg-browser-back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: calc(-1 * var(--size-4-3));
+}
+.dg-browser-head-text {
+  min-width: 0;
+}
+.dg-browser-title {
+  margin: 0;
+  font-size: var(--h2-size, 1.5em);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.dg-browser-subtitle {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.dg-browser-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-browser-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+.dg-browser-view button.dg-browser-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  height: auto;
+  min-height: 44px;
+  padding: 0 var(--size-4-3);
+  border: none;
+  border-radius: var(--radius-l);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 6%);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dg-browser-view button.dg-browser-chip.is-active {
+  background: var(--dg-accent);
+  color: var(--text-on-accent);
+}
+.dg-browser-view select.dg-browser-source {
+  min-height: 44px;
+  max-width: 100%;
+}
+.dg-browser-view input.dg-browser-filter {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.dg-browser-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  padding: var(--size-4-6) 0;
+  color: var(--text-muted);
+}
+.dg-browser-empty p {
+  margin: 0;
+}
+.dg-browser-empty-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+.dg-browser-view .dg-browser-empty button {
+  min-height: 44px;
+}
+.dg-browser-muted {
+  color: var(--text-muted);
+}
+
+.dg-browser-entity-text {
+  overflow-wrap: anywhere;
+}
+.dg-browser-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--size-4-2) var(--size-4-4);
+  margin: 0;
+  font-size: var(--font-ui-small);
+}
+.dg-browser-facts dt {
+  color: var(--text-muted);
+  line-height: 44px;
+}
+.dg-browser-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin: 0;
+  min-height: 44px;
+  min-width: 0;
+}
+.dg-browser-facts code {
+  overflow-wrap: anywhere;
+}
+.dg-browser-view button.dg-browser-copy {
+  width: 44px;
+  height: 44px;
+}
+.dg-browser-tag {
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 6%);
 }

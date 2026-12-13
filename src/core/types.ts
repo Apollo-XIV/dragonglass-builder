@@ -563,6 +563,10 @@ export interface SourcebookElement extends Element {
 export const SOURCEBOOK_CATEGORIES = ["core", "supplement", "setting", "adventure", "playtest", "homebrew"] as const;
 export type SourcebookCategory = (typeof SOURCEBOOK_CATEGORIES)[number];
 
+/** The content browser's categories, after 5e.tools; their labels and order are `BROWSE_CATEGORIES`. */
+export const BROWSE_CATEGORY_KEYS = ["species", "classes", "feats", "options", "backgrounds", "items", "spells"] as const;
+export type BrowseCategory = (typeof BROWSE_CATEGORY_KEYS)[number];
+
 export interface KindElement extends Element {
   kind: "kind";
   /** The kind key this element defines, e.g. "species-trait". */
@@ -576,6 +580,8 @@ export interface KindElement extends Element {
   aliases?: string[];
   /** Appears in the content browser. */
   browsable?: boolean;
+  /** The browser's category tile it is listed under, if it is browsable. None: only "Browse any kind". */
+  category?: BrowseCategory;
   order?: number;
   /** What the editor suggests for an element of this kind. Advisory: validation never reads it. */
   template?: KindTemplate;

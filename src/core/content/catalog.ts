@@ -40,6 +40,7 @@ import { describeLocation, isWritableLocation, locationKey, normaliseVaultPath, 
 import type {
   Diagnostic,
   Element,
+  KindElement,
   LocationRef,
   LocationType,
   SourceEntry,
@@ -475,6 +476,11 @@ export class Catalog {
 
   // -- content ----------------------------------------------------------------
 
+  /** Every kind definition in the scope, by `order`. Empty before its index is built. */
+  kinds(scope: CatalogScope = "vault"): KindElement[] {
+    return this.input.index(scope)?.allKindDefs() ?? [];
+  }
+
   entity(id: string, scope: CatalogScope = "vault"): EntityView | undefined {
     const index = this.input.index(scope);
     if (!index) return undefined;
@@ -620,13 +626,16 @@ export class Catalog {
     ];
   }
 
-  /** The scope's elements by name; with `deleted`, the ones a patch deleted among them. */
+  /**
+   * The scope's elements by name, case-insensitively, then by id: sorted before `query` pages,
+   * so a page continues the one before it. With `deleted`, the ones a patch deleted among them.
+   */
   private ordered(index: ContentIndex, deleted = false): Element[] {
     const cache = deleted ? this.sortedWithDeleted : this.sorted;
     let list = cache.get(index);
     if (!list) {
       list = [...index.all(), ...(deleted ? index.deletedElements() : [])].sort(
-        (a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "accent" }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       );
       cache.set(index, list);
     }

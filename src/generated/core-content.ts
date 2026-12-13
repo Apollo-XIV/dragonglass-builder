@@ -3,7 +3,7 @@ import type { Element } from "../core/types";
 
 export const CORE_SOURCE_ID = "core";
 export const CORE_SOURCE_NAME = "Dragonglass Core";
-export const CORE_SOURCE_VERSION = "sha256:037941e17a04c2f7";
+export const CORE_SOURCE_VERSION = "sha256:4b3cae81c0eccddd";
 export const CORE_ELEMENTS: Element[] = [
   {
     "id": "core:kind:kind",
@@ -46,6 +46,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Species",
     "source": "core",
     "key": "species",
+    "category": "species",
     "label": "Species",
     "plural": "Species",
     "tab": null,
@@ -80,6 +81,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Subspecies",
     "source": "core",
     "key": "subspecies",
+    "category": "species",
     "label": "Subspecies",
     "plural": "Subspecies",
     "tab": null,
@@ -97,6 +99,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Class",
     "source": "core",
     "key": "class",
+    "category": "classes",
     "label": "Class",
     "plural": "Classes",
     "tab": null,
@@ -122,6 +125,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Subclass",
     "source": "core",
     "key": "subclass",
+    "category": "classes",
     "label": "Subclass",
     "plural": "Subclasses",
     "tab": null,
@@ -201,6 +205,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Background",
     "source": "core",
     "key": "background",
+    "category": "backgrounds",
     "label": "Background",
     "plural": "Backgrounds",
     "tab": null,
@@ -226,6 +231,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Feat",
     "source": "core",
     "key": "feat",
+    "category": "feats",
     "label": "Feat",
     "plural": "Feats",
     "tab": "features",
@@ -251,6 +257,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Fighting Style",
     "source": "core",
     "key": "fighting-style",
+    "category": "options",
     "label": "Fighting Style",
     "plural": "Fighting Styles",
     "tab": "features",
@@ -264,6 +271,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Spell",
     "source": "core",
     "key": "spell",
+    "category": "spells",
     "label": "Spell",
     "plural": "Spells",
     "tab": "spells",
@@ -334,6 +342,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Item",
     "source": "core",
     "key": "item",
+    "category": "items",
     "label": "Item",
     "plural": "Items",
     "tab": "inventory",
@@ -347,6 +356,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Tool",
     "source": "core",
     "key": "tool",
+    "category": "items",
     "label": "Tool",
     "plural": "Tools",
     "tab": null,

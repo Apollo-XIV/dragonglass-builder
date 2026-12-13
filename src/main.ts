@@ -58,6 +58,8 @@ import { booksInScope } from "./obsidian/ui/content-management/sourcebooks";
 import type { DraftPage } from "./core/editor/draft";
 import type { EditorDraftHost } from "./obsidian/ui/editor-prototype/draft-store";
 import { registerContentEditorView, setContentEditorCommands } from "./obsidian/ui/editor-prototype/ContentEditorView";
+import { registerContentBrowser } from "./obsidian/ui/browser/ContentBrowserView";
+import { openContentBrowser } from "./obsidian/ui/browser/open-content-browser";
 
 export default class DragonglassPlugin extends Plugin {
   settings: DragonglassSettings = DEFAULT_SETTINGS;
@@ -166,6 +168,14 @@ export default class DragonglassPlugin extends Plugin {
 
     registerContentEditorView(this);
     setContentEditorCommands(this, this.settings.experimentalContentEditor);
+
+    registerContentBrowser(this);
+    this.addRibbonIcon("library", "Open content browser", () => openContentBrowser(this.app, {}));
+    this.addCommand({
+      id: "open-content-browser",
+      name: "Open content browser",
+      callback: () => openContentBrowser(this.app, {}),
+    });
 
     this.addSettingTab(new DragonglassSettingTab(this.app, this));
 

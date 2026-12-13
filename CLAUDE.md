@@ -46,7 +46,7 @@ src/core/            the rules engine, no Obsidian imports
   expr/              the expression language: parser and evaluator, never eval
   content/           validator, ContentIndex (and its patch overlay), requirements, source
                      bundles, part keys; catalog.ts is the query layer the sources UI and
-                     content browser read; kind-template.ts reads a kind's editor template
+                     content browser read; browse-categories.ts the browser's seven tiles; kind-template.ts reads a kind's editor template
                      and owns id derivation, collisions and child ownership
   patch/             the .5epatch format: paths, array modes, base hashes, apply, diff, squash
   sources/           manifests, discovery, source keys, reconciling a re-read, patch toggles,
@@ -58,6 +58,7 @@ src/core/            the rules engine, no Obsidian imports
                      notation (4 significant figures for a total), accounts and their totals,
                      the history derived from the log, categories and their keyword guesser
   roller/            typed dice for the message log: parser (swappable), evaluator, @variables
+  browser/           the content browser's route stack and its search grouping
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
   character-store.ts one store per character folder; owns reads, writes and resolution
@@ -76,8 +77,11 @@ src/obsidian/        the plugin
                      (ui/currency-accounts.tsx), the purse scoped to it, and its history as
                      a list, a summary or a graph (ui/currency-graph.tsx). Buying is the item
                      picker's Shop toggle (builder/sections/collections.tsx)
-  ui/browser/open-content-browser.ts  the one way into the content browser, a placeholder
-                     until it is built: every "open in browser" goes through it
+  ui/browser/        the content browser (docs/specs/content-browser-landing-spec.md): its own
+                     tab (ContentBrowserView.ts), whose state is a stack of routes
+                     (core/browser/route.ts); the pages in ContentBrowser.tsx, what they read
+                     from the catalog in model.ts. open-content-browser.ts is the one way in:
+                     every "open in browser" goes through it
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position

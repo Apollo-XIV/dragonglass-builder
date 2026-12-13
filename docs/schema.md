@@ -83,8 +83,16 @@ Kinds are declared by elements of `kind: "kind"`, carrying `key`, `label`, optio
 `plural`, `tab` (which sheet or builder tab the kind lives on; `null` means untabbed),
 `display` (`list` | `card` | `table`), `aliases` (legacy kind strings translated on load,
 so `race` reads as `species` — unless some source declares that string as a kind of its
-own, which then keeps it), `browsable`, `order`, and a `template` for the editor
+own, which then keeps it), `browsable`, `category`, `order`, and a `template` for the editor
 (below).
+
+`category` puts a browsable kind under one of the content browser's tiles: `species`,
+`classes`, `feats`, `options` (Options & Features), `backgrounds`, `items` or `spells`. The
+seven are fixed in code (`src/core/content/browse-categories.ts`); which kinds sit in each is
+this data, so a source's own kind (invocations, maneuvers) joins a tile by declaring one. A
+kind that isn't `browsable` is never in a category, whatever it says, and an unknown value is
+a warning that leaves the kind uncategorised. Every browsable kind, categorised or not, is
+also listed under the browser's "Browse any kind".
 
 Core kinds ship in a built-in core source (`content/core/`, bundled at build time —
 **never hand-edit it as content**). Any other source may add kinds, and the sheet grows a
