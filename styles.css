@@ -14185,6 +14185,11 @@ body.dg-pane-resizing * {
   font-size: var(--font-ui-small);
   margin-top: var(--size-4-1);
 }
+.dg-editor-json-warning {
+  color: var(--text-warning);
+  font-size: var(--font-ui-small);
+  margin-top: var(--size-4-1);
+}
 .dg-editor-muted {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -14201,6 +14206,9 @@ body.dg-pane-resizing * {
 }
 .dg-editor-field dt {
   color: var(--text-muted);
+}
+.dg-editor-field dd .dg-editor-muted {
+  font-family: var(--font-interface);
 }
 .dg-editor-field dd {
   margin: 0;

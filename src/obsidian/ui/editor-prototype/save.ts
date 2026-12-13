@@ -10,7 +10,8 @@ import type { Element } from "../../../core/types";
 import { fillPartKeys } from "../../../core/content/part-keys";
 import { validateElement } from "../../../core/content/validate";
 import { sameValue } from "../../../core/patch/hash";
-import { markSaved, planWrites, type DraftPage, type SourceElement } from "../../../core/editor/draft";
+import { markSaved, planWrites, type DraftPage } from "../../../core/editor/draft";
+import type { SourceElement } from "../../../core/content/kind-template";
 import { removeElement, upsertElement } from "../../content-editor";
 import type { SourceManager, SourceTarget } from "../../sources";
 
@@ -51,7 +52,7 @@ export async function saveDraft(sources: SourceManager, target: SourceTarget, pa
   // 1. Any validation error stops the save.
   for (const s of [page.root, ...page.children]) {
     const error = validateElement(s.element).diagnostics.find((d) => d.severity === "error");
-    if (error) return { page, wrote: false, message: `Not saved: ${s.element.name || s.element.id}: ${error.message}` };
+    if (error) return { page, wrote: false, message: `Not saved: ${s.element.name || s.element.id || "an unnamed section"}: ${error.message}` };
   }
 
   // 2. Keys for any modifier or equipment the JSON lens added.
@@ -64,7 +65,7 @@ export async function saveDraft(sources: SourceManager, target: SourceTarget, pa
     // 3. A file changed since the draft was loaded is left alone: there is no merge.
     if (w.baseline) {
       try {
-        const current = await onDisk(sources, target, w.file, w.id);
+        const current = await onDisk(sources, target, w.file, w.baseline.id);
         if (!sameValue(current, w.baseline)) {
           skipped.push(`${w.name} changed on disk since you opened it`);
           continue;
@@ -74,9 +75,9 @@ export async function saveDraft(sources: SourceManager, target: SourceTarget, pa
         continue;
       }
     }
-    // 4. Write it.
+    // 4. Write it: under a changed id, in the old one's place, so the rename is one write.
     try {
-      await upsertElement(sources, target, w.element, { file: w.file });
+      await upsertElement(sources, target, w.element, { file: w.file, ...(w.previousId ? { previousId: w.previousId } : {}) });
       written.push({ id: w.id, element: w.element, file: w.file });
     } catch (e) {
       failed.push(`${w.name}: ${e instanceof Error ? e.message : String(e)}`);

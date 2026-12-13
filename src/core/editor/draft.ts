@@ -1,20 +1,37 @@
 /**
  * PROTOTYPE: throwaway, except the prose editor adapter.
  *
- * The content editor prototype's draft page: a subclass and the subclass-feature elements it
- * owns, held as plain JSON (docs/specs/content-editor-prototype-spec.md §4). Every lens and every
- * embedded editor is a view of this one structure, and every change to it is a function here,
- * so the view only calls them.
+ * The content editor prototype's draft page: a root element and the children it owns, held as
+ * plain JSON (docs/specs/content-editor-prototype-spec.md §4). Which children a root owns, the
+ * levels it offers and how ids are derived are the root kind's template, read through
+ * src/core/content/kind-template.ts. Every lens and every embedded editor is a view of this one
+ * structure, and every change to it is a function here, so the view only calls them.
+ *
+ * A section is addressed by its uid, not its id: an unsaved section's id follows its name, and a
+ * child with no name has no id at all.
  */
 
-import type { Element, Grant, LevelEntry, SourceKey } from "../types";
+import type { ChildSlot, Element, Grant, LevelEntry, SourceKey } from "../types";
 import { sameValue } from "../patch/hash";
-import { CHILD_KIND, NEW_FEATURE_NAME, ROOT_KIND, childTags, classKeyOf, lastSegment, rootTags } from "./templates";
+import {
+  deriveId,
+  findIdCollision,
+  grantId,
+  grantsByLevel,
+  ownedChildren,
+  ownerSegment,
+  type IdCollision,
+  type IdHolder,
+  type SourceElement,
+} from "../content/kind-template";
+import { ROOT_KIND } from "./templates";
+
+export { grantId, type SourceElement };
 
 export type Lens = "text" | "fields" | "json";
 
 export interface DraftSection {
-  /** The full element, the single source of truth. */
+  /** The full element, the single source of truth. Its id is "" while it has no name to derive one from. */
   element: Element;
   /** As last saved or loaded; absent for a new element. */
   baseline?: Element;
@@ -24,15 +41,17 @@ export interface DraftSection {
   lens: Lens;
   /** Stable for the section's life, unlike its id, which follows its name until the first save: the view's key. */
   uid: string;
+  /** A child with no id yet: the level it is to be granted at once it has one. */
+  level?: number;
 }
 
 export interface DraftPage {
   draftId: string;
   /** The writable source it saves to. */
   sourceKey: SourceKey;
-  /** The subclass. */
+  /** The root: a subclass. */
   root: DraftSection;
-  /** Owned subclass-feature elements, in creation order. */
+  /** Owned children, in creation order. */
   children: DraftSection[];
   /** Owned elements deleted since the last save. */
   removed: { id: string; file: string }[];
@@ -41,59 +60,23 @@ export interface DraftPage {
 
 // -- ids ---------------------------------------------------------------------
 
-/** Lowercases, turns spaces into hyphens and drops anything outside `a-z`, `0-9` and `-`. */
-export function slug(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-]/g, "")
-    .replace(/-{2,}/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-/** `base`, or `base-2`, `base-3`... whichever is first not in `taken`. */
-export function uniqueId(base: string, taken: ReadonlySet<string>): string {
-  if (!taken.has(base)) return base;
-  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
-}
-
-/** The namespace of an id: everything before its first colon. */
-export function namespaceOf(id: string): string {
-  const at = id.indexOf(":");
-  return at === -1 ? id : id.slice(0, at);
-}
-
-/** The root's owner segment, which names its children's ids and tags. */
+/** The root's owner segment, which names its children's ids. */
 export function ownerOf(page: Pick<DraftPage, "root">): string {
-  return lastSegment(page.root.element.id);
-}
-
-function rootIdFor(ns: string, name: string, taken: ReadonlySet<string>): string {
-  return uniqueId(`${ns}:subclass:${slug(name) || "subclass"}`, taken);
-}
-
-function childIdFor(ns: string, owner: string, name: string, taken: ReadonlySet<string>): string {
-  return uniqueId(`${ns}:${owner}:${slug(name) || "feature"}`, taken);
+  return ownerSegment(page.root.element.id);
 }
 
 // -- grants and levels ---------------------------------------------------------
 
-export function grantId(grant: Grant): string {
-  return typeof grant === "string" ? grant : grant.id;
-}
-
-/** Every `levels.<n>` entry's grants, by level, ascending. */
-function levelGrants(root: Element): [number, Grant[]][] {
-  return Object.entries(root.levels ?? {})
-    .map(([level, entry]) => [Number(level), entry?.grants ?? []] as [number, Grant[]])
-    .filter(([level]) => Number.isFinite(level))
-    .sort((a, b) => a[0] - b[0]);
-}
-
-/** The level whose grants name `id`, or undefined. */
+/** The lowest level whose grants name `id`, or undefined. */
 export function levelOf(root: Element, id: string): number | undefined {
-  return levelGrants(root).find(([, grants]) => grants.some((g) => grantId(g) === id))?.[0];
+  if (!id) return undefined;
+  for (const [level, grants] of grantsByLevel(root)) if (level !== undefined && grants.some((g) => grantId(g) === id)) return level;
+  return undefined;
+}
+
+/** A child's level: where the root grants it, or, with no id yet, where it will. */
+export function sectionLevel(page: DraftPage, section: DraftSection): number | undefined {
+  return section.element.id ? levelOf(page.root.element, section.element.id) : section.level;
 }
 
 function withLevels(root: Element, levels: Record<string, LevelEntry>): Element {
@@ -139,43 +122,31 @@ function renameGrant(root: Element, from: string, to: string): Element {
   return withLevels(root, levels);
 }
 
-// -- ownership ------------------------------------------------------------------
-
-/** An element as read from a source's own files, with the file it is in. */
-export interface SourceElement {
-  element: Element;
-  file?: string;
-}
-
 /**
- * The children a subclass owns, out of the elements its own source holds: a `subclass-feature`
- * named in one of its `levels.<n>.grants`, with the subclass's `source`. Every other grant (a
- * spell, say) is not a child and is left as it is.
+ * A child's id going from `from` to `to`, on the root's grants: renamed, put at its pending level
+ * when it first has an id, or taken out (its level kept on the section) when it loses it.
  */
-export function ownedChildren(root: Element, candidates: readonly SourceElement[]): SourceElement[] {
-  const byId = new Map(candidates.map((c) => [c.element.id, c]));
-  const out: SourceElement[] = [];
-  const seen = new Set<string>();
-  for (const [, grants] of levelGrants(root))
-    for (const g of grants) {
-      const id = grantId(g);
-      const found = byId.get(id);
-      if (seen.has(id) || !found) continue;
-      if (found.element.kind !== CHILD_KIND || found.element.source !== root.source) continue;
-      seen.add(id);
-      out.push(found);
-    }
-  return out;
+function followId(root: Element, child: DraftSection, from: string, to: string): { root: Element; child: DraftSection } {
+  if (from === to) return { root, child };
+  if (from && to) return { root: renameGrant(root, from, to), child };
+  if (from) {
+    const level = levelOf(root, from);
+    return { root: takeGrant(root, from).root, child: { ...child, ...(level !== undefined ? { level } : {}) } };
+  }
+  const { level, ...rest } = child;
+  return { root: level === undefined ? root : putGrant(root, level, to), child: rest };
 }
+
+// -- ownership ------------------------------------------------------------------
 
 /**
  * The root's grants that name no element at all: not a child, and not in `known` (the content
  * index's ids). Kept on the root as they are; the page warns about them.
  */
 export function unresolvedGrants(page: DraftPage, known: (id: string) => boolean): string[] {
-  const children = new Set(page.children.map((c) => c.element.id));
+  const children = pageIds(page);
   const out: string[] = [];
-  for (const [, grants] of levelGrants(page.root.element))
+  for (const [, grants] of grantsByLevel(page.root.element))
     for (const g of grants) {
       const id = grantId(g);
       if (!children.has(id) && !known(id) && !out.includes(id)) out.push(id);
@@ -199,19 +170,25 @@ export interface NewPageInput {
 
 export function newPage(input: NewPageInput): DraftPage {
   const element: Element = {
-    id: rootIdFor(input.sourcebook, input.name, input.taken),
+    id: deriveId({ source: input.sourcebook, kind: ROOT_KIND, name: input.name }, input.taken) ?? "",
     kind: ROOT_KIND,
     name: input.name,
     source: input.sourcebook,
     class: input.classId,
-    tags: rootTags(classKeyOf({ class: input.classId })),
     text: "",
   };
   return { draftId: input.draftId, sourceKey: input.sourceKey, root: { element, lens: "text", uid: "s0" }, children: [], removed: [], updatedAt: input.now };
 }
 
-/** A page for a subclass read from its source's files, each element's baseline its JSON as read. */
-export function loadPage(input: { draftId: string; sourceKey: SourceKey; root: SourceElement; candidates: readonly SourceElement[]; now: number }): DraftPage {
+/** A page for a root read from its source's files, owning what its kind's `slots` say; each baseline is the JSON as read. */
+export function loadPage(input: {
+  draftId: string;
+  sourceKey: SourceKey;
+  root: SourceElement;
+  candidates: readonly SourceElement[];
+  slots: readonly ChildSlot[];
+  now: number;
+}): DraftPage {
   let n = 0;
   const section = ({ element, file }: SourceElement): DraftSection => ({
     element: structuredClone(element),
@@ -224,7 +201,7 @@ export function loadPage(input: { draftId: string; sourceKey: SourceKey; root: S
     draftId: input.draftId,
     sourceKey: input.sourceKey,
     root: section(input.root),
-    children: ownedChildren(input.root.element, input.candidates).map(section),
+    children: ownedChildren(input.root.element, input.candidates, input.slots).children.map(section),
     removed: [],
     updatedAt: input.now,
   };
@@ -238,7 +215,7 @@ function touched(page: DraftPage, now: number, change: Partial<DraftPage>): Draf
 
 /** Every id the page holds, so a new one can be checked against the rest of the content too. */
 export function pageIds(page: DraftPage): Set<string> {
-  return new Set([page.root.element.id, ...page.children.map((c) => c.element.id)]);
+  return new Set([page.root.element.id, ...page.children.map((c) => c.element.id)].filter(Boolean));
 }
 
 function nextUid(page: DraftPage): string {
@@ -246,109 +223,128 @@ function nextUid(page: DraftPage): string {
   return `s${Math.max(0, ...used) + 1}`;
 }
 
-/** The children in level order; ties keep creation order. */
+/** The children in level order; ties keep creation order, and a child at no level goes last. */
 export function orderedChildren(page: DraftPage): DraftSection[] {
-  const levelFor = (s: DraftSection) => levelOf(page.root.element, s.element.id) ?? Number.MAX_SAFE_INTEGER;
+  const levelFor = (s: DraftSection) => sectionLevel(page, s) ?? Number.MAX_SAFE_INTEGER;
   return page.children.map((s, i) => ({ s, i })).sort((a, b) => levelFor(a.s) - levelFor(b.s) || a.i - b.i).map(({ s }) => s);
 }
 
-/** A child at `level`, named "New feature", its id granted there. Returns the page and the new id. */
-export function addChild(page: DraftPage, level: number, taken: ReadonlySet<string>, now: number): { page: DraftPage; id: string } {
-  const root = page.root.element;
-  const owner = ownerOf(page);
-  const all = new Set([...taken, ...pageIds(page)]);
-  const id = childIdFor(namespaceOf(root.id), owner, NEW_FEATURE_NAME, all);
-  const element: Element = { id, kind: CHILD_KIND, name: NEW_FEATURE_NAME, source: root.source, tags: childTags(owner, classKeyOf(root)), text: "" };
-  return {
-    id,
-    page: touched(page, now, {
-      root: { ...page.root, element: putGrant(root, level, id) },
-      children: [...page.children, { element, lens: "text", uid: nextUid(page) }],
-    }),
-  };
+/**
+ * A child of `kind` at `level`, with the root's `source` and no name. It has no id until it is
+ * named, and the root grants it at `level` from then. Returns the page and the new section's uid.
+ */
+export function addChild(page: DraftPage, kind: string, level: number, now: number): { page: DraftPage; uid: string } {
+  const uid = nextUid(page);
+  const element: Element = { id: "", kind, name: "", source: page.root.element.source, text: "" };
+  return { uid, page: touched(page, now, { children: [...page.children, { element, lens: "text", uid, level }] }) };
+}
+
+/** The section with `uid`, root or child. */
+export function sectionOf(page: DraftPage, uid: string): DraftSection | undefined {
+  return page.root.uid === uid ? page.root : page.children.find((c) => c.uid === uid);
+}
+
+/** The section whose element has `id`. */
+export function sectionById(page: DraftPage, id: string): DraftSection | undefined {
+  if (!id) return undefined;
+  return page.root.element.id === id ? page.root : page.children.find((c) => c.element.id === id);
+}
+
+function mapSection(page: DraftPage, uid: string, f: (s: DraftSection) => DraftSection): Partial<DraftPage> {
+  if (page.root.uid === uid) return { root: f(page.root) };
+  return { children: page.children.map((c) => (c.uid === uid ? f(c) : c)) };
 }
 
 /** Deletes a child: out of the draft and every grant, and into `removed` if it is on disk. */
-export function removeChild(page: DraftPage, id: string, now: number): DraftPage {
-  const child = page.children.find((c) => c.element.id === id);
+export function removeChild(page: DraftPage, uid: string, now: number): DraftPage {
+  const child = page.children.find((c) => c.uid === uid);
   if (!child) return page;
   const onDisk = child.baseline && child.file ? [{ id: child.baseline.id, file: child.file }] : [];
   return touched(page, now, {
-    root: { ...page.root, element: takeGrant(page.root.element, id).root },
+    root: child.element.id ? { ...page.root, element: takeGrant(page.root.element, child.element.id).root } : page.root,
     children: page.children.filter((c) => c !== child),
     removed: [...page.removed, ...onDisk],
   });
 }
 
 /** Moves a child's grant to `level`. The child's own data does not change. */
-export function moveChild(page: DraftPage, id: string, level: number, now: number): DraftPage {
-  if (levelOf(page.root.element, id) === level) return page;
+export function moveChild(page: DraftPage, uid: string, level: number, now: number): DraftPage {
+  const child = page.children.find((c) => c.uid === uid);
+  if (!child || sectionLevel(page, child) === level) return page;
+  const id = child.element.id;
+  if (!id) return touched(page, now, mapSection(page, uid, (s) => ({ ...s, level })));
   const { root, grant } = takeGrant(page.root.element, id);
   return touched(page, now, { root: { ...page.root, element: putGrant(root, level, grant ?? id) } });
 }
 
-/** The section holding `id`, root or child. */
-export function sectionOf(page: DraftPage, id: string): DraftSection | undefined {
-  return page.root.element.id === id ? page.root : page.children.find((c) => c.element.id === id);
-}
-
-function mapSection(page: DraftPage, id: string, f: (s: DraftSection) => DraftSection): Partial<DraftPage> {
-  if (page.root.element.id === id) return { root: f(page.root) };
-  return { children: page.children.map((c) => (c.element.id === id ? f(c) : c)) };
-}
-
-export function setLens(page: DraftPage, id: string, lens: Lens): DraftPage {
-  return { ...page, ...mapSection(page, id, (s) => ({ ...s, lens })) };
+export function setLens(page: DraftPage, uid: string, lens: Lens): DraftPage {
+  return { ...page, ...mapSection(page, uid, (s) => ({ ...s, lens })) };
 }
 
 /** Sets one field of a section's element (`name`, `text`). A rename re-derives unsaved ids. */
-export function setField(page: DraftPage, id: string, field: "name" | "text", value: string, taken: ReadonlySet<string>, now: number): DraftPage {
-  const next = touched(page, now, mapSection(page, id, (s) => ({ ...s, element: { ...s.element, [field]: value } })));
+export function setField(page: DraftPage, uid: string, field: "name" | "text", value: string, taken: ReadonlySet<string>, now: number): DraftPage {
+  const next = touched(page, now, mapSection(page, uid, (s) => ({ ...s, element: { ...s.element, [field]: value } })));
   return field === "name" ? rederiveIds(next, taken) : next;
 }
 
 /**
- * Replaces a section's whole element (the JSON lens). An id or kind change on a saved element
- * is refused, since an id is fixed at the first save.
+ * Replaces a section's whole element (the JSON lens). A kind change on a saved element is
+ * refused. An id change is taken as given, a child's grant following it: confirming one on a
+ * saved element is the editor's job, with `planIdChange`.
  */
-export function replaceElement(page: DraftPage, id: string, element: Element, now: number): { page: DraftPage; error?: string } {
-  const section = sectionOf(page, id);
+export function replaceElement(page: DraftPage, uid: string, element: Element, now: number): { page: DraftPage; error?: string } {
+  const section = sectionOf(page, uid);
   if (!section) return { page };
-  if (section.baseline && (element.id !== section.baseline.id || element.kind !== section.baseline.kind))
-    return { page, error: "id and kind can't change after the first save" };
-  let next = touched(page, now, mapSection(page, id, (s) => ({ ...s, element })));
-  if (element.id !== id && section !== page.root) next = { ...next, root: { ...next.root, element: renameGrant(next.root.element, id, element.id) } };
-  return { page: next };
+  if (section.baseline && element.kind !== section.baseline.kind) return { page, error: "kind can't change after the first save" };
+  if (section === page.root) return { page: touched(page, now, { root: { ...section, element } }) };
+  const { root, child } = followId(page.root.element, { ...section, element }, section.element.id, element.id);
+  return { page: touched(page, now, { root: { ...page.root, element: root }, children: page.children.map((c) => (c === section ? child : c)) }) };
 }
 
 /**
  * An id is fixed at the first save, and follows the name until then: an unsaved section's id is
  * worked out from its name again, and an unsaved root's new owner segment reaches its unsaved
- * children's ids and tags. `taken` is the content's ids, which the page's own are not checked
- * against.
+ * children's ids. `taken` is the content's ids, which the page's own are not checked against.
  */
 export function rederiveIds(page: DraftPage, taken: ReadonlySet<string>): DraftPage {
   const mine = pageIds(page);
   const others = new Set([...taken].filter((id) => !mine.has(id)));
-  const claim = (id: string) => (others.add(id), id);
+  const claim = (id: string | undefined) => (id && others.add(id), id ?? "");
 
   let root = page.root;
-  const oldOwner = ownerOf(page);
-  if (!root.baseline) root = { ...root, element: { ...root.element, id: claim(rootIdFor(namespaceOf(root.element.id), root.element.name, others)) } };
-  else others.add(root.element.id);
-  const owner = lastSegment(root.element.id);
-  const ns = namespaceOf(root.element.id);
+  if (!root.baseline) {
+    const { source, kind, name } = root.element;
+    root = { ...root, element: { ...root.element, id: claim(deriveId({ source, kind, name }, others)) } };
+  } else others.add(root.element.id);
   for (const c of page.children) if (c.baseline) others.add(c.element.id);
 
   let rootElement = root.element;
   const children = page.children.map((c) => {
     if (c.baseline) return c;
-    const id = claim(childIdFor(ns, owner, c.element.name, others));
-    rootElement = renameGrant(rootElement, c.element.id, id);
-    const tags = c.element.tags?.map((t) => (t === `${oldOwner}-feature` ? `${owner}-feature` : t));
-    return { ...c, element: { ...c.element, id, ...(tags ? { tags } : {}) } };
+    const id = rootElement.id ? claim(deriveId({ source: c.element.source, name: c.element.name, parentId: rootElement.id }, others)) : "";
+    const moved = followId(rootElement, c, c.element.id, id);
+    rootElement = moved.root;
+    return { ...moved.child, element: { ...c.element, id } };
   });
   return { ...page, root: { ...root, element: rootElement }, children };
+}
+
+// -- id collisions -------------------------------------------------------------------
+
+/**
+ * Each section whose id something else holds, by uid: the content's other elements (`holders`),
+ * or another section of the page, which is in the page's own source.
+ */
+export function pageIdCollisions(page: DraftPage, holders: (id: string) => readonly IdHolder[], sourceName = ""): Map<string, IdCollision> {
+  const sections = [page.root, ...page.children];
+  const out = new Map<string, IdCollision>();
+  for (const s of sections) {
+    const onPage = (id: string): IdHolder[] =>
+      sections.filter((o) => o !== s && o.element.id === id).map((o) => ({ sourceKey: page.sourceKey, sourceName, name: o.element.name }));
+    const found = findIdCollision(s.element.id, { sourceKey: page.sourceKey, baselineId: s.baseline?.id }, (id) => [...onPage(id), ...holders(id)]);
+    if (found) out.set(s.uid, found);
+  }
+  return out;
 }
 
 // -- dirty and saving ------------------------------------------------------------------
@@ -370,6 +366,8 @@ export interface PlannedWrite {
   file: string;
   /** What it was when loaded, to check the disk against; absent for a new element. */
   baseline?: Element;
+  /** The id it was saved under, when that changed: the element is written in its place. */
+  previousId?: string;
 }
 
 /**
@@ -385,6 +383,7 @@ export function planWrites(page: DraftPage): PlannedWrite[] {
     element: s.element,
     file: s.file ?? pageFile,
     ...(s.baseline ? { baseline: s.baseline } : {}),
+    ...(s.baseline && s.baseline.id !== s.element.id ? { previousId: s.baseline.id } : {}),
   }));
 }
 

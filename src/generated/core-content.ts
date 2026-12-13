@@ -3,7 +3,7 @@ import type { Element } from "../core/types";
 
 export const CORE_SOURCE_ID = "core";
 export const CORE_SOURCE_NAME = "Dragonglass Core";
-export const CORE_SOURCE_VERSION = "sha256:e1d46601375018d9";
+export const CORE_SOURCE_VERSION = "sha256:037941e17a04c2f7";
 export const CORE_ELEMENTS: Element[] = [
   {
     "id": "core:kind:kind",
@@ -130,7 +130,40 @@ export const CORE_ELEMENTS: Element[] = [
     "order": 22,
     "aliases": [
       "archetype"
-    ]
+    ],
+    "template": {
+      "fields": [
+        {
+          "key": "class",
+          "type": "ref",
+          "refKind": "class",
+          "hint": "The class this subclass belongs to"
+        },
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <class>-subclass, e.g. paladin-subclass"
+        }
+      ],
+      "parts": [
+        "grants",
+        "choices",
+        "modifiers",
+        "resources",
+        "actions"
+      ],
+      "children": [
+        {
+          "kind": "subclass-feature",
+          "suggestedLevels": [
+            3,
+            7,
+            10,
+            14
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:subclass-feature",
@@ -142,7 +175,25 @@ export const CORE_ELEMENTS: Element[] = [
     "plural": "Subclass Features",
     "tab": "features",
     "display": "list",
-    "order": 23
+    "order": 23,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <subclass>-feature and <class>-feature, e.g. devotion-feature, paladin-feature"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:background",
@@ -218,7 +269,64 @@ export const CORE_ELEMENTS: Element[] = [
     "tab": "spells",
     "display": "table",
     "browsable": true,
-    "order": 50
+    "order": 50,
+    "template": {
+      "fields": [
+        {
+          "key": "spellLevel",
+          "type": "number",
+          "min": 0,
+          "max": 9,
+          "hint": "0 is a cantrip"
+        },
+        {
+          "key": "school",
+          "type": "string",
+          "options": [
+            "abjuration",
+            "conjuration",
+            "divination",
+            "enchantment",
+            "evocation",
+            "illusion",
+            "necromancy",
+            "transmutation"
+          ]
+        },
+        {
+          "key": "castingTime",
+          "type": "string"
+        },
+        {
+          "key": "range",
+          "type": "string"
+        },
+        {
+          "key": "components",
+          "type": "string"
+        },
+        {
+          "key": "duration",
+          "type": "string"
+        },
+        {
+          "key": "concentration",
+          "type": "boolean"
+        },
+        {
+          "key": "ritual",
+          "type": "boolean"
+        },
+        {
+          "key": "tags",
+          "type": "tags"
+        }
+      ],
+      "parts": [
+        "actions",
+        "effects"
+      ]
+    }
   },
   {
     "id": "core:kind:item",

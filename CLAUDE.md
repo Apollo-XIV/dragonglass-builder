@@ -46,7 +46,8 @@ src/core/            the rules engine, no Obsidian imports
   expr/              the expression language: parser and evaluator, never eval
   content/           validator, ContentIndex (and its patch overlay), requirements, source
                      bundles, part keys; catalog.ts is the query layer the sources UI and
-                     content browser read
+                     content browser read; kind-template.ts reads a kind's editor template
+                     and owns id derivation, collisions and child ownership
   patch/             the .5epatch format: paths, array modes, base hashes, apply, diff, squash
   sources/           manifests, discovery, source keys, reconciling a re-read, patch toggles,
                      local patches, and effectiveSources: what is in force for a scope

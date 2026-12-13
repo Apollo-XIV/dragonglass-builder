@@ -2,15 +2,17 @@
  * PROTOTYPE: throwaway, except the prose editor adapter.
  *
  * One section of the page (spec §3): kind label, title, lens toggle, body, Mechanics bar. No
- * card, border or divider; the kind label and the gap above it are the only separation.
+ * card, border or divider; the kind label and the gap above it are the only separation. The
+ * levels it offers, the parts it lists first and the fields it shows are the kind's template.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { validateElement } from "../../../core/content/validate";
 import { sameValue } from "../../../core/patch/hash";
-import { grantId, levelOf, type DraftSection, type Lens } from "../../../core/editor/draft";
-import { ALL_LEVELS, FEATURE_LEVELS } from "../../../core/editor/templates";
-import type { Diagnostic, Element } from "../../../core/types";
+import { grantId, type DraftSection, type Lens } from "../../../core/editor/draft";
+import { ALL_LEVELS } from "../../../core/editor/templates";
+import type { FieldSuggestion, IdCollision } from "../../../core/content/kind-template";
+import type { ChildSlot, Diagnostic, Element, PartName } from "../../../core/types";
 import { Icon } from "../components";
 import { ProseEditor, type ProseEditorRef } from "./ProseEditor";
 
@@ -20,8 +22,12 @@ export interface SectionActions {
   setLens(lens: Lens): void;
   /** Replaces the element from the JSON lens; returns an error to show instead. */
   replace(element: Element): string | undefined;
-  /** Root only. */
-  addFeature?(level: number): void;
+  /** Asks before a saved element's id changes; resolves whether to change it. */
+  confirmIdChange(next: Element): Promise<boolean>;
+  /** Whether an id is taken by something else, for an id typed but not yet confirmed. */
+  checkId(id: string): IdCollision | undefined;
+  /** Root only: a child of the slot's kind at a level. */
+  addChild?(kind: string, level: number): void;
   /** Children only. */
   setLevel?(level: number): void;
   remove?(): void;
@@ -29,10 +35,20 @@ export interface SectionActions {
 
 export interface SectionProps {
   section: DraftSection;
-  /** The root element, for a child's level and for grant names. */
-  root: Element;
   isRoot: boolean;
+  /** A child's level: where the root grants it. */
+  level?: number;
   kindLabel: string;
+  /** A kind's display label, for the add buttons when a root offers more than one kind. */
+  kindLabelOf(kind: string): string;
+  /** Root only: the kinds it offers to add, from its kind's template. */
+  slots?: readonly ChildSlot[];
+  /** The parts to list first, from the kind's template. */
+  partOrder?: readonly PartName[];
+  /** The fields the kind's template suggests. */
+  fields: readonly FieldSuggestion[];
+  /** Another element that holds this section's id. */
+  collision?: IdCollision;
   /** A grant's name: the page's own children first, then the content. */
   nameOf(id: string): string | undefined;
   sourcePath?: string;
@@ -49,11 +65,12 @@ const LENSES: { lens: Lens; icon: string; label: string }[] = [
   { lens: "json", icon: "braces", label: "JSON" },
 ];
 
-export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, unresolved, focusTitle, onTitleFocused, actions }: SectionProps): ReactNode {
+export function Section(props: SectionProps): ReactNode {
+  const { section, isRoot, level, kindLabel, nameOf, sourcePath, unresolved, focusTitle, onTitleFocused, actions } = props;
   const { element } = section;
   const prose = useRef<ProseEditorRef>(null);
   const title = useRef<HTMLInputElement>(null);
-  const diagnostics = useDebouncedDiagnostics(element);
+  const { diagnostics, collision } = useDebouncedDiagnostics(element, props.collision);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -63,9 +80,12 @@ export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, 
     onTitleFocused?.();
   }, [focusTitle, onTitleFocused]);
 
-  const level = isRoot ? undefined : levelOf(root, element.id);
-  const warnings = [...diagnostics.filter((d) => d.severity !== "error").map((d) => d.message), ...(unresolved ?? []).map((id) => `no element "${id}" for this grant`)];
-  const errors = diagnostics.filter((d) => d.severity === "error");
+  const warnings = [
+    ...diagnostics.filter((d) => d.severity !== "error").map((d) => d.message),
+    ...(collision?.severity === "warning" ? [collision.message] : []),
+    ...(unresolved ?? []).map((id) => `no element "${id}" for this grant`),
+  ];
+  const errors = [...diagnostics.filter((d) => d.severity === "error"), ...(collision?.severity === "error" ? [collision] : [])];
 
   return (
     <section className="dg-editor-section">
@@ -121,8 +141,8 @@ export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, 
         {section.lens === "text" && (
           <ProseEditor ref={prose} value={element.text ?? ""} placeholder="Write the description…" sourcePath={sourcePath} onChange={actions.setText} />
         )}
-        {section.lens === "fields" && <FieldsLens element={element} />}
-        {section.lens === "json" && <JsonLens element={element} replace={actions.replace} />}
+        {section.lens === "fields" && <FieldsLens element={element} fields={props.fields} nameOf={nameOf} />}
+        {section.lens === "json" && <JsonLens section={section} collision={collision} actions={actions} />}
       </div>
 
       <button className="dg-editor-mechanics-bar" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -134,7 +154,7 @@ export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, 
       </button>
       {open && (
         <div className="dg-editor-mechanics">
-          <PartRows element={element} nameOf={nameOf} />
+          <PartRows element={element} order={props.partOrder} nameOf={nameOf} />
           <a
             className="dg-editor-json-link"
             href="#"
@@ -149,7 +169,7 @@ export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, 
             <ul className="dg-editor-diagnostics">
               {errors.map((d, i) => (
                 <li key={`e${i}`} className="is-error">
-                  {d.path ? <code>{d.path}</code> : null} {d.message}
+                  {"path" in d && d.path ? <code>{d.path}</code> : null} {d.message}
                 </li>
               ))}
               {diagnostics
@@ -159,6 +179,11 @@ export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, 
                     {d.path ? <code>{d.path}</code> : null} {d.message}
                   </li>
                 ))}
+              {collision?.severity === "warning" && (
+                <li className="is-warning">
+                  <code>id</code> {collision.message}
+                </li>
+              )}
               {(unresolved ?? []).map((id) => (
                 <li key={id} className="is-warning">
                   <code>levels</code> no element "{id}" for this grant
@@ -166,10 +191,12 @@ export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, 
               ))}
             </ul>
           )}
-          {isRoot && actions.addFeature && <AddFeature add={actions.addFeature} />}
+          {isRoot && actions.addChild && props.slots?.map((slot) => (
+            <AddChild key={slot.kind} slot={slot} label={props.slots!.length > 1 ? props.kindLabelOf(slot.kind) : undefined} add={actions.addChild!} />
+          ))}
           {!isRoot && actions.remove && (
             <button className="dg-editor-delete mod-warning" onClick={actions.remove}>
-              Delete feature
+              Delete {kindLabel.toLowerCase()}
             </button>
           )}
         </div>
@@ -178,22 +205,25 @@ export function Section({ section, root, isRoot, kindLabel, nameOf, sourcePath, 
   );
 }
 
-function AddFeature({ add }: { add(level: number): void }): ReactNode {
+/** One "+ Lv N" per level the slot suggests, and "Other level" for any of 1 to 20. */
+function AddChild({ slot, label, add }: { slot: ChildSlot; label?: string; add(kind: string, level: number): void }): ReactNode {
+  const suffix = label ? ` ${label}` : "";
   return (
     <div className="dg-editor-add">
-      {FEATURE_LEVELS.map((n) => (
-        <button key={n} className="dg-editor-add-button" onClick={() => add(n)}>
+      {(slot.suggestedLevels ?? []).map((n) => (
+        <button key={n} className="dg-editor-add-button" onClick={() => add(slot.kind, n)}>
           + Lv {n}
+          {suffix}
         </button>
       ))}
       <label className="dg-editor-add-button dg-editor-add-other">
-        <span>+ Other level</span>
+        <span>+ Other level{suffix}</span>
         <select
           value=""
           onChange={(e) => {
-            if (e.target.value) add(Number(e.target.value));
+            if (e.target.value) add(slot.kind, Number(e.target.value));
           }}
-          aria-label="Add a feature at another level"
+          aria-label={`Add at another level${suffix}`}
         >
           <option value="">Level…</option>
           {ALL_LEVELS.map((n) => (
@@ -207,29 +237,58 @@ function AddFeature({ add }: { add(level: number): void }): ReactNode {
   );
 }
 
-/** Validation after every change, 300 ms after the last. */
-function useDebouncedDiagnostics(element: Element): Diagnostic[] {
-  const [diagnostics, setDiagnostics] = useState<Diagnostic[]>(() => validateElement(element).diagnostics);
+/** Validation and the id's collision after every change, 300 ms after the last. */
+function useDebouncedDiagnostics(element: Element, collision: IdCollision | undefined): { diagnostics: Diagnostic[]; collision?: IdCollision } {
+  const [state, setState] = useState(() => ({ diagnostics: validateElement(element).diagnostics, collision }));
   useEffect(() => {
-    const timer = window.setTimeout(() => setDiagnostics(validateElement(element).diagnostics), 300);
+    const timer = window.setTimeout(() => setState({ diagnostics: validateElement(element).diagnostics, collision }), 300);
     return () => window.clearTimeout(timer);
-  }, [element]);
-  return [...diagnostics].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error"));
+  }, [element, collision?.message, collision?.severity]); // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    diagnostics: [...state.diagnostics].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error")),
+    ...(state.collision ? { collision: state.collision } : {}),
+  };
 }
 
 // -- lenses ---------------------------------------------------------------------------
 
-const FIELD_NAMES = ["id", "kind", "source", "page", "class", "tags"] as const;
+/** Element fields that are never a scalar to list: the name and text have their own editors, and parts are mechanics. */
+const NOT_FIELDS = new Set(["name", "text", "levels", "grants", "choices", "modifiers", "resources", "actions", "effects", "innateSpells", "equipment", "spellListAdditions"]);
 
-function FieldsLens({ element }: { element: Element }): ReactNode {
+function shown(value: unknown, field: FieldSuggestion | undefined, nameOf: (id: string) => string | undefined): string {
+  if (value === undefined) return "—";
+  if (Array.isArray(value)) return value.length ? value.map(String).join(", ") : "—";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (field?.type === "ref" && typeof value === "string") return nameOf(value) ?? value;
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+/**
+ * Read-only until the field editor comes: the id, kind and source, then the fields the kind's
+ * template suggests (empty ones too), then anything else scalar the element carries.
+ */
+function FieldsLens({ element, fields, nameOf }: { element: Element; fields: readonly FieldSuggestion[]; nameOf(id: string): string | undefined }): ReactNode {
+  const suggested = new Map(fields.map((f) => [f.key, f]));
+  const rest = Object.keys(element).filter((k) => !["id", "kind", "source"].includes(k) && !suggested.has(k) && !NOT_FIELDS.has(k));
+  const rows: { key: string; label: string; field?: FieldSuggestion }[] = [
+    { key: "id", label: "Id" },
+    { key: "kind", label: "Kind" },
+    { key: "source", label: "Source" },
+    ...fields.map((f) => ({ key: f.key, label: f.label, field: f })),
+    ...rest.map((k) => ({ key: k, label: k })),
+  ];
   return (
     <div className="dg-editor-fields">
-      <p className="dg-editor-muted">The field editor comes later. These are the fields this kind will show.</p>
+      <p className="dg-editor-muted">The field editor comes later. These are the fields this kind shows.</p>
       <dl>
-        {FIELD_NAMES.filter((f) => element[f] !== undefined).map((f) => (
-          <div key={f} className="dg-editor-field">
-            <dt>{f}</dt>
-            <dd>{Array.isArray(element[f]) ? (element[f] as unknown[]).join(", ") : String(element[f])}</dd>
+        {rows.map(({ key, label, field }) => (
+          <div key={key} className="dg-editor-field">
+            <dt>{label}</dt>
+            <dd>
+              {shown(element[key], field, nameOf)}
+              {field?.hint && <div className="dg-editor-muted">{field.hint}</div>}
+            </dd>
           </div>
         ))}
       </dl>
@@ -243,25 +302,40 @@ function pretty(element: Element): string {
 
 /**
  * The whole element as JSON. A change applies once the buffer parses and validates without
- * errors; until then the buffer stays as typed and the element keeps its last good value.
+ * errors; until then the buffer stays as typed and the element keeps its last good value. A
+ * change to a saved element's id is held until the buffer loses focus, and is only taken once
+ * it is confirmed.
  */
-function JsonLens({ element, replace }: { element: Element; replace(element: Element): string | undefined }): ReactNode {
+function JsonLens({ section, collision, actions }: { section: DraftSection; collision?: IdCollision; actions: SectionActions }): ReactNode {
+  const { element } = section;
   const [buffer, setBuffer] = useState(() => pretty(element));
   const [error, setError] = useState<string>();
+  /** The buffer as parsed, while its id change waits to be confirmed. */
+  const [pending, setPending] = useState<Element>();
+  const [pendingCollision, setPendingCollision] = useState<IdCollision>();
   const area = useRef<HTMLTextAreaElement>(null);
+  const current = useRef(section);
+  current.current = section;
+  const checkId = useRef(actions.checkId);
+  checkId.current = actions.checkId;
 
   // A change from elsewhere (the title) reaches the buffer, unless the buffer is mid-edit.
   useEffect(() => {
-    if (error) return;
-    setBuffer((current) => {
+    if (error || pending) return;
+    setBuffer((text) => {
       try {
-        if (sameValue(JSON.parse(current), element)) return current;
+        if (sameValue(JSON.parse(text), element)) return text;
       } catch {
-        return current;
+        return text;
       }
       return pretty(element);
     });
-  }, [element, error]);
+  }, [element, error, pending]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPendingCollision(pending ? checkId.current(pending.id) : undefined), 300);
+    return () => window.clearTimeout(timer);
+  }, [pending?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = area.current;
@@ -284,12 +358,41 @@ function JsonLens({ element, replace }: { element: Element; replace(element: Ele
       setError(`${first.path ? `${first.path}: ` : ""}${first.message}`);
       return;
     }
-    setError(replace(parsed as Element));
+    const next = parsed as Element;
+    const { baseline, element: now } = current.current;
+    // A saved element's id, changing to anything but what it was saved as: held for confirming.
+    if (baseline && next.id !== now.id && next.id !== baseline.id) {
+      setError(undefined);
+      setPending(next);
+      return;
+    }
+    setPending(undefined);
+    setError(actions.replace(next));
   };
 
+  const onBlur = async () => {
+    const next = pending;
+    if (!next) return;
+    const change = await actions.confirmIdChange(next);
+    const kept = change ? next : { ...next, id: current.current.element.id };
+    setPending(undefined);
+    if (!change) setBuffer(pretty(kept));
+    setError(actions.replace(kept));
+  };
+
+  const shownCollision = pending ? pendingCollision : collision;
   return (
     <div className="dg-editor-json">
-      <textarea ref={area} className="dg-editor-json-area" spellCheck={false} value={buffer} onChange={(e) => onChange(e.target.value)} />
+      <textarea
+        ref={area}
+        className="dg-editor-json-area"
+        spellCheck={false}
+        value={buffer}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => void onBlur()}
+      />
+      {pending && <div className="dg-editor-muted">The id has changed. Click away from the JSON to confirm it.</div>}
+      {shownCollision && <div className={shownCollision.severity === "error" ? "dg-editor-json-error" : "dg-editor-json-warning"}>{shownCollision.message}</div>}
       {error && <div className="dg-editor-json-error">{error}</div>}
     </div>
   );
@@ -298,6 +401,7 @@ function JsonLens({ element, replace }: { element: Element; replace(element: Ele
 // -- the parts ------------------------------------------------------------------------
 
 const PARTS = ["grants", "choices", "modifiers", "resources", "actions", "effects", "innateSpells", "equipment", "levels"] as const;
+type Part = (typeof PARTS)[number];
 
 function named(item: unknown): string {
   if (typeof item === "string") return item;
@@ -307,7 +411,7 @@ function named(item: unknown): string {
 }
 
 /** One line for a part: what a reader needs to recognise it. */
-function summary(part: (typeof PARTS)[number], value: unknown, nameOf: (id: string) => string | undefined): string {
+function summary(part: Part, value: unknown, nameOf: (id: string) => string | undefined): string {
   if (part === "levels") {
     const levels = Object.entries((value ?? {}) as Record<string, { grants?: unknown[] }>);
     return levels
@@ -326,8 +430,10 @@ function summary(part: (typeof PARTS)[number], value: unknown, nameOf: (id: stri
   return items.map(named).join(", ");
 }
 
-function PartRows({ element, nameOf }: { element: Element; nameOf(id: string): string | undefined }): ReactNode {
-  const present = PARTS.filter((p) => element[p] !== undefined);
+/** The parts the element carries: the template's first, in its order, then the rest in schema order. */
+function PartRows({ element, order, nameOf }: { element: Element; order?: readonly PartName[]; nameOf(id: string): string | undefined }): ReactNode {
+  const ordered: Part[] = [...(order ?? []), ...PARTS.filter((p) => !(order as readonly string[] | undefined)?.includes(p))];
+  const present = ordered.filter((p) => element[p] !== undefined);
   if (!present.length) return <p className="dg-editor-muted">No mechanics yet.</p>;
   return (
     <ul className="dg-editor-parts">

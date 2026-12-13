@@ -12,12 +12,13 @@ import { StrictMode, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type DragonglassPlugin from "../../../main";
 import type { ContentIndex } from "../../../core/content";
-import { loadPage, newPage, type DraftPage } from "../../../core/editor/draft";
+import { loadPage, newPage, pageIdCollisions, type DraftPage } from "../../../core/editor/draft";
+import { childSlots, grantsByLevel, grantId } from "../../../core/content/kind-template";
 import type { SourceKey } from "../../../core/types";
 import { resolveAccent } from "../../settings";
 import { PluginContext } from "../context";
 import { DraftSession } from "./draft-store";
-import { EditorPage } from "./EditorPage";
+import { EditorPage, idHolders } from "./EditorPage";
 import { pickPage, type PickedPage } from "./ElementPickerModal";
 import { isFallbackForced, setForceFallback } from "./prose-editor";
 import { readSourceElements, saveDraft } from "./save";
@@ -82,7 +83,12 @@ export class ContentEditorView extends ItemView {
     const accent = resolveAccent(this.plugin.settings);
     if (accent) this.contentEl.style.setProperty("--dg-accent", accent);
     this.saveButton = this.addAction("save", "Save", () => void this.save());
-    this.unsubscribe.push(this.plugin.onContentReloaded(() => this.render()));
+    this.unsubscribe.push(
+      this.plugin.onContentReloaded(() => {
+        this.render();
+        this.refresh();
+      }),
+    );
   }
 
   private async show(draftId: string): Promise<void> {
@@ -129,11 +135,20 @@ export class ContentEditorView extends ItemView {
     );
   }
 
+  /** A section whose id another element in the same source holds: saving would overwrite it. */
+  private blockedBy(): string | undefined {
+    const page = this.session?.page;
+    if (!page) return undefined;
+    const index = this.index;
+    for (const c of pageIdCollisions(page, idHolders(index), index?.sourceName(page.sourceKey)).values()) if (c.severity === "error") return c.message;
+    return undefined;
+  }
+
   /** The title's dot and the Save action follow the draft. */
   private refresh(): void {
-    const clean = !this.session?.dirty;
-    this.saveButton?.toggleClass("is-disabled", clean);
-    this.saveButton?.setAttr("aria-disabled", clean ? "true" : "false");
+    const off = !this.session?.dirty || this.blockedBy() !== undefined;
+    this.saveButton?.toggleClass("is-disabled", off);
+    this.saveButton?.setAttr("aria-disabled", off ? "true" : "false");
     // Not in the public API, but it is how a view asks for its tab header to be redrawn.
     (this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
   }
@@ -141,6 +156,11 @@ export class ContentEditorView extends ItemView {
   async save(): Promise<void> {
     const session = this.session;
     if (!session || !session.dirty || this.saving) return;
+    const blocked = this.blockedBy();
+    if (blocked) {
+      new Notice(`Not saved: ${blocked}`);
+      return;
+    }
     const target = this.plugin.sources.targetFor(session.page.sourceKey);
     if (!target) {
       new Notice("The source this page saves to isn't loaded.");
@@ -153,6 +173,7 @@ export class ContentEditorView extends ItemView {
       new Notice(outcome.message, outcome.message.includes("\n") ? 10000 : 5000);
       // The new elements reach the index without a restart.
       if (outcome.wrote) await this.plugin.reloadSource(target.key);
+      this.refresh();
     } catch (e) {
       new Notice(`Not saved: ${e instanceof Error ? e.message : String(e)}`, 10000);
     } finally {
@@ -212,10 +233,10 @@ async function loadExisting(plugin: DragonglassPlugin, id: string, sourceKey: So
     return undefined;
   }
   const subclass = index.unpatched(id) ?? index.get(id);
-  const grants = Object.values(subclass?.levels ?? {}).flatMap((entry) => entry?.grants ?? []);
+  const grants = subclass ? grantsByLevel(subclass).flatMap(([, list]) => list) : [];
   const files = [origin.file];
   for (const g of grants) {
-    const o = index.sourceOrigin(typeof g === "string" ? g : g.id);
+    const o = index.sourceOrigin(grantId(g));
     if (o?.key === sourceKey && o.file) files.push(o.file);
   }
   const candidates = await readSourceElements(plugin.sources, target, files);
@@ -224,7 +245,8 @@ async function loadExisting(plugin: DragonglassPlugin, id: string, sourceKey: So
     new Notice(`${id} isn't in ${origin.file} any more.`);
     return undefined;
   }
-  return loadPage({ draftId: newDraftId(), sourceKey, root, candidates, now: Date.now() });
+  const slots = childSlots(index.kindDef(root.element.kind));
+  return loadPage({ draftId: newDraftId(), sourceKey, root, candidates, slots, now: Date.now() });
 }
 
 async function startFrom(plugin: DragonglassPlugin, picked: PickedPage, index: ContentIndex): Promise<void> {
