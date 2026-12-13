@@ -105,6 +105,32 @@ async function loadStore(extra: Record<string, string> = {}): Promise<{ store: C
   return { store, adapter };
 }
 
+describe("a sources.5e in the old shape", () => {
+  it("is reset to blank, with a notice and a diagnostic, and the blank file is written", async () => {
+    const { Notice } = (await import("obsidian")) as unknown as { Notice: { messages: string[] } };
+    Notice.messages.length = 0;
+    const old = { kind: "sources", schemaVersion: 1, sources: [{ id: "homebrew", type: "vault", location: "Homebrew" }], disabled: ["srd"] };
+    const { store, adapter } = await loadStore({ "Characters/Ilsa/sources.5e": JSON.stringify(old) });
+    expect(store.data.sources).toEqual({ kind: "sources", schemaVersion: 1, sources: [], disabled: [] });
+    expect(store.fileDiagnostics.some((d) => d.message.includes("old format"))).toBe(true);
+    expect(Notice.messages.some((m) => m.includes("old format"))).toBe(true);
+    await vi.waitFor(() => expect(JSON.parse(adapter.files.get("Characters/Ilsa/sources.5e")!).sources).toEqual([]));
+  });
+
+  it("leaves a new-shape file alone", async () => {
+    const file = {
+      kind: "sources",
+      schemaVersion: 1,
+      locations: [{ type: "vault", location: "Homebrew" }],
+      sources: [{ source: "vault:Homebrew#hb", enabled: true }],
+      disabled: ["github:apollo-xiv/dragonglass-source-5e-srd-5.1#srd"],
+    };
+    const { store } = await loadStore({ "Characters/Ilsa/sources.5e": JSON.stringify(file) });
+    expect(store.data.sources).toMatchObject(file);
+    expect(store.fileDiagnostics).toEqual([]);
+  });
+});
+
 describe("loading a character folder", () => {
   it("reads every default file and resolves", async () => {
     const { store } = await loadStore();

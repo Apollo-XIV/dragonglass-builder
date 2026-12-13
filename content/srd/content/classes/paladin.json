@@ -31,10 +31,10 @@
   "levels": {
     "1": {
       "modifiers": [
-        { "target": "proficiencies.armor", "op": "include", "value": ["light", "medium", "heavy", "shields"], "text": "Armor: all armor, shields." },
-        { "target": "proficiencies.weapon", "op": "include", "value": ["simple", "martial"], "text": "Weapons: simple weapons, martial weapons." },
-        { "target": "saves.wis", "op": "proficiency", "value": "proficient" },
-        { "target": "saves.cha", "op": "proficiency", "value": "proficient" }
+        { "key": "proficiencies.armor.include", "target": "proficiencies.armor", "op": "include", "value": ["light", "medium", "heavy", "shields"], "text": "Armor: all armor, shields." },
+        { "key": "proficiencies.weapon.include", "target": "proficiencies.weapon", "op": "include", "value": ["simple", "martial"], "text": "Weapons: simple weapons, martial weapons." },
+        { "key": "saves.wis.proficiency", "target": "saves.wis", "op": "proficiency", "value": "proficient" },
+        { "key": "saves.cha.proficiency", "target": "saves.cha", "op": "proficiency", "value": "proficient" }
       ],
       "grants": ["srd:paladin:divine-sense", "srd:paladin:lay-on-hands"],
       "choices": [

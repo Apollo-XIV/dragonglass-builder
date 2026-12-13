@@ -18,8 +18,8 @@ export function testIndex(elements: Element[], extra: LoadedSource[] = []): Cont
   const core = indexFromDisk(join(CONTENT_ROOT, "core"));
   return ContentIndex.build([
     ...extra,
-    { id: "test", name: "Test", elements },
-    { id: "core", name: "Core", elements: core.all() },
+    { key: "test", id: "test", name: "Test", elements },
+    { key: "core", id: "core", name: "Core", elements: core.all() },
   ]);
 }
 

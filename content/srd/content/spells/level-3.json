@@ -44,6 +44,7 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "saves.wis.advantage",
             "target": "saves.wis",
             "op": "advantage"
           }
@@ -334,6 +335,7 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "speed.fly.base",
             "target": "speed.fly",
             "op": "base",
             "value": 60
@@ -369,19 +371,23 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "speed.fly.base",
             "target": "speed.fly",
             "op": "base",
             "value": 10
           },
           {
+            "key": "saves.str.advantage",
             "target": "saves.str",
             "op": "advantage"
           },
           {
+            "key": "saves.dex.advantage",
             "target": "saves.dex",
             "op": "advantage"
           },
           {
+            "key": "saves.con.advantage",
             "target": "saves.con",
             "op": "advantage"
           }
@@ -436,12 +442,14 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "ac.add",
             "target": "ac",
             "op": "add",
             "value": 2,
             "stackKey": "haste"
           },
           {
+            "key": "saves.dex.advantage",
             "target": "saves.dex",
             "op": "advantage"
           }
@@ -792,12 +800,14 @@
         "concentration": true,
         "modifiers": [
           {
+            "key": "ac.add",
             "target": "ac",
             "op": "add",
             "value": -2,
             "stackKey": "slow"
           },
           {
+            "key": "saves.dex.add",
             "target": "saves.dex",
             "op": "add",
             "value": -2

@@ -34,9 +34,9 @@
         "name": "Foresight",
         "duration": "8 hours",
         "modifiers": [
-          { "target": "saves.all", "op": "advantage" },
-          { "target": "checks.all", "op": "advantage" },
-          { "target": "attacks.all", "op": "advantage" }
+          { "key": "saves.all.advantage", "target": "saves.all", "op": "advantage" },
+          { "key": "checks.all.advantage", "target": "checks.all", "op": "advantage" },
+          { "key": "attacks.all.advantage", "target": "attacks.all", "op": "advantage" }
         ],
         "notes": "The target also can't be surprised, and other creatures have disadvantage on attack rolls against it — the engine has no stat path for incoming attacks, only the target's own."
       }

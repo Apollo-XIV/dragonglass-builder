@@ -671,7 +671,7 @@
         "id": "srd:spell:longstrider:active",
         "name": "Longstrider",
         "duration": "1 hour",
-        "modifiers": [{ "target": "speed.walk", "op": "add", "value": 10 }]
+        "modifiers": [{ "key": "speed.walk.add", "target": "speed.walk", "op": "add", "value": 10 }]
       }
     ]
   },
@@ -694,7 +694,7 @@
         "id": "srd:spell:mage-armor:active",
         "name": "Mage Armor (on yourself)",
         "duration": "8 hours",
-        "modifiers": [{ "target": "ac", "op": "base", "value": "13 + @abilities.dex.mod" }]
+        "modifiers": [{ "key": "ac.base", "target": "ac", "op": "base", "value": "13 + @abilities.dex.mod" }]
       }
     ],
     "notes": "Mechanised for casting it on yourself; casting it on another creature is text-only."
@@ -795,7 +795,7 @@
         "id": "srd:spell:shield:active",
         "name": "Shield",
         "duration": "1 round",
-        "modifiers": [{ "target": "ac", "op": "add", "value": 5, "stackKey": "shield" }]
+        "modifiers": [{ "key": "ac.add", "target": "ac", "op": "add", "value": 5, "stackKey": "shield" }]
       }
     ]
   },
@@ -820,7 +820,7 @@
         "name": "Shield of Faith (on yourself)",
         "duration": "Concentration, up to 10 minutes",
         "concentration": true,
-        "modifiers": [{ "target": "ac", "op": "add", "value": 2, "stackKey": "shield-of-faith" }]
+        "modifiers": [{ "key": "ac.add", "target": "ac", "op": "add", "value": 2, "stackKey": "shield-of-faith" }]
       }
     ],
     "notes": "Mechanised for casting it on yourself; casting it on another creature is text-only."

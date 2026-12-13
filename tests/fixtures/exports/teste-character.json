@@ -1,6 +1,6 @@
 {
   "envelope": {
-    "schemaVersion": "2.7",
+    "schemaVersion": "2.8",
     "characterId": "c3b8a1e4-5a67-4c0e-8d2f-91b4f7e6a002",
     "exportedAt": "2026-01-01T00:00:00.000Z",
     "pluginVersion": "test",
@@ -9,7 +9,7 @@
         "id": "srd",
         "name": "SRD 5.1 (test slice)",
         "version": "5.1",
-        "ref": "sha256:0dd22489840d8abce1eb440e5f2e68039cad95f7768b26f3222d37e2c45cf150",
+        "ref": "sha256:e1e7b935ecf5e283129148a670a4589eef195df81f1aad589eac639eaecd5696",
         "refType": "hash",
         "sourcebooks": [
           "srd"
@@ -654,6 +654,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "saves.all.advantage",
             "target": "saves.all",
             "op": "advantage",
             "when": {
@@ -666,6 +667,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "resistances.include",
             "target": "resistances",
             "op": "include",
             "value": [
@@ -692,6 +694,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "proficiencies.weapon.include",
             "target": "proficiencies.weapon",
             "op": "include",
             "value": [
@@ -721,6 +724,7 @@
           "kind": "passive",
           "from": "modifiers",
           "definition": {
+            "key": "skills.history.proficiency",
             "target": "skills.history",
             "op": "proficiency",
             "value": "expertise",

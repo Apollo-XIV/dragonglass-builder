@@ -370,7 +370,7 @@
         "name": "Heroes' Feast",
         "duration": "24 hours",
         "modifiers": [
-          { "target": "saves.wis", "op": "advantage" }
+          { "key": "saves.wis.advantage", "target": "saves.wis", "op": "advantage" }
         ],
         "notes": "A creature partaking of the feast is also cured of all diseases and poison, becomes immune to poison and being frightened, and has its hit point maximum and current hit points increase by 2d10 — the engine does not model the hit point roll."
       }
@@ -547,7 +547,7 @@
         "name": "True Seeing",
         "duration": "1 hour",
         "modifiers": [
-          { "target": "senses.truesight", "op": "base", "value": 120 }
+          { "key": "senses.truesight.base", "target": "senses.truesight", "op": "base", "value": 120 }
         ],
         "notes": "The creature also notices secret doors hidden by magic and can see into the Ethereal Plane, out to 120 feet."
       }

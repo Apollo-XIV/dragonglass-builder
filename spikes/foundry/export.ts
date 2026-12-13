@@ -94,7 +94,7 @@ const out = {
     exportedAt: "2026-11-05T00:00:00Z", // fixed so the sample is diffable
     pluginVersion: "0.1.0",
     sources: sourceDirs.map((d) => {
-      const m = JSON.parse(readFileSync(join(d, "source.json"), "utf8"));
+      const m = JSON.parse(readFileSync(join(d, "dragonglass.json"), "utf8"));
       const sb = content.sourcebook(m.sourcebooks?.[0] ?? m.id);
       return { id: m.id, name: m.name, sourcebooks: m.sourcebooks, version: sb?.version ?? null, ref: `sha256:${contentHash(d)}`, license: sb?.license, attribution: sb?.attribution };
     }),

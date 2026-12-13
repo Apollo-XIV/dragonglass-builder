@@ -68,7 +68,7 @@
         "name": "Sacred Weapon",
         "duration": "1 minute",
         "modifiers": [
-          { "target": "attacks.weapon", "op": "add", "value": "max(1, @abilities.cha.mod)" }
+          { "key": "attacks.weapon.add", "target": "attacks.weapon", "op": "add", "value": "max(1, @abilities.cha.mod)" }
         ],
         "notes": "The weapon sheds bright light in a 20-foot radius and dim light 20 feet beyond, and counts as magical. Ends if you stop holding the weapon or fall unconscious."
       }
@@ -83,7 +83,7 @@
     "page": 29,
     "tags": ["devotion-feature", "paladin-feature"],
     "text": "Starting at 7th level, you and friendly creatures within 10 feet of you can't be charmed while you are conscious.\n\nAt 18th level, the range of this aura increases to 30 feet.",
-    "modifiers": [{ "target": "conditionImmunities", "op": "include", "value": ["charmed"] }]
+    "modifiers": [{ "key": "conditionImmunities.include", "target": "conditionImmunities", "op": "include", "value": ["charmed"] }]
   },
 
   {
@@ -125,6 +125,7 @@
         "duration": "1 minute",
         "modifiers": [
           {
+            "key": "saves.all.advantage",
             "target": "saves.all",
             "op": "advantage",
             "when": { "text": "against spells cast by fiends or undead", "context": "holy-nimbus" }

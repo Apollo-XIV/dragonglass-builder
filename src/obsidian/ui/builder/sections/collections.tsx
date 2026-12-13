@@ -74,6 +74,7 @@ export function ItemPickerSheet({
       searchOf={(r) => r.tags}
       facets={ITEM_FACETS}
       initialFilter={characterFilterOf(index, store.data.build)}
+      allowList="default"
       sourceOf={(r) => r.source?.label ?? r.tag}
       iconOf={(r) => itemIcon(r.element)}
       renderMeta={(r) => <GlanceLine element={r.element} extra={[weightText(r.weight), costText(r.value)]} />}

@@ -1,0 +1,115 @@
+{
+  "description": "Test vectors for the keys of id-less part arrays (docs/schema.md, \"Part keys\"). Every implementation of the derivation (src/core/content/part-keys.ts here, and the converter's copy) must turn each case's `input` into exactly its `keys`, and must agree with every `validity` entry.",
+  "rules": [
+    "A modifier's base key is `${target}.${op}`. Nothing else on it counts: not value, text, notes, when, stackKey or provenance.",
+    "An equipment entry with `item` has the item id as its base key, or `${item}#${name}` when it has a `name`, the name trimmed, lower-cased and with whitespace runs as `-`. `quantity` does not count.",
+    "An equipment entry with no `item` is `currency` if it has `currency`, else `gold` if it has `gold`, else `entry`. The amounts do not count.",
+    "In any base key, every run of whitespace becomes `-` and every `]` is dropped.",
+    "Within one array, in order of appearance, each item takes the first of `base`, `base.2`, `base.3`, ... that no earlier item in the array has taken.",
+    "A missing or non-string `target`, `op`, `item` or `name` reads as the empty string.",
+    "A key is valid when it is a non-empty string with no `]` and no whitespace."
+  ],
+  "cases": [
+    {
+      "name": "modifiers: target and op",
+      "part": "modifiers",
+      "input": [
+        { "target": "abilities.con.score", "op": "add", "value": 2, "text": "Your Constitution score increases by 2." },
+        { "target": "speed.walk", "op": "base", "value": 25 },
+        { "target": "senses.darkvision", "op": "base", "value": 60 },
+        { "target": "languages", "op": "include", "value": ["Common", "Dwarvish"] }
+      ],
+      "keys": ["abilities.con.score.add", "speed.walk.base", "senses.darkvision.base", "languages.include"]
+    },
+    {
+      "name": "modifiers: a repeat is suffixed in order, and only the target and op make a repeat",
+      "part": "modifiers",
+      "input": [
+        { "target": "resistances", "op": "include", "value": ["poison"] },
+        { "target": "saves.all", "op": "advantage", "when": { "text": "against poison" } },
+        { "target": "resistances", "op": "include", "value": ["fire"], "when": { "text": "while raging" } },
+        { "target": "resistances", "op": "add", "value": 1 },
+        { "target": "resistances", "op": "include", "value": ["cold"], "notes": "a third" }
+      ],
+      "keys": ["resistances.include", "saves.all.advantage", "resistances.include.2", "resistances.add", "resistances.include.3"]
+    },
+    {
+      "name": "modifiers: a suffix already taken by a base is skipped",
+      "part": "modifiers",
+      "input": [
+        { "target": "ac", "op": "add", "value": 1 },
+        { "target": "ac.add", "op": "2", "value": 1 },
+        { "target": "ac", "op": "add", "value": 2 }
+      ],
+      "keys": ["ac.add", "ac.add.2", "ac.add.3"]
+    },
+    {
+      "name": "modifiers: whitespace and brackets, and missing fields",
+      "part": "modifiers",
+      "input": [
+        { "target": "skills.sleight of hand", "op": "proficiency" },
+        { "target": "damage.[melee]", "op": "add", "value": "1d6" },
+        { "op": "add", "value": 1 },
+        { "target": "ac" }
+      ],
+      "keys": ["skills.sleight-of-hand.proficiency", "damage.[melee.add", ".add", "ac."]
+    },
+    {
+      "name": "equipment: every variant",
+      "part": "equipment",
+      "input": [
+        { "item": "srd:item:chain-mail" },
+        { "item": "srd:item:javelin", "quantity": 5 },
+        { "item": "srd:item:book", "name": "Prayer Book" },
+        { "currency": { "gp": 15 } },
+        { "gold": { "dice": "5d4", "multiplier": 10 } },
+        { "gold": { "multiplier": 50 } },
+        {}
+      ],
+      "keys": ["srd:item:chain-mail", "srd:item:javelin", "srd:item:book#prayer-book", "currency", "gold", "gold.2", "entry"]
+    },
+    {
+      "name": "equipment: the same item twice, named and not, and quantity never counts",
+      "part": "equipment",
+      "input": [
+        { "item": "srd:item:dagger" },
+        { "item": "srd:item:book", "name": "  prayer   book " },
+        { "item": "srd:item:dagger", "quantity": 2 },
+        { "item": "srd:item:book", "name": "Spellbook" },
+        { "item": "srd:item:book" },
+        { "item": "srd:item:book", "name": "Prayer book", "quantity": 3 }
+      ],
+      "keys": ["srd:item:dagger", "srd:item:book#prayer-book", "srd:item:dagger.2", "srd:item:book#spellbook", "srd:item:book", "srd:item:book#prayer-book.2"]
+    },
+    {
+      "name": "equipment: currency twice, and an empty name is no name",
+      "part": "equipment",
+      "input": [
+        { "currency": { "gp": 10 } },
+        { "currency": { "sp": 5, "cp": 2 } },
+        { "item": "srd:item:pouch", "name": "" },
+        { "item": "srd:item:pouch", "name": "   " }
+      ],
+      "keys": ["currency", "currency.2", "srd:item:pouch", "srd:item:pouch.2"]
+    },
+    {
+      "name": "an empty array",
+      "part": "modifiers",
+      "input": [],
+      "keys": []
+    }
+  ],
+  "validity": [
+    { "key": "abilities.con.score.add", "valid": true },
+    { "key": "srd:item:book#prayer-book", "valid": true },
+    { "key": "currency.2", "valid": true },
+    { "key": ".add", "valid": true },
+    { "key": "", "valid": false },
+    { "key": "a]b", "valid": false },
+    { "key": "a b", "valid": false },
+    { "key": "a\tb", "valid": false },
+    { "key": "line\n", "valid": false },
+    { "key": 3, "valid": false },
+    { "key": null, "valid": false }
+  ]
+}

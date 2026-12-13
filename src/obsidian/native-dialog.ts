@@ -20,10 +20,6 @@ interface OpenDialog {
   showOpenDialog: (opts: unknown) => Promise<{ canceled: boolean; filePaths: string[] }>;
 }
 
-export function nativeDialogAvailable(): boolean {
-  return Platform.isDesktopApp;
-}
-
 async function viaRemoteDialog(defaultPath?: string): Promise<string | undefined> {
   let dialog: OpenDialog | undefined;
   try {

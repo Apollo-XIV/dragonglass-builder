@@ -1,5 +1,9 @@
 # Spec: a source can live in a subdirectory of its location
 
+> **Superseded** by [the sources rework spec](sources-rework-spec.md): sources are now found by
+> discovery (every folder holding a `dragonglass.json`), and `SourceRef.dir` is gone. Kept for the
+> history of the decision.
+
 ## Problem
 
 A source is a location with `source.json` and `content/` at its root. `SourceRef` has no way to

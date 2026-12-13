@@ -38,11 +38,14 @@
  * 2.7 added spell scaling: an action's `definition` may carry `count`, `countNoun`, `targets` and
  *     `scaling`; `features[].parts[].scaled` is an action's damage, healing, count and targets at
  *     the character's level, and `spells[].innate[].castAt` the slot level an innate cast is at.
+ * 2.8 added `envelope.sources[].key`, the source's key (`github:owner/repo#id`), present for a
+ *     source read from GitHub or a URL, whose key means the same thing on another machine. `id`
+ *     is still the manifest id, and `dir` is now the folder discovery found the source in.
  */
 
 import { Type, type Static } from "@sinclair/typebox";
 
-export const EXPORT_SCHEMA_VERSION = "2.7";
+export const EXPORT_SCHEMA_VERSION = "2.8";
 
 const Id = Type.String({ minLength: 1, description: "An element id, e.g. srd:barbarian:rage." });
 const Obj = Type.Record(Type.String(), Type.Unknown());
@@ -62,7 +65,14 @@ const Abilities = Type.Object({
 
 export const ExportSource = Type.Object(
   {
-    id: Type.String({ minLength: 1, description: "The source's own id, from its source.json." }),
+    id: Type.String({ minLength: 1, description: "The source's own id, from its dragonglass.json." }),
+    key: Type.Optional(
+      Type.String({
+        minLength: 1,
+        description:
+          "Where the source is read from and which one it is there: `github:owner/repo#id` or `url:<url>#id`. Absent for a source read from this machine (a vault folder, a path or a zip), whose location means nothing elsewhere.",
+      }),
+    ),
     name: Type.Optional(Type.String()),
     version: Type.Optional(Type.String({ description: "The content version, when the source states one." })),
     ref: Type.String({
@@ -77,7 +87,7 @@ export const ExportSource = Type.Object(
       Type.String({
         minLength: 1,
         description:
-          "The folder of the repository that holds the source, relative with `/` separators. Present when the source is not at the root, because a git pin names a whole repo and one commit can hold several sources.",
+          "The folder of its location the source was found in, relative with `/` separators. Present when the source is not at the root, because a git pin names a whole repo and one commit can hold several sources.",
       }),
     ),
     sourcebooks: Type.Array(Type.String(), {

@@ -100,7 +100,7 @@
     "page": 29,
     "tags": ["paladin-feature"],
     "text": "By 3rd level, the divine magic flowing through you makes you immune to disease.",
-    "modifiers": [{ "target": "conditionImmunities", "op": "include", "value": ["disease"] }]
+    "modifiers": [{ "key": "conditionImmunities.include", "target": "conditionImmunities", "op": "include", "value": ["disease"] }]
   },
 
   {
@@ -111,7 +111,7 @@
     "page": 29,
     "tags": ["paladin-feature"],
     "text": "Beginning at 5th level, you can attack twice, instead of once, whenever you take the Attack action on your turn.",
-    "modifiers": [{ "target": "attacks.count", "op": "min", "value": 2 }]
+    "modifiers": [{ "key": "attacks.count.min", "target": "attacks.count", "op": "min", "value": 2 }]
   },
 
   {
@@ -123,7 +123,7 @@
     "tags": ["paladin-feature"],
     "text": "Starting at 6th level, whenever you or a friendly creature within 10 feet of you must make a saving throw, the creature gains a bonus to the saving throw equal to your Charisma modifier (with a minimum bonus of +1). You must be conscious to grant this bonus.\n\nAt 18th level, the range of this aura increases to 30 feet.",
     "modifiers": [
-      { "target": "saves.all", "op": "add", "value": "max(1, @abilities.cha.mod)", "stackKey": "aura-of-protection" }
+      { "key": "saves.all.add", "target": "saves.all", "op": "add", "value": "max(1, @abilities.cha.mod)", "stackKey": "aura-of-protection" }
     ],
     "notes": "The same bonus applies to friendly creatures within 10 feet (30 feet at 18th level). You must be conscious to grant it."
   },
@@ -136,7 +136,7 @@
     "page": 29,
     "tags": ["paladin-feature"],
     "text": "Starting at 10th level, you and friendly creatures within 10 feet of you can't be frightened while you are conscious.\n\nAt 18th level, the range of this aura increases to 30 feet.",
-    "modifiers": [{ "target": "conditionImmunities", "op": "include", "value": ["frightened"] }]
+    "modifiers": [{ "key": "conditionImmunities.include", "target": "conditionImmunities", "op": "include", "value": ["frightened"] }]
   },
 
   {

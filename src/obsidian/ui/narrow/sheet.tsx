@@ -90,6 +90,11 @@ export function useInDock(): boolean {
   return useContext(SheetContext).where === "dock";
 }
 
+/** Whether this is drawn in a sheet layer of any kind, docked or not, rather than on the page. */
+export function useInLayer(): boolean {
+  return useContext(SheetContext).depth >= 0;
+}
+
 export interface DockedSheets {
   layers: Layer<SheetSpec>[];
   close: HostContext["close"];

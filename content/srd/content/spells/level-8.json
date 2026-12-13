@@ -209,7 +209,7 @@
         "duration": "Concentration, up to 1 minute",
         "concentration": true,
         "modifiers": [
-          { "target": "saves.all", "op": "advantage" }
+          { "key": "saves.all.advantage", "target": "saves.all", "op": "advantage" }
         ],
         "notes": "Affected creatures shed dim light in a 5-foot radius, and other creatures have disadvantage on attack rolls against them. A fiend or undead that hits an affected creature with a melee attack must succeed on a Constitution saving throw or be blinded until the spell ends. The engine does not model the dim light, the attackers' disadvantage, or the blinding rider."
       }

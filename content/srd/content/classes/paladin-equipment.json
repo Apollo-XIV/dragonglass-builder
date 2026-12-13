@@ -7,9 +7,11 @@
     "text": "Chain mail, a holy symbol, and the choices below.",
     "equipment": [
       {
+        "key": "srd:item:chain-mail",
         "item": "srd:item:chain-mail"
       },
       {
+        "key": "srd:item:holy-symbol",
         "item": "srd:item:holy-symbol"
       }
     ],
@@ -60,6 +62,7 @@
     "source": "srd",
     "equipment": [
       {
+        "key": "srd:item:shield",
         "item": "srd:item:shield"
       }
     ],
@@ -106,6 +109,7 @@
     "source": "srd",
     "equipment": [
       {
+        "key": "srd:item:javelin",
         "item": "srd:item:javelin",
         "quantity": 5
       }
@@ -140,6 +144,7 @@
     "text": "5d4 × 10 gp, to buy your own equipment.",
     "equipment": [
       {
+        "key": "gold",
         "gold": {
           "dice": "5d4",
           "multiplier": 10

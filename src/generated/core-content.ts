@@ -3,6 +3,7 @@ import type { Element } from "../core/types";
 
 export const CORE_SOURCE_ID = "core";
 export const CORE_SOURCE_NAME = "Dragonglass Core";
+export const CORE_SOURCE_VERSION = "sha256:e1d46601375018d9";
 export const CORE_ELEMENTS: Element[] = [
   {
     "id": "core:kind:kind",
@@ -336,6 +337,19 @@ export const CORE_ELEMENTS: Element[] = [
     "browsable": true,
     "order": 81,
     "text": "Something a creature can do on its turn, as the rules define it: Dash, Dodge, Help. An element of this kind *is* an action; an element that *grants* one carries an `actions` part instead."
+  },
+  {
+    "id": "core:kind:creature",
+    "kind": "kind",
+    "name": "Creature",
+    "source": "core",
+    "key": "creature",
+    "label": "Creature",
+    "plural": "Creatures",
+    "tab": null,
+    "browsable": false,
+    "order": 0,
+    "text": "Reserved. Creatures have no schema yet; the kind only holds the key, so no source can declare a conflicting one before they are designed."
   },
   {
     "id": "core",

@@ -5,6 +5,9 @@
  * Nothing in src/core imports from "obsidian" — it all runs in unit tests and the CLI.
  */
 
+import type { SourceFilter } from "./content/source-filter";
+import type { TableProfile } from "./profile/types";
+
 export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 export type Ability = (typeof ABILITIES)[number];
 
@@ -103,6 +106,13 @@ export interface ChoiceDef {
  * Exactly one of `item`, `currency` and `gold` is set.
  */
 export interface EquipmentEntry {
+  /**
+   * What a patch calls this line: the `item` id, `item#name` with a `name`, else `currency` or
+   * `gold`, suffixed `.2`, `.3` on a repeat. Derived by `content/part-keys.ts`, never from
+   * `quantity` or the amounts. Content must carry it (the validator says so); it is optional here
+   * because content that lacks it still loads, and the engine never reads it.
+   */
+  key?: string;
   /** An item element id. */
   item?: string;
   quantity?: number;
@@ -173,6 +183,13 @@ export interface PartProvenance {
 }
 
 export interface Modifier {
+  /**
+   * What a patch calls this modifier: `${target}.${op}`, suffixed `.2`, `.3` on a repeat within
+   * its array. Derived by `content/part-keys.ts`, never from `value` or `text`. Content must carry
+   * it (the validator says so); it is optional here because content that lacks it still loads,
+   * modifiers made at runtime (armour's AC) are never patched, and the engine never reads it.
+   */
+  key?: string;
   /** A stat path: "saves.str", "ac", "skills.stealth", "resistances". */
   target: string;
   op: ModifierOp;
@@ -537,7 +554,14 @@ export interface SourcebookElement extends Element {
   license?: string;
   attribution?: string;
   url?: string;
+  /** One line for someone who has never heard of the book. */
+  description?: string;
+  /** What sort of book it is. Setting and playtest books are flagged as "ask your DM". */
+  category?: SourcebookCategory;
 }
+
+export const SOURCEBOOK_CATEGORIES = ["core", "supplement", "setting", "adventure", "playtest", "homebrew"] as const;
+export type SourcebookCategory = (typeof SOURCEBOOK_CATEGORIES)[number];
 
 export interface KindElement extends Element {
   kind: "kind";
@@ -1074,7 +1098,7 @@ export interface InventoryAccount {
 }
 
 /**
- * How a source proves it may be read. Only ever a *reference*: `SourceRef`s live in
+ * How a source proves it may be read. Only ever a *reference*: a `LocationRef` lives in
  * plugin settings and in a character's `sources.5e`, both of which sync and get shared,
  * so the credential itself goes in Obsidian's secret storage and this names it.
  * `token` is a personal access token for one repo, named by its secret. `oauth` is the
@@ -1083,28 +1107,120 @@ export interface InventoryAccount {
  */
 export type SourceAuth = { type: "token"; secret: string } | { type: "oauth" };
 
-export interface SourceRef {
-  /** Stable id, matching the source's own source.json id where possible. */
-  id: string;
-  type: "github" | "vault" | "path" | "url";
-  /** owner/repo for github; a vault-relative or absolute path otherwise. */
+/*
+ * Locations and sources (docs/specs/sources-rework-spec.md §4): a *location* is where bytes come from, and discovery finds the *sources* in it, each a
+ * folder holding a `dragonglass.json`. The pure rules for them are `core/sources/`.
+ *
+ * Priority, once for every list below: **the first source wins.** `sources` is load order,
+ * and where two sources supply the same entity id the earlier one's element is the one
+ * kept, exactly as the content index has always done. Patches apply after every source,
+ * in their own order, the later one landing on top.
+ */
+
+export type LocationType = "github" | "vault" | "path" | "url" | "zip";
+
+export interface LocationRef {
+  type: LocationType;
+  /** owner/repo for github; a vault path (vault, or a zip in the vault); a local path (path, or a zip outside the vault); a URL. */
   location: string;
-  /** Tag or commit SHA. Required for github sources so content can't drift. */
+  /** github only: a tag or commit SHA, one pin for every source in the location. */
   pin?: string;
-  /** A folder inside `location` that holds the source (`source.json` and `content/`), relative, with `/` separators. Absent means the root. */
-  dir?: string;
-  /** Credentials for a private GitHub repo. Absent for a public one. */
+  /** Credentials for a private GitHub repo, absent for a public one. Never exported or written to a table profile. */
   auth?: SourceAuth;
-  enabled?: boolean;
-  name?: string;
 }
 
+/**
+ * `${type}:${normalised location}#${manifest id}`, stable across vaults and devices. The pin
+ * is not part of it, so moving a pin keeps every toggle. Built by `sourceKey` in
+ * `core/sources/source-key.ts`, which says how each type's location is normalised.
+ */
+export type SourceKey = string;
+
+export interface SourceEntry {
+  source: SourceKey;
+  enabled: boolean;
+  /** Shipped-patch toggles that differ from the manifest's defaults, by manifest `file`. */
+  patches?: Record<string, boolean>;
+  /**
+   * Set by discovery, a cache of the last read: the folder the manifest was found in ("" for
+   * the location's root), its name, and whether it was first seen on that read (`isNew`) or
+   * not seen at all (`missing`). The source's identity is its key, never `dir`.
+   */
+  found?: { dir: string; name?: string; isNew?: boolean; missing?: boolean };
+}
+
+/** A vault path to a `.5epatch` file, applied after every source's shipped patches. */
+export interface LocalPatchEntry {
+  path: string;
+  enabled: boolean;
+  /**
+   * Not to be edited in place: a patch that arrived from elsewhere (found dropped into the
+   * vault, or written by a profile import) rather than made here. Absent means editable.
+   * The person can switch it either way.
+   */
+  readOnly?: boolean;
+}
+
+/** The vault's own sources configuration: what plugin settings hold. */
+export interface SourcesConfig {
+  locations: LocationRef[];
+  /** Load order: the first source wins. */
+  sources: SourceEntry[];
+  /** Apply order: a later patch lands on top of an earlier one. */
+  localPatches: LocalPatchEntry[];
+  sourcebookFilter: SourceFilter;
+  /**
+   * The sourcebooks someone has made a choice about here, by id. A book in scope that isn't
+   * listed is new: it arrived with a source and is marked until it is ticked, unticked or seen.
+   * Absent until the first list is taken, when everything already loaded counts as seen.
+   */
+  seenSourcebooks?: string[];
+  /**
+   * The local patch new edits to read-only content are saved into, by vault path: at most one,
+   * vault-wide, never a read-only patch. Absent, the editor asks or starts one.
+   */
+  defaultPatch?: string;
+  /** The table profile this configuration was last imported from. */
+  importedProfile?: ImportedProfile;
+}
+
+/**
+ * A table profile as it was imported, kept so the content manager can say which one is in use
+ * and whether the settings have moved on from it (`sameConfiguration` in `core/profile`).
+ */
+export interface ImportedProfile {
+  /** The `.5etable` file's name. */
+  file: string;
+  profile: TableProfile;
+}
+
+/**
+ * `sources.5e`: the same pieces as the vault's `SourcesConfig`, at character scope, each
+ * layered over the vault's by `effectiveSources` (`core/sources/scope.ts`).
+ */
 export interface SourcesFile extends CharacterFile {
   kind: "sources";
-  /** Sources this character adds, highest priority first. */
-  sources?: SourceRef[];
-  /** Vault-wide source ids this character switches off. */
-  disabled?: string[];
+  /** Locations this character adds. */
+  locations?: LocationRef[];
+  /** Sources this character adds, in priority order, ahead of the vault's. */
+  sources?: SourceEntry[];
+  /** Vault sources this character switches off. */
+  disabled?: SourceKey[];
+  /** Overrides for the vault's patches: key = a local patch's vault path, or `${SourceKey}/${file}` for a shipped one. */
+  patchToggles?: Record<string, boolean>;
+  /** Character-only local patches, applied after the vault's. */
+  localPatches?: LocalPatchEntry[];
+  /**
+   * The character's own apply order for local patches (the vault's and its own), by vault path;
+   * a path it doesn't name keeps its place after the ones it does (`inLocalPatchOrder`).
+   */
+  localPatchOrder?: string[];
+  /** When present, replaces the vault's filter wholesale (spec §5, Q3). */
+  sourcebookFilter?: SourceFilter;
+  /** The sourcebooks this character's allow-list has made a choice about; absent, the vault's (`SourcesConfig.seenSourcebooks`). */
+  seenSourcebooks?: string[];
+  /** The table profile this character's configuration was last imported from. */
+  importedProfile?: ImportedProfile;
 }
 
 export interface SheetFile extends CharacterFile {
@@ -1152,7 +1268,17 @@ export type DiagnosticCode =
   | "choice-invalid"
   | "ability-pool-invalid"
   | "spell-action-slot-cost"
-  | "duplicate-id";
+  | "duplicate-id"
+  /** A part key a patch path can't address: a modifier or equipment line's `key` missing, malformed or repeated, or an object key with `.` or `[`. */
+  | "invalid-key"
+  /** A patch file or op that can't be read or applied, or whose result failed validation (the unpatched element is used). */
+  | "invalid-patch"
+  /** A patch op whose `base` no longer matches what is below it. Applied anyway, flagged for review. */
+  | "stale-op"
+  /** A patch op whose entity, or a keyed element on its path, isn't there. Kept, not applied; it revives if the entity returns. */
+  | "orphan-op"
+  /** Something a character holds from a sourcebook its allow-list leaves out. Kept; the builder just won't offer it again. */
+  | "outside-allow-list";
 
 export interface Diagnostic {
   severity: DiagnosticSeverity;
@@ -1164,8 +1290,14 @@ export interface Diagnostic {
   path?: string;
   /** Source-relative file the element was read from, when known. */
   file?: string;
-  /** Source the problem belongs to, for filtering by source in the UI and CLI. */
+  /** Source the problem belongs to, by manifest id: for display. Two sources may share one. */
   source?: string;
+  /** The same source by its unique key, for filtering by source in the UI and CLI. */
+  sourceKey?: SourceKey;
+  /** A patch problem: the layer (`local:<path>`, or `<sourceKey>/<file>` for a shipped patch). */
+  layer?: string;
+  /** A patch problem: the op's index in its layer's `ops`. */
+  opIndex?: number;
 }
 
 /**

@@ -70,7 +70,7 @@ export async function exportDocument(store: CharacterStore, deps: ExportDeps): P
       avatar,
       exportedAt: deps.exportedAt,
       pluginVersion: deps.pluginVersion,
-      sourceRef: (id) => deps.sources.exportRef(id),
+      sourceRef: (key) => deps.sources.exportRef(key),
     });
   } catch (e) {
     throw new ExportError(e instanceof Error ? e.message : String(e));

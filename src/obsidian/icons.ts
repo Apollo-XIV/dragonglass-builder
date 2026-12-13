@@ -175,6 +175,32 @@ const ALIASES: Record<string, string> = {
   // The message log: every toast so far, and a field to roll in.
   "dg-message-log": "scroll-text",
 
+  // The content manager: what a source or patch needs looking at, its header's import/export
+  // menu, a section's reset to the vault's settings, and a source or patch that came from
+  // elsewhere and isn't edited in place (and the way to make a patch editable again).
+  "dg-status-error": "circle-alert",
+  "dg-status-missing": "circle-help",
+  "dg-status-update": "circle-arrow-up",
+  "dg-status-new": "sparkle",
+  "dg-status-stale": "clock-alert",
+  "dg-status-orphan": "unlink",
+  "dg-status-warning": "triangle-alert",
+  "dg-import-export": "arrow-down-up",
+  "dg-reset-to-vault": "rotate-ccw",
+  "dg-read-only": "lock",
+  "dg-editable": "lock-open",
+  // A source's entries that another source supplies too.
+  "dg-status-shared": "layers",
+  // Where a location is: each kind's tile on the Sources screen, and a way out to it.
+  "dg-location-github": "git-branch",
+  "dg-location-vault": "folder",
+  "dg-location-path": "hard-drive",
+  "dg-location-zip": "file-archive",
+  "dg-location-url": "link",
+  "dg-open-location": "external-link",
+  // Starting a source of your own, from the add flow.
+  "dg-source-new": "folder-plus",
+
   "dg-school-abjuration": "shield",
   "dg-school-conjuration": "rotate-3d",
   "dg-school-divination": "scan-eye",

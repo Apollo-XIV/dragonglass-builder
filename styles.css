@@ -404,10 +404,6 @@
   color: var(--text-on-accent);
 }
 
-.dg-mono {
-  font-family: var(--font-monospace);
-}
-
 .dg-link {
   background: none;
   border: none;
@@ -771,7 +767,6 @@
 .dg-spell-list,
 .dg-option-list,
 .dg-pick-list,
-.dg-source-list,
 .dg-level-list,
 .dg-timeline {
   list-style: none;
@@ -784,7 +779,6 @@
 .dg-feature-list > li,
 .dg-spell-list > li,
 .dg-option-list > li,
-.dg-source-list > li,
 .dg-level,
 .dg-timeline-level {
   border-bottom: 1px solid var(--background-modifier-border);
@@ -805,7 +799,6 @@
 .dg-element-head,
 .dg-choice-head,
 .dg-level-head,
-.dg-source-head,
 .dg-timeline-level-head {
   align-items: center;
   display: flex;
@@ -1059,29 +1052,6 @@
 
 .dg-source-page {
   max-width: 44rem;
-}
-
-.dg-location-input {
-  flex: 1;
-  min-width: 16rem;
-}
-
-.dg-new-source {
-  background: var(--d-surface, var(--background-secondary));
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--dg-radius);
-  margin-bottom: var(--size-2-3);
-  padding: var(--size-4-2);
-}
-
-.dg-attribution {
-  font-size: var(--font-ui-smaller);
-  list-style: none;
-  padding: 0;
-}
-
-.dg-attribution li {
-  margin-bottom: var(--size-2-3);
 }
 
 .dg-wizard {
@@ -1783,6 +1753,8 @@
  * (spec 3.7). A spell level carries its own, since a hover card is portalled
  * outside the layout. */
 .dg-layout .dg-sr-only,
+.dg-cm .dg-sr-only,
+.dg-cm-portal .dg-sr-only,
 .dg-spell-level .dg-sr-only,
 .dg-currency .dg-sr-only {
   position: absolute;
@@ -3358,6 +3330,9 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 /* The design scale. The narrow sheet's ability block and stat cluster borrow it,
  * so their tiles and save pills are the desktop's own rather than a second copy. */
 .dg-desk,
+.dg-cm,
+.dg-cm-portal,
+.dg-sbcard,
 .dg-purse,
 .dg-n-ability-block,
 .dg-n-stat-cluster,
@@ -6188,27 +6163,6 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-4-2);
-}
-
-/* Settings: a source's pin and folder get a row under its name, whatever the pane's width. */
-.dg-source-setting {
-  flex-wrap: wrap;
-}
-
-.dg-source-setting .setting-item-info {
-  min-width: 12rem;
-}
-
-.dg-source-fields {
-  display: flex;
-  flex: 1 1 100%;
-  gap: var(--size-4-2);
-  order: 3;
-}
-
-.dg-source-fields input {
-  flex: 1 1 0;
-  min-width: 0;
 }
 
 /* The conditions menu lives on the body, so it is not clipped by a scrolling chip row. */
@@ -12300,4 +12254,1768 @@ body.dg-pane-resizing * {
   .dg-shop-switch::after {
     transition: none;
   }
+}
+
+/* ==========================================================================
+ * Content Management (the content management main screen spec): a title, then
+ * three section cards sharing the height below it. Each card's height is set
+ * inline from `shareHeights`; its header never scrolls, its body does. The same
+ * screen fills a modal over the settings and a character's sources tab.
+ * ========================================================================== */
+
+.dg-cm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+  height: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--d-pad);
+  /* The containing block for the `.dg-sr-only` spans inside. */
+  position: relative;
+}
+
+.dg-cm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--d-gap-tight);
+  flex: none;
+}
+
+.dg-cm-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.dg-cm-title {
+  margin: 0;
+  font-size: var(--h2-size, 1.5em);
+  line-height: 1.2;
+}
+
+.dg-cm-subtitle {
+  margin: 0;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+/* Fills what the title leaves. Only when every card is at its floor and the
+ * floors overrun the space does the stack itself scroll. */
+.dg-cm-sections {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+  overflow-y: auto;
+}
+
+.dg-cm-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--d-surface);
+  border-radius: var(--d-radius-box);
+}
+
+.dg-cm-card-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  padding: var(--d-gap-tight) var(--d-pad);
+}
+
+.dg-cm-card-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.dg-cm-card-title {
+  margin: 0;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm-card-desc {
+  margin: 0;
+  font-size: var(--font-ui-smaller);
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.dg-cm-card-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+}
+
+/* The rows sit in a well inside the card: the sunken rung, scrolled on its own. */
+.dg-cm-card-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin: 0 var(--d-gap-tight) var(--d-gap-tight);
+  border-radius: var(--d-radius);
+  background: var(--d-surface-sunken);
+}
+
+/* Two classes, to outrank Obsidian's own scrollbar styling. */
+.dg-cm .dg-cm-card-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.dg-cm .dg-cm-card-body::-webkit-scrollbar-button {
+  display: none;
+}
+
+.dg-cm .dg-cm-card-body::-webkit-scrollbar-thumb {
+  background: var(--background-modifier-border-hover);
+  border-radius: var(--d-radius-pill);
+}
+
+.dg-cm-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-cm-row {
+  padding: var(--d-gap-tight) var(--d-pad);
+}
+
+.dg-cm-row + .dg-cm-row {
+  border-top: 1px solid var(--d-border);
+}
+
+.dg-cm-empty {
+  margin: 0;
+  padding: var(--d-gap-tight) var(--d-pad);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* A row: a name with what it needs on the left, a quiet figure on the right,
+ * and under it, for patches and sources, where it is read from. */
+.dg-cm-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--d-gap);
+  min-width: 0;
+}
+
+.dg-cm-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-cm-meta {
+  flex: none;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-cm-secondary {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Switched off: still listed, greyed. */
+.dg-cm-item[data-enabled="false"] {
+  opacity: 0.5;
+}
+
+.dg-cm .dg-cm-lock,
+.dg-cm .dg-cm-row-badge {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.dg-cm .dg-cm-badge .dg-icon svg,
+.dg-cm .dg-cm-row-badge .dg-icon svg,
+.dg-cm .dg-cm-lock .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* A state's colour, for its badge and the matching row icon. */
+.dg-cm [data-state="error"] { --dg-cm-state: var(--color-red); }
+.dg-cm [data-state="missing"] { --dg-cm-state: var(--color-orange); }
+.dg-cm [data-state="update"] { --dg-cm-state: var(--color-blue); }
+.dg-cm [data-state="new"] { --dg-cm-state: var(--color-green); }
+.dg-cm [data-state="stale"] { --dg-cm-state: var(--color-yellow); }
+.dg-cm [data-state="orphan"] { --dg-cm-state: color-mix(in srgb, var(--color-blue) 55%, var(--text-muted)); }
+.dg-cm [data-state="accent"] { --dg-cm-state: var(--d-accent); }
+.dg-cm [data-state="warning"] { --dg-cm-state: var(--text-warning, var(--color-orange)); }
+
+.dg-cm .dg-cm-row-badge {
+  color: var(--dg-cm-state);
+}
+
+.dg-cm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--d-radius-pill);
+  font-size: var(--d-label);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--dg-cm-state);
+  background: color-mix(in srgb, var(--dg-cm-state) 18%, transparent);
+}
+
+/* Buttons: two classes each, so Obsidian's bare-button fill loses. */
+.dg-cm .dg-cm-icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: auto;
+  padding: 0.25rem;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.dg-cm .dg-cm-icon-button:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.dg-cm .dg-cm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: auto;
+  padding: 0.1875rem 0.625rem;
+  border: none;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-accent);
+  box-shadow: none;
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+
+.dg-cm .dg-cm-pill:hover {
+  background: color-mix(in srgb, var(--d-accent) 85%, var(--text-normal));
+}
+
+.dg-cm .dg-cm-pill .dg-icon svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* The import/export menu: a box under its button, over the page. */
+.dg-cm-menu-anchor {
+  position: relative;
+  flex: none;
+}
+
+.dg-cm-menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: var(--layer-popover);
+  display: flex;
+  flex-direction: column;
+  min-width: 15rem;
+  padding: var(--d-gap-tight);
+  border-radius: var(--d-radius-box);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l);
+}
+
+.dg-cm-menu-note {
+  margin: 0;
+  padding: 0.25rem 0.5rem 0.375rem;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm .dg-cm-menu-item {
+  justify-content: flex-start;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--d-radius);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+/* A pushed Edit screen: its own head, then its body scrolling under it. */
+.dg-cm-edit-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The builder's Sources tab is the overview, filling the tab, whose body is already padded. */
+.dg-b-section[data-section="sources"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Set against the tab's left edge like every other tab, and given twice the width a phone's or
+ * the modal's column has: a wide tab has the room, and long paths stop wrapping. */
+.dg-b-section[data-section="sources"] > .dg-cm {
+  padding: 0;
+  margin: 0;
+  max-width: 80rem;
+}
+
+/* In the builder the screen sits on a box, the tab's body or the sidebar, not on the page, so
+ * its cards and panels are a rung up: what is a box elsewhere is a tile here. */
+.dg-b-section > .dg-cm,
+.dg-dock-body > .dg-cm {
+  --d-surface: color-mix(in srgb, var(--background-secondary) 86%, var(--text-normal));
+  --d-tile: color-mix(in srgb, var(--background-secondary) 78%, var(--text-normal));
+  --d-tile-hover: color-mix(in srgb, var(--background-secondary) 70%, var(--text-normal));
+}
+
+/* An Edit screen, and what it pushes, open in the builder's sidebar (`pushed.tsx`). The screen
+ * fills the layer and scrolls below its own header, as it does in place; the panel's trail is
+ * the way back, so the screen's back arrow goes. */
+.dg-dock-body:has(> .dg-cm) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dg-dock-body > .dg-cm {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.dg-dock .dg-cm-back {
+  display: none;
+}
+
+/* -- The Sourcebooks screen (the sourcebooks screen spec) -----------------
+ * Ruleset switches, a search, then the books in their categories. A row is one
+ * button: tapped it ticks, held it opens the book's card over the screen. */
+
+.dg-cm .dg-cm-badge-button {
+  height: auto;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.dg-cm .dg-cm-badge-button:hover {
+  background: color-mix(in srgb, var(--dg-cm-state) 28%, transparent);
+}
+
+.dg-cm-books-sub em {
+  font-style: italic;
+}
+
+.dg-cm-books-sub {
+  font-style: normal;
+}
+
+.dg-cm-books-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+  padding-bottom: var(--d-pad);
+}
+
+.dg-cm-explainer,
+.dg-cm-hint {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.dg-cm-hint {
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+}
+
+/* The accent dot for a row or switch that differs from the vault. */
+.dg-cm-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--d-accent);
+  vertical-align: middle;
+}
+
+.dg-cm-rulesets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--d-gap-tight);
+}
+
+/* Tiles on the page: a fill when off, the accent border and tint when on —
+ * never a fill and a border both. */
+.dg-cm .dg-cm-tile {
+  height: auto;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+  box-shadow: none;
+  color: var(--text-normal);
+  cursor: pointer;
+  text-align: left;
+}
+
+.dg-cm .dg-cm-ruleset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: var(--d-gap-tight) var(--d-pad);
+}
+
+.dg-cm .dg-cm-ruleset[aria-pressed="true"] {
+  border-color: var(--d-accent);
+  background: color-mix(in srgb, var(--d-accent) 14%, transparent);
+}
+
+.dg-cm-ruleset-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm .dg-cm-ruleset-check {
+  margin-left: auto;
+  color: var(--d-accent);
+}
+
+.dg-cm-ruleset-check svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dg-cm-ruleset-sub {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-search {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 var(--d-gap-tight);
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+  color: var(--text-muted);
+}
+
+.dg-cm-search .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dg-cm .dg-cm-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.dg-cm-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm .dg-cm-group-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: flex-start;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm-chevron svg {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 120ms ease;
+}
+
+.dg-cm-group[data-open="true"] .dg-cm-chevron svg {
+  transform: rotate(90deg);
+}
+
+.dg-cm-group-count {
+  font-weight: normal;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dg-cm-book-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-cm .dg-cm-book {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--d-gap-tight) var(--d-pad);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dg-cm .dg-cm-book:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-cm .dg-cm-book[data-inert] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dg-cm .dg-cm-book.is-holding {
+  transform: scale(var(--dg-hold-scale, 0.97));
+  transition: transform var(--dg-hold-time, 300ms) ease var(--dg-hold-delay, 0ms);
+}
+
+.dg-cm-book-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.dg-cm-book-name {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-cm-book-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-tag,
+.dg-cm-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0 0.375rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-surface-sunken);
+  font-size: var(--d-label);
+}
+
+.dg-cm-marker[data-state] {
+  color: var(--dg-cm-state);
+  background: color-mix(in srgb, var(--dg-cm-state) 16%, transparent);
+}
+
+.dg-cm-marker .dg-icon svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.dg-cm-book-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--dg-cm-state);
+  white-space: normal;
+}
+
+/* A checkbox drawn, not native: the control is the button it sits in. */
+.dg-cm-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--text-faint);
+  border-radius: var(--d-radius);
+  color: var(--text-on-accent);
+}
+
+.dg-cm-checkbox[data-state="checked"],
+.dg-cm-checkbox[data-state="mixed"] {
+  border-color: var(--d-accent);
+  background: var(--d-accent);
+}
+
+.dg-cm-checkbox .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 3;
+}
+
+.dg-cm .dg-cm-tri {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.dg-cm .dg-cm-tri:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A held book's card. On a phone, a sheet rising over a scrim inside the screen. */
+.dg-cm-transient {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.dg-cm-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--background-modifier-cover);
+}
+
+.dg-cm-sheet {
+  position: relative;
+  max-height: 85%;
+  overflow-y: auto;
+  padding: 0 var(--d-pad) var(--d-pad);
+  border-radius: var(--d-radius-box) var(--d-radius-box) 0 0;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l);
+  transition: transform 160ms ease;
+  outline: none;
+}
+
+.dg-cm-sheet-grip {
+  display: flex;
+  justify-content: center;
+  padding: var(--d-gap-tight) 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.dg-cm-sheet-handle {
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--background-modifier-border-hover);
+}
+
+/* On a wider screen, a popover beside the row, over everything (the screen may
+ * itself be a modal). */
+.dg-cm-popover-catcher {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-menu);
+}
+
+.dg-cm-popover {
+  position: fixed;
+  z-index: var(--layer-menu);
+  width: min(22rem, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: var(--d-pad);
+  border-radius: var(--d-radius-box);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l);
+  outline: none;
+}
+
+/* -- The Patches screens (the patches screen spec) -------------------------
+ * Your patches in one panel, switched and reordered; the sources' rules in their
+ * groups; and one patch's detail screen. */
+
+.dg-cm-patch-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--d-gap-tight);
+  min-height: 2rem;
+}
+
+.dg-cm-section-label {
+  margin: 0;
+  font-size: var(--d-label);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.dg-cm-section-count {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One rounded panel, its rows divided. It clips its rows' corners, which would let a
+ * scrolling column shrink it away: it keeps its height. */
+.dg-cm-panel {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--d-radius-box);
+  background: var(--d-surface);
+  overflow: hidden;
+}
+
+.dg-cm-panel > li + li,
+.dg-cm-panel > ul > li + li,
+.dg-cm-panel > div + div {
+  border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
+}
+
+.dg-cm-patch {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  min-height: 56px;
+  padding-left: var(--d-gap-tight);
+}
+
+.dg-cm-patch[data-enabled="false"] {
+  opacity: 0.55;
+}
+
+.dg-cm-patch[data-reordering] {
+  padding-left: var(--d-pad);
+}
+
+.dg-cm .dg-cm-patch-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  gap: var(--d-gap);
+  padding: var(--d-gap-tight) var(--d-pad) var(--d-gap-tight) 0;
+  border-radius: 0;
+  color: var(--text-normal);
+  text-align: left;
+}
+
+.dg-cm .dg-cm-patch-open:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-cm-book-name .dg-cm-lock,
+.dg-cm-title .dg-cm-lock {
+  color: var(--text-muted);
+}
+
+.dg-cm-title .dg-cm-lock {
+  margin-left: 0.375rem;
+  vertical-align: middle;
+}
+
+/* The grip is the drag's handle: a 44px target that keeps a touch from scrolling the screen. */
+.dg-cm-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: calc(-1 * var(--d-gap-tight));
+  color: var(--text-faint);
+  cursor: grab;
+  touch-action: none;
+}
+
+.dg-cm-panel > li[data-dragging] {
+  position: relative;
+  z-index: 1;
+  background: var(--d-tile);
+  box-shadow: 0 4px 16px color-mix(in srgb, black 25%, transparent);
+}
+
+.dg-cm-panel > li[data-dragging] .dg-cm-grip {
+  cursor: grabbing;
+}
+
+.dg-cm .dg-cm-move {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.dg-cm .dg-cm-move:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* A switch: a 40×24 track in a 44px hit area. */
+.dg-cm .dg-cm-switch {
+  flex: none;
+  justify-content: center;
+  width: 52px;
+  height: 44px;
+  padding: 0;
+}
+
+.dg-cm .dg-cm-switch:hover {
+  background: transparent;
+}
+
+.dg-cm-switch-track {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--d-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  transition: background 120ms ease;
+}
+
+.dg-cm-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.dg-cm-switch[aria-pressed="true"] .dg-cm-switch-track {
+  background: var(--d-accent);
+  box-shadow: none;
+}
+
+.dg-cm-switch[aria-pressed="true"] .dg-cm-switch-thumb {
+  transform: translateX(16px);
+  background: var(--text-on-accent);
+}
+
+.dg-cm .dg-cm-switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dg-cm .dg-cm-pill[aria-pressed="false"] {
+  background: var(--d-tile);
+  color: var(--text-normal);
+}
+
+/* A source's rules: one button per rule, tapped to tick and held to read. */
+.dg-cm .dg-cm-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--d-gap-tight) var(--d-pad);
+  border-radius: 0;
+  color: var(--text-normal);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dg-cm .dg-cm-rule:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-cm .dg-cm-rule[data-inert] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dg-cm .dg-cm-rule.is-holding {
+  transform: scale(var(--dg-hold-scale, 0.97));
+  transition: transform var(--dg-hold-time, 300ms) ease var(--dg-hold-delay, 0ms);
+}
+
+.dg-cm-rule-desc {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: normal;
+}
+
+.dg-cm-radio-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.dg-cm-radio-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: var(--d-gap-tight) var(--d-pad) 0;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+}
+
+.dg-cm-radio {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--text-faint);
+  border-radius: 50%;
+}
+
+.dg-cm-radio[data-on="true"] {
+  border-color: var(--d-accent);
+  box-shadow: inset 0 0 0 3px var(--background-primary), inset 0 0 0 10px var(--d-accent);
+}
+
+.dg-cm-rule-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+/* "What it changes": a sign, a name and kind, a few words, a way in. */
+.dg-cm-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-cm-changes > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
+}
+
+.dg-cm .dg-cm-change {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--d-gap-tight) var(--d-pad);
+  border-radius: 0;
+  color: var(--text-normal);
+  text-align: left;
+}
+
+.dg-cm .dg-cm-change:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-cm-chip {
+  --dg-cm-sign: var(--d-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--d-radius);
+  font-weight: var(--font-bold);
+  color: var(--dg-cm-sign);
+  background: color-mix(in srgb, var(--dg-cm-sign) 18%, transparent);
+}
+
+.dg-cm-chip[data-sign="add"] { --dg-cm-sign: var(--color-green); }
+.dg-cm-chip[data-sign="remove"] { --dg-cm-sign: var(--color-red); }
+.dg-cm-chip[data-stale] { --dg-cm-sign: var(--color-yellow); }
+
+.dg-cm-change-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.dg-cm-change-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-cm-change-kind,
+.dg-cm-change-summary {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-change-stale {
+  color: var(--color-yellow);
+}
+
+.dg-cm .dg-cm-show-all {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  color: var(--d-accent);
+  font-size: var(--font-ui-small);
+}
+
+/* The detail screen's settings, notices, details and actions. */
+.dg-cm-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap);
+  min-height: 56px;
+  padding: var(--d-gap-tight) var(--d-gap-tight) var(--d-gap-tight) var(--d-pad);
+}
+
+.dg-cm-setting .dg-cm-book-meta {
+  white-space: normal;
+}
+
+.dg-cm-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--d-gap-tight);
+  padding: var(--d-pad);
+  border-radius: var(--d-radius-box);
+  background: color-mix(in srgb, var(--dg-cm-state) 14%, transparent);
+}
+
+.dg-cm-notice p {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.dg-cm-notice-title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: var(--font-ui-medium);
+  color: var(--dg-cm-state);
+}
+
+.dg-cm-notice-title .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dg-cm .dg-cm-notice-action {
+  min-height: 36px;
+  background: var(--dg-cm-state);
+  color: var(--background-primary);
+}
+
+.dg-cm-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.dg-cm-details > div {
+  display: flex;
+  gap: var(--d-gap);
+  padding: var(--d-gap-tight) var(--d-pad);
+  font-size: var(--font-ui-small);
+}
+
+.dg-cm-details dt {
+  flex: none;
+  width: 6.5rem;
+  color: var(--text-muted);
+}
+
+.dg-cm-details dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.dg-cm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm .dg-cm-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  font-size: var(--font-ui-small);
+  text-align: center;
+}
+
+.dg-cm .dg-cm-action[data-danger] {
+  color: var(--text-error);
+}
+
+.dg-cm .dg-cm-action .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dg-cm-patches .dg-cm-subtitle.dg-cm-path {
+  font-style: normal;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+/* -- The Sources screens (the sources screen spec) ---------------------------
+ * The sources, switched and reordered with the Patches screen's rows; the locations
+ * under them; a source's and a location's detail; the add flow and the version picker. */
+
+.dg-cm [data-state="shared"] { --dg-cm-state: var(--text-muted); }
+
+.dg-cm-subtitle.dg-cm-plain {
+  font-style: normal;
+  font-size: var(--font-ui-small);
+}
+
+.dg-cm-title.dg-cm-wrap {
+  overflow-wrap: anywhere;
+}
+
+.dg-cm-mono {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-cm-source-name,
+.dg-cm-source-where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-cm-book-meta.dg-cm-source-meta {
+  flex-wrap: nowrap;
+}
+
+/* A location: its kind's tile, its name and state, and a pill of its own beside the
+ * row's button, so the row still opens the location. */
+.dg-cm-location {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  padding-right: var(--d-pad);
+}
+
+.dg-cm .dg-cm-location-open,
+.dg-cm .dg-cm-link-row {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 56px;
+  gap: var(--d-gap);
+  padding: var(--d-gap-tight) var(--d-pad);
+  border-radius: 0;
+  color: var(--text-normal);
+  text-align: left;
+}
+
+.dg-cm .dg-cm-location-open:hover,
+.dg-cm .dg-cm-link-row:hover {
+  background: var(--d-tile-hover);
+}
+
+.dg-cm .dg-cm-link-row[data-inert] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dg-cm .dg-cm-link-row > .dg-icon:last-child,
+.dg-cm .dg-cm-link-row > .dg-cm-checkbox {
+  margin-left: auto;
+}
+
+.dg-cm-kind-tile,
+.dg-cm-abbr-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: var(--d-radius);
+  background: var(--d-tile);
+  color: var(--text-normal);
+}
+
+.dg-cm-kind-tile {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.dg-cm-kind-tile .dg-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dg-cm-abbr-tile {
+  min-width: 2.75rem;
+  height: 2.125rem;
+  padding: 0 0.25rem;
+  font-size: var(--d-label);
+  font-weight: var(--font-bold);
+  color: var(--d-accent);
+  background: color-mix(in srgb, var(--d-accent) 18%, transparent);
+}
+
+.dg-cm .dg-cm-location-action {
+  flex: none;
+  min-height: 36px;
+}
+
+.dg-cm .dg-cm-location-action[data-state="missing"] {
+  background: color-mix(in srgb, var(--dg-cm-state) 22%, transparent);
+  color: var(--dg-cm-state);
+}
+
+.dg-cm .dg-cm-primary {
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--d-pad);
+  font-size: var(--font-ui-small);
+}
+
+.dg-cm .dg-cm-primary:disabled {
+  background: var(--d-tile);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.dg-cm-sources-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--d-gap);
+  padding: var(--d-pad);
+}
+
+.dg-cm-sources-empty p {
+  margin: 0;
+}
+
+/* A detail screen's cards: what failed, the entries shared with another source. */
+.dg-cm-diagnostics {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-cm-diagnostics li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.dg-cm-entry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.dg-cm .dg-cm-entry-chip {
+  min-height: 32px;
+  padding: 0 0.625rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+}
+
+.dg-cm .dg-cm-entry-chip[data-more] {
+  background: transparent;
+  color: var(--d-accent);
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm .dg-cm-inline-link {
+  max-width: 100%;
+  padding: 0;
+  color: var(--d-accent);
+}
+
+/* A location's version: its pin, a newer release in an accent block, a way to another. */
+.dg-cm-version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap-tight);
+  padding: var(--d-pad);
+}
+
+.dg-cm-version p {
+  margin: 0;
+  font-size: var(--font-ui-small);
+}
+
+.dg-cm-panel.dg-cm-version > div + div {
+  border-top: none;
+}
+
+.dg-cm-version-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--d-gap);
+}
+
+.dg-cm-update {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: var(--d-pad);
+  border-radius: var(--d-radius-box);
+  background: color-mix(in srgb, var(--dg-cm-state) 16%, transparent);
+}
+
+.dg-cm-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-update-actions .dg-cm-primary {
+  flex: 1;
+}
+
+.dg-cm .dg-cm-version .dg-cm-link-row {
+  min-height: 44px;
+  padding: 0;
+  border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
+  background: transparent;
+}
+
+.dg-cm-version-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  color: var(--d-accent);
+  font-size: var(--font-ui-small);
+}
+
+/* The version picker's tabs. */
+.dg-cm-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+}
+
+.dg-cm .dg-cm-tab {
+  justify-content: center;
+  min-height: 40px;
+  border-radius: var(--d-radius);
+  color: var(--text-muted);
+}
+
+.dg-cm .dg-cm-tab[aria-selected="true"],
+.dg-cm .dg-cm-tab[aria-checked="true"] {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-spinner {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid color-mix(in srgb, var(--text-muted) 35%, transparent);
+  border-top-color: var(--d-accent);
+  border-radius: 50%;
+  animation: dg-cm-spin 800ms linear infinite;
+}
+
+@keyframes dg-cm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-cm-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* The add flow: the link field, the choices, what was found. */
+.dg-cm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.dg-cm-input {
+  display: flex;
+  align-items: center;
+  gap: var(--d-gap-tight);
+  padding: 0 var(--d-pad);
+  border: 1.5px solid transparent;
+  border-radius: var(--d-radius-box);
+  background: var(--d-tile);
+}
+
+.dg-cm-input:focus-within {
+  border-color: var(--d-accent);
+}
+
+.dg-cm-input[data-invalid] {
+  border-color: var(--text-error);
+}
+
+.dg-cm .dg-cm-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.dg-cm-input-ok {
+  color: var(--color-green);
+}
+
+.dg-cm-field-hint {
+  margin: 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-field-hint[data-state="error"] {
+  color: var(--text-error);
+}
+
+.dg-cm-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--d-gap-tight);
+}
+
+.dg-cm-choices[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dg-cm .dg-cm-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 52px;
+  font-weight: var(--font-semibold);
+}
+
+.dg-cm .dg-cm-choice[aria-pressed="true"] {
+  border-color: var(--d-accent);
+  background: color-mix(in srgb, var(--d-accent) 12%, transparent);
+}
+
+.dg-cm-found-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin: 0;
+  padding: var(--d-pad);
+}
+
+.dg-cm-found-head p {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.dg-cm-found .dg-cm-link-row {
+  border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
+}
+
+.dg-cm-found-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dg-cm .dg-cm-add-button {
+  width: 100%;
+  min-height: 52px;
+  font-size: var(--font-ui-medium);
+}
+
+/* The add flow's way into the create flow: a row under the choices. */
+.dg-cm .dg-cm-start-new {
+  gap: var(--d-gap);
+  margin-top: var(--d-gap-tight);
+  border-radius: var(--d-radius-box);
+}
+
+.dg-cm .dg-cm-start-new > .dg-icon:first-child {
+  color: var(--d-accent);
+}
+
+/* The create flow: its groups of fields, the select and text area, the preview of its files. */
+.dg-cm-create-group,
+.dg-cm-create-more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+}
+
+.dg-cm-create-group > .dg-cm-section-label {
+  margin: var(--d-gap) 0 0;
+}
+
+/* A field's own label: quieter than the group's heading above it. */
+.dg-cm-field-label {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+}
+
+.dg-cm .dg-cm-input select,
+.dg-cm .dg-cm-input textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border: none;
+  /* The colour only: a select's chevron is Obsidian's background image. */
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+.dg-cm .dg-cm-input textarea {
+  padding: var(--d-gap-tight) 0;
+  resize: vertical;
+  font: inherit;
+}
+
+.dg-cm-create-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+}
+
+.dg-cm-create-preview figure {
+  margin: 0;
+}
+
+.dg-cm-create-preview figcaption {
+  margin-bottom: 0.25rem;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.dg-cm-create-preview pre {
+  margin: 0;
+  padding: var(--d-pad);
+  overflow-x: auto;
+  border-radius: var(--d-radius-box);
+  background: var(--d-surface-sunken);
+  font-size: var(--font-ui-smaller);
+  white-space: pre;
+}
+
+/* The sourcebook card: standalone, so it carries the design scale itself. */
+.dg-sbcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d-gap);
+}
+
+.dg-sbcard-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--d-gap);
+}
+
+.dg-sbcard-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 3rem;
+  height: 3rem;
+  padding: 0 0.375rem;
+  border-radius: var(--d-radius-box);
+  background: color-mix(in srgb, var(--d-accent) 18%, transparent);
+  color: var(--d-accent);
+  font-weight: var(--font-bold);
+  font-size: var(--font-ui-small);
+}
+
+.dg-sbcard-titles {
+  min-width: 0;
+}
+
+.dg-sbcard-name {
+  margin: 0 0 0.25rem;
+  font-size: var(--font-ui-large);
+  line-height: 1.25;
+}
+
+.dg-sbcard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.dg-sbcard-chip {
+  padding: 0 0.5rem;
+  border-radius: var(--d-radius-pill);
+  background: var(--d-tile);
+  font-size: var(--d-label);
+  text-transform: capitalize;
+  color: var(--text-muted);
+}
+
+.dg-sbcard-chip[data-status="allowed"] {
+  color: var(--color-green);
+  background: color-mix(in srgb, var(--color-green) 16%, transparent);
+}
+
+.dg-sbcard-desc {
+  margin: 0;
+  font-size: var(--font-ui-small);
+}
+
+.dg-sbcard-desc[data-missing] {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.dg-sbcard-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem var(--d-gap);
+  margin: 0;
+  font-size: var(--font-ui-small);
+}
+
+.dg-sbcard-details dt {
+  color: var(--text-muted);
+}
+
+.dg-sbcard-details dd {
+  margin: 0;
+}
+
+.dg-sbcard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--d-gap-tight);
+}
+
+.dg-sbcard .dg-sbcard-action {
+  flex: 1;
+  min-height: 44px;
+}
+
+/* The vault's host: a modal over the settings, given a height to share out. A
+ * phone already shows a modal full screen. */
+.modal.dg-cm-modal {
+  width: min(40rem, 100vw);
+  height: min(85vh, 56rem);
+}
+
+.dg-cm-modal .modal-content,
+.dg-cm-host {
+  height: 100%;
+  min-height: 0;
+}
+
+.dg-cm-modal .modal-content {
+  overflow: hidden;
+}
+
+.dg-cm-host .dg-cm {
+  padding: 0;
+}
+
+/* A character's sources tab: the screen takes the pane rather than scrolling in it. Only where
+ * the screen is the whole view: the builder has one in a tab, and scrolls as it always does. */
+.dragonglass:has(> .dg-root > .dg-layout > .dg-cm) {
+  position: relative;
+  overflow: hidden;
+}
+
+.dragonglass:has(> .dg-root > .dg-layout > .dg-cm) .dg-root {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  padding: 0;
 }

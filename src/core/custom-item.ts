@@ -10,6 +10,7 @@
  * the item is edited, and so two edits never stack a second +1.
  */
 
+import { withPartKeys } from "./content/part-keys";
 import type { Element, ItemElement, Modifier, RechargeOn } from "./types";
 
 export const ITEM_FORM_TYPES = ["weapon", "armor", "shield", "tool", "consumable", "magic", "gear"] as const;
@@ -208,7 +209,8 @@ export function buildItem(draft: ItemDraft, id: string): ItemElement {
   if (draft.text.trim()) item.text = draft.text.trim();
   if (draft.rarity) item.rarity = draft.rarity;
   if (draft.attunement) item.attunement = true;
-  if (modifiers.length) item.modifiers = modifiers;
+  // Keyed as source content is, afresh each time, so a changed target never keeps an old key.
+  if (modifiers.length) item.modifiers = withPartKeys("modifiers", modifiers);
   if (draft.charges && draft.charges.max > 0)
     item.charges = {
       id: "charges",

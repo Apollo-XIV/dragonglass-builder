@@ -202,7 +202,7 @@
     "weight": 6,
     "value": 1000,
     "requiresEquipped": true,
-    "modifiers": [{ "target": "ac", "op": "add", "value": 2, "stackKey": "shield" }],
+    "modifiers": [{ "key": "ac.add", "target": "ac", "op": "add", "value": 2, "stackKey": "shield" }],
     "text": "A shield is made from wood or metal and is carried in one hand. Wielding a shield increases your Armor Class by 2. You can benefit from only one shield at a time."
   }
 ]

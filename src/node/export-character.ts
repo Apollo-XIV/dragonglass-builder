@@ -21,7 +21,7 @@ export interface ExportFromDiskOptions {
   exportedAt: string;
   pluginVersion: string;
   /** Source id to a git pin, for sources that have one, with the folder of the repository it lives in when it is not the root. Others are hashed. */
-  pins?: Record<string, string | { ref: string; dir?: string }>;
+  pins?: Record<string, string | { ref: string; dir?: string; key?: string }>;
   /** Note text by name, for resolving `![[embeds]]` in details. */
   notes?: Record<string, string>;
 }
@@ -39,8 +39,9 @@ export async function exportFromDisk(opts: ExportFromDiskOptions): Promise<Expor
   if (!build) throw new Error(`No build.5e in ${opts.characterDir}`);
 
   const roots = [...opts.sourceDirs, opts.coreDir];
-  const content = ContentIndex.build(roots.map(loadSourceFromDisk));
-  const bundles = new Map(roots.map((d) => [readSourceBundle(d).manifest.id, d]));
+  const loaded = roots.map((d) => loadSourceFromDisk(d));
+  const content = ContentIndex.build(loaded);
+  const bundles = new Map(roots.map((d, i) => [loaded[i].key, d]));
 
   const detailsPath = join(opts.characterDir, "details.5e");
   const details = existsSync(detailsPath)
@@ -61,11 +62,12 @@ export async function exportFromDisk(opts: ExportFromDiskOptions): Promise<Expor
     details,
     exportedAt: opts.exportedAt,
     pluginVersion: opts.pluginVersion,
-    sourceRef: async (id) => {
+    sourceRef: async (key, id) => {
       const pin = opts.pins?.[id];
       if (pin) return typeof pin === "string" ? { ref: pin, refType: "git" } : { ...pin, refType: "git" };
-      const dir = bundles.get(id);
-      return dir ? { ref: await contentHash(readSourceBundle(dir).files), refType: "hash" } : undefined;
+      const dir = bundles.get(key);
+      const files = dir ? readSourceBundle(dir).bundle?.files : undefined;
+      return files ? { ref: await contentHash(files), refType: "hash" } : undefined;
     },
   });
 }

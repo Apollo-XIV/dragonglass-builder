@@ -147,7 +147,9 @@ describe("one source holding several books", () => {
   // A full 5etools conversion: one source, `srd`, and an element in each printing book.
   const index = ContentIndex.build([
     {
+      key: "srd",
       id: "srd",
+      name: "SRD",
       elements: [
         { id: "phb", kind: "sourcebook", name: "Player's Handbook", source: "phb", abbreviation: "PHB", ruleset: "2014" },
         { id: "xge", kind: "sourcebook", name: "Xanathar's Guide to Everything", source: "xge", abbreviation: "XGE", ruleset: "2014" },

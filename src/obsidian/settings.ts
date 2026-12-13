@@ -1,5 +1,5 @@
-import type { LayoutFile, NarrowPrefs, SourceRef } from "../core/types";
-import { normalizeDir } from "../core/source-dir";
+import type { LayoutFile, LocationRef, NarrowPrefs, SourceEntry, SourcesConfig } from "../core/types";
+import { describeLocation, sourceKey } from "../core/sources";
 import { DEFAULT_ROLL_METHOD } from "./ui/builder/roll-methods";
 
 export type CacheTier = "none" | "smart" | "all";
@@ -83,9 +83,12 @@ export function resolveAccent(settings: DragonglassSettings, layout?: LayoutFile
   return layout?.accent?.trim() || settings.layout.accent.trim() || "";
 }
 
-export interface DragonglassSettings {
-  /** Vault-wide sources, highest priority first. */
-  sources: SourceRef[];
+/**
+ * The vault's sources configuration (`SourcesConfig`, spec §4.3) sits at the top level:
+ * `locations`, `sources` (load order, the first wins), `localPatches` (apply order) and
+ * `sourcebookFilter`.
+ */
+export interface DragonglassSettings extends SourcesConfig {
   caching: CacheTier;
   /** Look for newer releases of pinned GitHub sources now and then. Updating is still a click. */
   autoCheckUpdates: boolean;
@@ -108,36 +111,54 @@ export interface DragonglassSettings {
   narrow: NarrowSettings;
   /** Milliseconds to wait before writing after a state change. */
   writeDebounceMs: number;
+  /** The name a patch made here is signed with; asked for the first time one is made. */
+  patchAuthor?: string;
+  /**
+   * When each of the vault's locations was added, and since when it has held what it holds now
+   * (pinned, a zip chosen, a URL downloaded), by `locationKey`, as ISO dates. Only remembered
+   * for the Sources screen to say so; a location with no entry just doesn't.
+   */
+  locationDates?: Record<string, LocationDates>;
+}
+
+export interface LocationDates {
+  added?: string;
+  since?: string;
 }
 
 /** The rulesets a book can be assigned by hand. */
 export const RULESETS = ["2014", "2024"] as const;
 
 /**
- * The sources a fresh install starts with: the two converted SRDs. Pinned to a release
- * tag, so a push to either repo never changes a character's content underneath it. Moving to
- * a newer conversion is a pin edit in settings. They are only seeded when no settings
- * have been saved, so removing them sticks.
+ * The locations a fresh install starts with: the two converted SRDs, each with its one source
+ * enabled. Pinned to a release tag, so a push to either repo never changes a character's
+ * content underneath it. Moving to a newer conversion is a pin edit in settings. They are only
+ * seeded when no settings have been saved (or old-shape settings were reset), so removing
+ * them sticks.
  */
-export const DEFAULT_SOURCES: readonly SourceRef[] = [
-  {
-    id: "srd",
-    type: "github",
-    location: "Apollo-XIV/dragonglass-source-5e-srd-5.1",
-    pin: "0.4.0",
-    name: "System Reference Document 5.1",
-  },
-  {
-    id: "srd24",
-    type: "github",
-    location: "Apollo-XIV/dragonglass-source-5e-srd-5.2",
-    pin: "0.4.0",
-    name: "System Reference Document 5.2",
-  },
+export const DEFAULT_LOCATIONS: readonly LocationRef[] = [
+  { type: "github", location: "Apollo-XIV/dragonglass-source-5e-srd-5.1", pin: "0.5.0" },
+  { type: "github", location: "Apollo-XIV/dragonglass-source-5e-srd-5.2", pin: "0.5.0" },
 ];
 
+/** The one source in each default location, by its manifest id, enabled. */
+export const DEFAULT_SOURCE_ENTRIES: readonly SourceEntry[] = [
+  { source: sourceKey(DEFAULT_LOCATIONS[0], "srd"), enabled: true, found: { dir: "", name: "System Reference Document 5.1" } },
+  { source: sourceKey(DEFAULT_LOCATIONS[1], "srd24"), enabled: true, found: { dir: "", name: "System Reference Document 5.2" } },
+];
+
+/** A fresh copy of the default sources configuration. */
+export function defaultSourcesConfig(): SourcesConfig {
+  return {
+    locations: DEFAULT_LOCATIONS.map((l) => ({ ...l })),
+    sources: DEFAULT_SOURCE_ENTRIES.map((e) => ({ ...e, ...(e.found ? { found: { ...e.found } } : {}) })),
+    localPatches: [],
+    sourcebookFilter: {},
+  };
+}
+
 export const DEFAULT_SETTINGS: DragonglassSettings = {
-  sources: DEFAULT_SOURCES.map((ref) => ({ ...ref })),
+  ...defaultSourcesConfig(),
   caching: "smart",
   autoCheckUpdates: true,
   rulesets: {},
@@ -191,8 +212,24 @@ export function railOrder(stored: readonly string[] | undefined): string[] {
   return order;
 }
 
-/** Fills in anything a settings file written by an older version is missing. */
+/**
+ * Whether stored settings hold sources in the shape before locations (the old `SourceRef[]`: entries
+ * with an `id` and a `type`, and no `locations` beside them). Those are reset to the defaults,
+ * not migrated (spec: no backwards-compatibility commitments); the plugin says so once.
+ */
+export function hasOldSources(stored: unknown): boolean {
+  if (!stored || typeof stored !== "object") return false;
+  const s = stored as { sources?: unknown; locations?: unknown };
+  if (s.sources === undefined) return false;
+  if (!Array.isArray(s.sources) || !Array.isArray(s.locations)) return true;
+  return s.sources.some((e) => !e || typeof e !== "object" || typeof (e as { source?: unknown }).source !== "string");
+}
+
+/** Fills in anything a settings file written by an older version is missing. Old-shape sources are reset (see `hasOldSources`). */
 export function withDefaults(stored: Partial<DragonglassSettings> | null | undefined): DragonglassSettings {
+  const fresh = defaultSourcesConfig();
+  const reset = hasOldSources(stored);
+  const kept = !stored || reset || stored.sources === undefined ? fresh : stored;
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
@@ -202,57 +239,25 @@ export function withDefaults(stored: Partial<DragonglassSettings> | null | undef
       ...(stored?.narrow ?? {}),
       sheetSections: railOrder(stored?.narrow?.sheetSections),
     },
-    sources: stored?.sources ?? DEFAULT_SETTINGS.sources.map((ref) => ({ ...ref })),
+    locations: Array.isArray(kept.locations) ? kept.locations : fresh.locations,
+    sources: Array.isArray(kept.sources) ? kept.sources : fresh.sources,
+    localPatches: Array.isArray(stored?.localPatches) && !reset ? stored.localPatches : [],
+    sourcebookFilter: stored?.sourcebookFilter && typeof stored.sourcebookFilter === "object" && !reset ? stored.sourcebookFilter : {},
   };
 }
 
-function dirSuffix(ref: Pick<SourceRef, "dir">): string {
-  const dir = normalizeDir(ref.dir).dir ?? ref.dir?.trim();
-  return dir ? `/${dir}` : "";
-}
-
-export function describeSource(ref: SourceRef): string {
-  switch (ref.type) {
+/** A location for lists and notices: "GitHub owner/repo@v1", "Vault folder Homebrew". */
+export function describeLocationRef(location: LocationRef): string {
+  switch (location.type) {
     case "github":
-      return `GitHub${ref.auth ? " (private)" : ""} ${ref.location}${dirSuffix(ref)}${ref.pin ? `@${ref.pin}` : " (unpinned)"}`;
+      return `GitHub${location.auth ? " (private)" : ""} ${describeLocation(location)}${location.pin ? "" : " (unpinned)"}`;
     case "vault":
-      return `Vault folder ${ref.location}${dirSuffix(ref)}`;
+      return `Vault folder ${location.location}`;
     case "path":
-      return `Local path ${ref.location}${dirSuffix(ref)}`;
+      return `Local path ${location.location}`;
+    case "zip":
+      return `Zip ${location.location}`;
     case "url":
-      return ref.location;
+      return location.location;
   }
-}
-
-/**
- * Parses what a user is likely to paste into the "add source" field: a GitHub URL,
- * an owner/repo pair, or a path.
- */
-export function parseSourceInput(input: string): Omit<SourceRef, "id"> | undefined {
-  const trimmed = input.trim();
-  if (!trimmed) return undefined;
-
-  const githubUrl = trimmed.match(
-    /^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?(?:\/tree\/([^/]+)(?:\/(.+?))?)?\/?$/,
-  );
-  if (githubUrl) {
-    // The first segment after tree/ is always the pin; a branch with a `/` in it can't be read from a URL.
-    const dir = githubUrl[4] ? (normalizeDir(githubUrl[4]).dir ?? githubUrl[4]) : undefined;
-    return { type: "github", location: `${githubUrl[1]}/${githubUrl[2]}`, pin: githubUrl[3], ...(dir ? { dir } : {}), enabled: true };
-  }
-
-  if (/^[\w.-]+\/[\w.-]+$/.test(trimmed) && !trimmed.includes(".json"))
-    return { type: "github", location: trimmed, enabled: true };
-
-  if (/^https?:\/\//.test(trimmed)) return { type: "url", location: trimmed, enabled: true };
-
-  // An absolute path is outside the vault (desktop only); anything else is vault-relative.
-  const absolute = trimmed.startsWith("/") || /^[A-Za-z]:[\\/]/.test(trimmed) || trimmed.startsWith("\\\\");
-  return { type: absolute ? "path" : "vault", location: trimmed, enabled: true };
-}
-
-/** A stable id for a newly added source, derived from its location. */
-export function suggestSourceId(ref: Omit<SourceRef, "id">): string {
-  const tail = `${ref.location}/${ref.dir ?? ""}`.replace(/\\/g, "/").split("/").filter(Boolean).pop() ?? "source";
-  return tail.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") || "source";
 }

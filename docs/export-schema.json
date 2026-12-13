@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-schemaVersion": "2.7",
+  "x-schemaVersion": "2.8",
   "$id": "https://dragonglass.local/schema/character-export.json",
   "title": "Dragonglass character export",
   "description": "A resolved, versioned description of one character: active picks only, no planned levels, no live state.",
@@ -61,7 +61,12 @@
             "properties": {
               "id": {
                 "minLength": 1,
-                "description": "The source's own id, from its source.json.",
+                "description": "The source's own id, from its dragonglass.json.",
+                "type": "string"
+              },
+              "key": {
+                "minLength": 1,
+                "description": "Where the source is read from and which one it is there: `github:owner/repo#id` or `url:<url>#id`. Absent for a source read from this machine (a vault folder, a path or a zip), whose location means nothing elsewhere.",
                 "type": "string"
               },
               "name": {
@@ -91,7 +96,7 @@
               },
               "dir": {
                 "minLength": 1,
-                "description": "The folder of the repository that holds the source, relative with `/` separators. Present when the source is not at the root, because a git pin names a whole repo and one commit can hold several sources.",
+                "description": "The folder of its location the source was found in, relative with `/` separators. Present when the source is not at the root, because a git pin names a whole repo and one commit can hold several sources.",
                 "type": "string"
               },
               "sourcebooks": {

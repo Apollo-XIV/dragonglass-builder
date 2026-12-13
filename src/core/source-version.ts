@@ -37,3 +37,9 @@ export function newerTag(pin: string | undefined, tags: readonly string[]): stri
   }
   return best?.tag;
 }
+
+/** Version tags newest first; anything that isn't one keeps its order after them. */
+export function byVersionDescending<T>(items: readonly T[], tag: (item: T) => string): T[] {
+  const versions = items.filter((i) => parts(tag(i))).sort((a, b) => compare(parts(tag(b))!, parts(tag(a))!));
+  return [...versions, ...items.filter((i) => !parts(tag(i)))];
+}
