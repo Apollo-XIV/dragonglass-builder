@@ -4,7 +4,7 @@ Dec 13, 2026 · @Alex
 
 ## Scope and decisions
 
-The browser's landing page gets you to any content two ways: eight tiles (seven categories and "All kinds") and a search bar across all entities. A tile opens a list. Selecting a row in a list shows the element in a reader: a docked sidebar on desktop, a bottom sheet on a phone. The reader-editor later takes over the reader's contents.
+The browser's landing page gets you to any content two ways: ten tiles (seven categories, "All kinds", and two placeholders, Bestiary and Create New) and a search bar across all entities. A tile opens a list. Selecting a row in a list shows the element in a reader: a docked sidebar on desktop, a bottom sheet on a phone. The reader-editor later takes over the reader's contents.
 
 The look is in [the mockup](https://claude.ai/artifact/HtC2Tzm95kfs7Vini4FvT1): landing, a phone prototype of the header, and the desktop list with its sidebar. Where this spec gives a number (a height, a duration, a count), the spec wins.
 
@@ -36,7 +36,9 @@ Out of scope: the reader-editor and any Edit button, creating or editing content
 | 5 | `backgrounds` | Backgrounds | `background` | `#b693de` | `book-open` |
 | 6 | `items` | Items | `item`, `tool` | `#cf9f70` | `backpack` |
 | 7 | `spells` | Spells | `spell` | `#8794f0` | `sparkles` |
-| 8 | (none) | All kinds | every browsable kind | `#a8a8a8` | `layout-grid` |
+| 8 | (none) | Bestiary (placeholder) | none | `#d9826a` | `skull` |
+| 9 | (none) | All kinds | every browsable kind | `#a8a8a8` | `layout-grid` |
+| 10 | (none) | Create New (placeholder) | none | `#c9c9c9` | `plus` |
 
 Icons are Obsidian's built-in set, drawn with `setIcon`. The mockup uses hand-drawn stand-ins.
 
@@ -51,21 +53,23 @@ The `category` property is set in `content/core/content/kinds.json` on the ten k
 
 ## The landing page
 
-One column, capped at 960 px and centred on desktop. Top to bottom:
+One column, capped at 1060 px and centred on desktop. Top to bottom:
 
 1. **Title and count**: "Content browser" and "N entries across your sources", where N is the total over all browsable kinds.
 2. **Search bar**, full width, 56 px high (52 px on a phone), placeholder "Search everything". It takes focus when the tab opens on desktop and does not on a phone, so the keyboard does not appear unasked.
 3. **"Categories" label** (12 px, uppercase, muted).
-4. **The eight tiles**: four columns by two rows on desktop, two columns by four rows on a phone. All tiles are the same size.
+4. **The ten tiles**: five columns by two rows on desktop, two columns by five rows on a phone. All tiles are the same size, placeholders included.
 
 **Tile anatomy.** Desktop 136 px high, phone 104 px.
 
 - An icon in a rounded square (40 px, 36 px on a phone), filled with the tint at 18%.
 - The count, top right, 30 px (26 px) semibold, in the tint. For "All kinds" it is the number of kinds.
 - The label, 17 px (16 px) semibold, bottom left.
-- A detail line under the label, 13 px, desktop only: the kinds and their counts for a category ("18 species · 28 subspecies", "1,176 items · 84 tools"), and the first few kinds with no category for "All kinds".
+- A detail line under the label, 13 px, desktop only, one line with an ellipsis: the kinds and their counts for a category ("18 + 28 subspecies", "1,176 + 84 tools", the first kind unlabelled when it is the tile's own), and the first few kinds with no category for "All kinds".
 - The tile fills with the tint at 10% over the theme's background, with a 1 px border at 26%. On hover, focus and press the border goes to 55%. Mix with `color-mix` against `var(--background-primary)` so any theme works.
 - On a light theme the tint is darkened before it is used for text and icons (mixed 55% into `var(--text-normal)`) so the count stays readable.
+
+**Placeholder tiles.** Bestiary (detail "Monsters") and Create New (detail "Start from scratch") stand for what is not built yet. They have the same anatomy at 62% opacity, with a dashed 1 px border and a small uppercase "Soon" pill (11 px, tint border) in place of the count. They are not links or buttons: `aria-disabled="true"`, no hover or focus ring, and a click, Enter or Space does nothing. They have no `BrowseCategory` and are not in the bar's chips, the phone's category list or search.
 
 A tile with a count of 0 is muted, says "Nothing yet" and still opens, to an empty list that explains why. Tap targets are at least 44 px and nothing depends on hover.
 
@@ -210,7 +214,7 @@ Conventions: `src/core/` imports nothing from `obsidian`, the full suite passes,
 
 Acceptance:
 
-- [ ] Eight tiles of one size appear in the table's order. Each category count equals the matching query's `total`. A tile with 0 is muted and still opens.
+- [ ] Ten tiles of one size appear in the table's order, the two placeholders inert. Each category count equals the matching query's `total`. A tile with 0 is muted and still opens.
 - [ ] "All kinds" shows the number of browsable kinds with entities and opens a list of them in `order`. `language`, `condition` and `action` are there. `species-trait` is not.
 - [ ] A kind a source declares with `category: "options"` appears under Options & Features. A kind with no category appears only under "All kinds". An unknown `category` warns and leaves it uncategorised.
 - [ ] Choosing a tile rolls the header up into the bar in about 380 ms, tinted for that category, and Back rolls it down to the landing. With reduced motion set, both are instant.

@@ -14433,7 +14433,7 @@ body.dg-pane-resizing * {
 
 /* -- the landing (the open header) */
 .dg-browser-landing {
-  max-width: 960px;
+  max-width: 1060px;
   margin: 0 auto;
   padding: 40px 40px 48px;
   display: flex;
@@ -14521,7 +14521,7 @@ body.dg-pane-resizing * {
 .dg-browser-tiles {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   grid-auto-rows: 1fr;
   gap: 14px;
 }
@@ -14529,7 +14529,8 @@ body.dg-pane-resizing * {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.dg-browser-root button.dg-browser-tile {
+/* Two classes on every rule, so Obsidian's bare-button fill never wins; the placeholder is a div. */
+.dg-browser-root .dg-browser-tile {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -14548,7 +14549,7 @@ body.dg-pane-resizing * {
   cursor: pointer;
   transition: border-color 150ms ease;
 }
-.dg-browser-root[data-layout="narrow"] button.dg-browser-tile {
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile {
   min-height: 104px;
   padding: 14px;
 }
@@ -14618,6 +14619,22 @@ body.dg-pane-resizing * {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.dg-browser-root .dg-browser-tile.is-placeholder {
+  opacity: 0.62;
+  border-style: dashed;
+  cursor: default;
+}
+.dg-browser-tile-soon {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--dg-tint) 55%, var(--background-primary));
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dg-tint-ink);
 }
 /* A phone has no room for the detail, except to say a tile has nothing yet. */
 .dg-browser-root[data-layout="narrow"] .dg-browser-tile:not(.is-muted) .dg-browser-tile-detail {

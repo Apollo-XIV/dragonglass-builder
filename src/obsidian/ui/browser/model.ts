@@ -24,7 +24,7 @@ export interface CategoryTile {
   category: BrowseCategoryDef;
   kinds: string[];
   count: number;
-  /** "18 species · 28 subspecies": the kinds that have entities, with their counts. */
+  /** "18 + 28 subspecies": the kinds that have entities, with their counts; the first is unlabelled when it is the tile's own. */
   detail: string;
 }
 
@@ -39,7 +39,7 @@ export interface Landing {
   /** Entities across every listed kind. */
   total: number;
   tiles: CategoryTile[];
-  /** The eighth tile: how many listed kinds have entities, and the first few with no category. */
+  /** The All kinds tile: how many listed kinds have entities, and the first few with no category. */
   allKinds: { count: number; detail: string };
   /** No listed kind has anything (or the index isn't built yet). */
   empty: boolean;
@@ -69,10 +69,15 @@ export function landing(catalog: Catalog): Landing {
   const countOf = new Map(rows.map((r) => [r.kind, r.count]));
   const tiles = BROWSE_CATEGORIES.map((category) => {
     const kinds = kindsInCategory(defs, category.key);
-    const detail = kinds
-      .filter((k) => countOf.has(k))
-      .map((k) => `${countOf.get(k)!.toLocaleString("en-US")} ${pluralLabel(defs.find((d) => d.key === k), k).toLowerCase()}`)
-      .join(" · ");
+    const shown = kinds.filter((k) => countOf.has(k));
+    const detail = shown
+      .map((k, i) => {
+        const n = countOf.get(k)!.toLocaleString("en-US");
+        const label = pluralLabel(defs.find((d) => d.key === k), k).toLowerCase();
+        // The tile already says what its first kind is: "18 + 28 subspecies" on Species.
+        return i === 0 && shown.length > 1 && label === category.label.toLowerCase() ? n : `${n} ${label}`;
+      })
+      .join(" + ");
     return { category, kinds, count: count(catalog, kinds), detail };
   });
   const loose = rows.filter((r) => !categoryOf(defs.find((d) => d.key === r.kind)));

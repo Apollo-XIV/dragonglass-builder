@@ -5,7 +5,7 @@
  * `browsable`, so the features classes and species grant are under Options & Features. An
  * unknown value (which the validator warns about) leaves the kind uncategorised.
  *
- * The browser lists a kind (in "All kinds", the eighth tile) when it is browsable or has a
+ * The browser lists a kind (in "All kinds", the ninth tile) when it is browsable or has a
  * category. `browsable` means nothing else to the browser, and nothing outside it reads it.
  */
 
@@ -31,8 +31,24 @@ export const BROWSE_CATEGORIES: readonly BrowseCategoryDef[] = [
   { key: "spells", label: "Spells", tint: "#8794f0", icon: "sparkles" },
 ];
 
-/** The eighth tile, after the categories: not a category, but every listed kind as a list. */
+/** The ninth tile, after the categories and Bestiary: not a category, but every listed kind as a list. */
 export const ALL_KINDS_TILE = { label: "All kinds", tint: "#a8a8a8", icon: "layout-grid" } as const;
+
+export interface PlaceholderTileDef {
+  key: string;
+  label: string;
+  tint: string;
+  icon: string;
+  detail: string;
+}
+
+/**
+ * Tiles for what is not built yet, drawn on the landing and nowhere else: no category, no
+ * route, not in the bar, the phone's category list or search. Bestiary is the eighth tile,
+ * Create New the tenth.
+ */
+export const BESTIARY_TILE: PlaceholderTileDef = { key: "bestiary", label: "Bestiary", tint: "#d9826a", icon: "skull", detail: "Monsters" };
+export const CREATE_NEW_TILE: PlaceholderTileDef = { key: "create-new", label: "Create New", tint: "#c9c9c9", icon: "plus", detail: "Start from scratch" };
 
 export function isBrowseCategory(value: unknown): value is BrowseCategory {
   return (BROWSE_CATEGORY_KEYS as readonly unknown[]).includes(value);

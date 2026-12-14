@@ -19,6 +19,8 @@ import { ContentBrowser } from "../src/obsidian/ui/browser/ContentBrowser";
 import { PluginContext } from "../src/obsidian/ui/context";
 import { barTarget, rowDetail, clearFilters, firstPage, hasFilters, kindRows, landing, nextPage, resultsModel, resultsQuery, search } from "../src/obsidian/ui/browser/model";
 import { readingOf, type Reading } from "../src/obsidian/ui/browser/reader";
+import { landingTiles, PlaceholderTile, tilesOf } from "../src/obsidian/ui/browser/Landing";
+import { BESTIARY_TILE } from "../src/core/content/browse-categories";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 
 const CORE = loadSourceFromDisk(join(__dirname, "..", "content", "core"));
@@ -101,10 +103,10 @@ describe("the landing", () => {
 
   it("counts each category's kinds together, with the query's total, and names its kinds", () => {
     expect(model.tiles.map((t) => [t.category.key, t.count, t.detail])).toEqual([
-      ["species", 2, "1 species · 1 subspecies"],
+      ["species", 2, "1 + 1 subspecies"],
       ["classes", 1, "1 classes"],
       ["feats", 0, ""],
-      ["options", 4, "1 species traits · 1 class features · 1 subclass features · 1 invocations"],
+      ["options", 4, "1 species traits + 1 class features + 1 subclass features + 1 invocations"],
       ["backgrounds", 0, ""],
       ["items", 0, ""],
       ["spells", 132, "132 spells"],
@@ -142,6 +144,35 @@ describe("the landing", () => {
     expect(barTarget(catalog, { type: "results", target: { kind: "condition" }, text: "" })).toEqual({ label: "All kinds", tint: "#a8a8a8", icon: "layout-grid" });
     expect(barTarget(catalog, { type: "kinds" }).label).toBe("All kinds");
     expect(barTarget(catalog, { type: "search", text: "x" })).toMatchObject({ label: "Search", tint: "#a8a8a8" });
+  });
+
+  it("lays out ten tiles, Bestiary after Spells and Create New after All kinds", () => {
+    expect(landingTiles(model).map((t) => ("tile" in t ? t.tile.label : t.placeholder.label))).toEqual([
+      "Species",
+      "Classes",
+      "Feats",
+      "Options & Features",
+      "Backgrounds",
+      "Items",
+      "Spells",
+      "Bestiary",
+      "All kinds",
+      "Create New",
+    ]);
+  });
+
+  it("keeps the placeholders out of the bar, the phone's category list and search", () => {
+    // Both the bar's chips and the phone's list are drawn from `tilesOf`.
+    expect(tilesOf(model).map((t) => t.label)).toEqual(["Species", "Classes", "Feats", "Options & Features", "Backgrounds", "Items", "Spells", "All kinds"]);
+    expect(search(catalog, "bestiary").total).toBe(0);
+    expect(search(catalog, "create new").total).toBe(0);
+  });
+
+  it("makes a placeholder inert: no handler, no tab stop, disabled to assistive tech", () => {
+    const el = PlaceholderTile({ tile: BESTIARY_TILE }) as React.ReactElement<Record<string, unknown>>;
+    expect(el.type).toBe("div");
+    expect(el.props["aria-disabled"]).toBe("true");
+    for (const prop of Object.keys(el.props)) expect(prop).not.toMatch(/^on|^tabIndex$|^href$|^role$/);
   });
 });
 
@@ -254,15 +285,18 @@ describe("rendered", () => {
       ),
     );
 
-  it("opens the header on the landing: the count, the search, eight tiles, a muted empty one", () => {
+  it("opens the header on the landing: the count, the search, ten tiles, a muted empty one", () => {
     const html = render([{ type: "landing" }]);
     expect(html).toContain("141 entries across your sources");
     expect(html).toContain("Search everything");
-    expect(html.match(/class="dg-browser-tile /g)).toHaveLength(8);
+    expect(html.match(/class="dg-browser-tile /g)).toHaveLength(10);
     expect(html).toContain("Options &amp; Features");
-    expect(html).toContain("1 species · 1 subspecies");
+    expect(html).toContain("1 + 1 subspecies");
     expect(html).toMatch(/dg-browser-tile dg-browser-tinted is-muted"[^>]*>.*?Feats.*?Nothing yet/);
     expect(html).toContain("All kinds");
+    expect(html).toMatch(/<div class="dg-browser-tile dg-browser-tinted is-placeholder"[^>]*aria-disabled="true"[^>]*>.*?Soon.*?Bestiary.*?Monsters/);
+    expect(html).toMatch(/is-placeholder"[^>]*>.*?Create New.*?Start from scratch/);
+    expect(html).not.toMatch(/<button[^>]*is-placeholder/);
     // Rolled up, there is no bar to draw.
     expect(html).not.toContain("dg-browser-bar-chip");
   });
@@ -277,6 +311,7 @@ describe("rendered", () => {
   it("rolls up into a bar on a list, with every category a chip and the current one marked", () => {
     const html = render([{ type: "landing" }, { type: "results", target: { category: "species" }, text: "" }]);
     expect(html.match(/dg-browser-bar-chip /g)).toHaveLength(8);
+    expect(html).not.toMatch(/dg-browser-bar-chip [^>]*>(?:(?!<\/button>).)*(Bestiary|Create New)/);
     expect(html).toMatch(/dg-browser-bar-chip dg-browser-tinted is-current"[^>]*>.*?Species/);
     expect(html).toContain(">All<");
     expect(html).toContain(">Subspecies<");

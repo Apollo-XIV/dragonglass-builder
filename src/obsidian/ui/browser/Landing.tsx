@@ -1,12 +1,13 @@
 /**
  * The landing (docs/specs/content-browser-landing-spec.md): the title and the count, the
- * search box, and eight tiles of one size: the seven categories and "All kinds". It is the
- * shutter header's open state, so `ShutterHeader` draws it; the tiles are drawn here, and the
- * compact ones the phone's category list hangs from the bar.
+ * search box, and ten tiles of one size: the seven categories, Bestiary, "All kinds" and
+ * Create New, the two placeholders inert. It is the shutter header's open state, so
+ * `ShutterHeader` draws it; the tiles are drawn here, and the compact ones the phone's
+ * category list hangs from the bar.
  */
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ALL_KINDS_TILE } from "../../../core/content/browse-categories";
+import { ALL_KINDS_TILE, BESTIARY_TILE, CREATE_NEW_TILE, type PlaceholderTileDef } from "../../../core/content/browse-categories";
 import type { BrowseCategory } from "../../../core/types";
 import { Icon } from "../components";
 import { entriesLabel, type Landing } from "./model";
@@ -25,6 +26,7 @@ export interface TileView {
   detail: string;
 }
 
+/** The tiles that go somewhere: the categories and "All kinds", as the bar and the phone's category list show them. */
 export function tilesOf(model: Landing): TileView[] {
   return [
     ...model.tiles.map((t) => ({
@@ -38,6 +40,14 @@ export function tilesOf(model: Landing): TileView[] {
     })),
     { key: "kinds", target: "kinds" as const, label: ALL_KINDS_TILE.label, tint: ALL_KINDS_TILE.tint, icon: ALL_KINDS_TILE.icon, count: model.allKinds.count, detail: model.allKinds.detail },
   ];
+}
+
+/** The landing's ten tiles, in order: the placeholders sit among the others. */
+export type LandingTile = { tile: TileView } | { placeholder: PlaceholderTileDef };
+
+export function landingTiles(model: Landing): LandingTile[] {
+  const tiles = tilesOf(model).map((tile) => ({ tile }));
+  return [...tiles.slice(0, -1), { placeholder: BESTIARY_TILE }, tiles[tiles.length - 1]!, { placeholder: CREATE_NEW_TILE }];
 }
 
 export const tint = (color: string): CSSProperties => ({ "--dg-tint": color }) as CSSProperties;
@@ -56,6 +66,24 @@ export function Tile({ tile, onPick }: { tile: TileView; onPick: () => void }): 
         <span className="dg-browser-tile-detail">{tile.count ? tile.detail : "Nothing yet"}</span>
       </span>
     </button>
+  );
+}
+
+/** A tile for what is not built yet: the same anatomy, faded, "Soon" for its count, and nothing to press. */
+export function PlaceholderTile({ tile }: { tile: PlaceholderTileDef }): ReactNode {
+  return (
+    <div className="dg-browser-tile dg-browser-tinted is-placeholder" style={tint(tile.tint)} aria-disabled="true">
+      <span className="dg-browser-tile-top">
+        <span className="dg-browser-tile-icon">
+          <Icon name={tile.icon} />
+        </span>
+        <span className="dg-browser-tile-soon">Soon</span>
+      </span>
+      <span className="dg-browser-tile-text">
+        <span className="dg-browser-tile-label">{tile.label}</span>
+        <span className="dg-browser-tile-detail">{tile.detail}</span>
+      </span>
+    </div>
   );
 }
 
@@ -133,9 +161,9 @@ export function LandingContent({
         <>
           <h2 className="dg-browser-heading">Categories</h2>
           <div className="dg-browser-tiles">
-            {tilesOf(model).map((tile) => (
-              <Tile key={tile.key} tile={tile} onPick={() => onPick(tile.target)} />
-            ))}
+            {landingTiles(model).map((t) =>
+              "tile" in t ? <Tile key={t.tile.key} tile={t.tile} onPick={() => onPick(t.tile.target)} /> : <PlaceholderTile key={t.placeholder.key} tile={t.placeholder} />,
+            )}
           </div>
         </>
       )}
