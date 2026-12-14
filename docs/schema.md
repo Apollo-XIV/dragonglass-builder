@@ -90,9 +90,11 @@ own, which then keeps it), `browsable`, `category`, `order`, and a `template` fo
 `classes`, `feats`, `options` (Options & Features), `backgrounds`, `items` or `spells`. The
 seven are fixed in code (`src/core/content/browse-categories.ts`); which kinds sit in each is
 this data, so a source's own kind (invocations, maneuvers) joins a tile by declaring one. A
-kind that isn't `browsable` is never in a category, whatever it says, and an unknown value is
-a warning that leaves the kind uncategorised. Every browsable kind, categorised or not, is
-also listed under the browser's eighth tile, "All kinds".
+kind with a category is in it whether or not it is `browsable`, which is how the features
+classes, subclasses, species and backgrounds grant sit under Options & Features; an unknown
+value is a warning that leaves the kind uncategorised. The browser's eighth tile, "All kinds",
+lists every kind that is browsable or has a category; a kind with neither is in no list,
+though search still finds it. Nothing outside the browser reads `browsable`.
 
 Core kinds ship in a built-in core source (`content/core/`, bundled at build time —
 **never hand-edit it as content**). Any other source may add kinds, and the sheet grows a

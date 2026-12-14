@@ -3,7 +3,7 @@ import type { Element } from "../core/types";
 
 export const CORE_SOURCE_ID = "core";
 export const CORE_SOURCE_NAME = "Dragonglass Core";
-export const CORE_SOURCE_VERSION = "sha256:4b3cae81c0eccddd";
+export const CORE_SOURCE_VERSION = "sha256:4981ce1754eb73e8";
 export const CORE_ELEMENTS: Element[] = [
   {
     "id": "core:kind:kind",
@@ -65,6 +65,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Species Trait",
     "source": "core",
     "key": "species-trait",
+    "category": "options",
     "label": "Species Trait",
     "plural": "Species Traits",
     "tab": "features",
@@ -113,6 +114,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Class Feature",
     "source": "core",
     "key": "class-feature",
+    "category": "options",
     "label": "Class Feature",
     "plural": "Class Features",
     "tab": "features",
@@ -175,6 +177,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Subclass Feature",
     "source": "core",
     "key": "subclass-feature",
+    "category": "options",
     "label": "Subclass Feature",
     "plural": "Subclass Features",
     "tab": "features",
@@ -219,6 +222,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Background Feature",
     "source": "core",
     "key": "background-feature",
+    "category": "options",
     "label": "Background Feature",
     "plural": "Background Features",
     "tab": "features",

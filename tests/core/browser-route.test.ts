@@ -72,7 +72,7 @@ describe("the route stack", () => {
 
 describe("where openContentBrowser lands", () => {
   const kindOf: EntityKind = (id) =>
-    id.includes(":spell:") ? { kind: "spell", browsable: true } : id.includes(":devotion:") ? { kind: "subclass-feature", browsable: false } : undefined;
+    id.includes(":spell:") ? { kind: "spell", listed: true } : id.includes(":devotion:") ? { kind: "subclass-feature", listed: false } : undefined;
 
   it("selects an entity in its kind's list, or in a search for its id when the kind has no list", () => {
     expect(stackFor({ entity: "srd:spell:fireball" }, kindOf).stack).toEqual([

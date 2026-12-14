@@ -126,8 +126,8 @@ export interface BrowserTarget {
   entity?: string;
 }
 
-/** What `stackFor` needs to know of an entity: its kind, and whether that kind has a list. */
-export type EntityKind = (id: string) => { kind: string; browsable: boolean } | undefined;
+/** What `stackFor` needs to know of an entity: its kind, and whether the browser lists that kind. */
+export type EntityKind = (id: string) => { kind: string; listed: boolean } | undefined;
 
 /**
  * Where `openContentBrowser` lands: an entity selected in its kind's list (or in a search for
@@ -138,7 +138,7 @@ export type EntityKind = (id: string) => { kind: string; browsable: boolean } | 
 export function stackFor(target: BrowserTarget, kindOf: EntityKind): { stack: RouteStack; unsupported?: "sourcebook" } {
   if (target.entity) {
     const found = kindOf(target.entity);
-    const route: Route = found?.browsable
+    const route: Route = found?.listed
       ? { type: "results", target: { kind: found.kind }, text: "", selected: target.entity }
       : { type: "search", text: target.entity, selected: target.entity };
     return { stack: [LANDING, route] };

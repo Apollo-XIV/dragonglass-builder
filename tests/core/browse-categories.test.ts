@@ -2,7 +2,7 @@
 
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BROWSE_CATEGORIES, browsableKinds, categoryOf, kindsInCategory } from "../../src/core/content/browse-categories";
+import { BROWSE_CATEGORIES, categoryOf, isListed, kindsInCategory, listedKinds } from "../../src/core/content/browse-categories";
 import { validateElement } from "../../src/core/content/validate";
 import type { KindElement } from "../../src/core/types";
 import { loadSourceFromDisk } from "../../src/node/load-source";
@@ -17,31 +17,40 @@ describe("browse categories", () => {
     expect(BROWSE_CATEGORIES.map((c) => c.label)).toEqual(["Species", "Classes", "Feats", "Options & Features", "Backgrounds", "Items", "Spells"]);
   });
 
-  it("hold the core kinds the spec names", () => {
+  it("hold the core kinds the spec names, the features classes and species grant among them", () => {
     expect(Object.fromEntries(BROWSE_CATEGORIES.map((c) => [c.key, kindsInCategory(CORE_KINDS, c.key)]))).toEqual({
       species: ["species", "subspecies"],
       classes: ["class", "subclass"],
       feats: ["feat"],
-      options: ["fighting-style"],
+      options: ["species-trait", "class-feature", "subclass-feature", "background-feature", "fighting-style"],
       backgrounds: ["background"],
       items: ["item", "tool"],
       spells: ["spell"],
     });
+    expect(CORE_KINDS.filter((d) => categoryOf(d))).toHaveLength(14);
   });
 
-  it("leave the rest of the browsable kinds to Browse any kind, and never list a child kind", () => {
-    const browsable = browsableKinds(CORE_KINDS).map((d) => d.key);
+  it("list a categorised kind whether or not it is browsable, and an uncategorised one only if it is", () => {
+    const listed = listedKinds(CORE_KINDS).map((d) => d.key);
+    // Categorised, not browsable: listed under All kinds too.
+    for (const k of ["species-trait", "class-feature", "subclass-feature", "background-feature"]) {
+      expect(CORE_KINDS.find((d) => d.key === k)?.browsable).not.toBe(true);
+      expect(listed).toContain(k);
+    }
+    // Browsable, uncategorised: All kinds only.
     for (const k of ["language", "condition", "action"]) {
-      expect(browsable).toContain(k);
+      expect(listed).toContain(k);
       expect(categoryOf(CORE_KINDS.find((d) => d.key === k))).toBeUndefined();
     }
-    expect(browsable).not.toContain("species-trait");
-    expect(browsable).not.toContain("subclass-feature");
+    // Neither: nowhere.
+    for (const k of ["feature", "skill", "kind", "stat-path"]) expect(listed).not.toContain(k);
   });
 
-  it("take a source's own kind that declares one, and only if it is browsable", () => {
-    const defs = [...CORE_KINDS, kind("invocation", { browsable: true, category: "options", order: 43 }), kind("secret", { category: "options" })];
-    expect(kindsInCategory(defs, "options")).toEqual(["fighting-style", "invocation"]);
+  it("take a source's own kind that declares one, browsable or not", () => {
+    const defs = [...CORE_KINDS, kind("invocation", { browsable: true, category: "options", order: 43 }), kind("secret", { category: "options", order: 44 })];
+    expect(kindsInCategory(defs, "options")).toEqual(["species-trait", "class-feature", "subclass-feature", "background-feature", "fighting-style", "invocation", "secret"]);
+    expect(isListed(kind("hidden"))).toBe(false);
+    expect(isListed(kind("secret", { category: "options" }))).toBe(true);
   });
 
   it("warn on an unknown category, leaving the kind usable and uncategorised", () => {

@@ -10,6 +10,7 @@ import { StrictMode, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type DragonglassPlugin from "../../../main";
 import { canPop, initialStack, pop, restoreStack, serialiseStack, stackFor, type BrowserTarget, type RouteStack } from "../../../core/browser/route";
+import { isListed } from "../../../core/content/browse-categories";
 import { claimBack } from "../../back-button";
 import { ContentManagementModal } from "../../content-management-modal";
 import { resolveAccent } from "../../settings";
@@ -79,8 +80,7 @@ export class ContentBrowserView extends ItemView {
       const entity = catalog.entity(id, "vault");
       const element = entity?.element ?? entity?.unpatched;
       if (!element) return undefined;
-      const def = catalog.kinds("vault").find((d) => d.key === element.kind);
-      return { kind: element.kind, browsable: def?.browsable === true };
+      return { kind: element.kind, listed: isListed(catalog.kinds("vault").find((d) => d.key === element.kind)) };
     });
     if (unsupported === "sourcebook") new Notice("A sourcebook has no page in the content browser yet.");
     this.navigate(stack);

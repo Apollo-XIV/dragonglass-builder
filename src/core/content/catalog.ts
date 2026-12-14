@@ -30,6 +30,7 @@
  * it may iterate a whole index.
  */
 
+import { featureOwners, type FeatureOwner, type FeatureOwners } from "../browser/feature-owner";
 import type { BlameEntry, LayerReport, OpRef, PatchAuthor } from "../patch/types";
 import type { Manifest } from "../sources/manifest";
 import { effectivePatches } from "../sources/patch-toggles";
@@ -258,6 +259,8 @@ export interface EntitySummary {
   patched: boolean;
   /** A patch deleted it; the summary is of the source's own element (`CatalogQuery.deleted`). */
   deleted?: true;
+  /** A feature's owner: what grants it, and at which level (`FEATURE_KINDS`). */
+  owner?: FeatureOwner;
 }
 
 export interface CatalogQuery {
@@ -300,6 +303,7 @@ export class Catalog {
   private readonly sortedWithDeleted = new WeakMap<ContentIndex, Element[]>();
   private readonly shadowing = new WeakMap<ContentIndex, Map<SourceKey, { shadows: number; shadowedBy: number }>>();
   private readonly sharing = new WeakMap<ContentIndex, Map<SourceKey, SharedEntries[]>>();
+  private readonly owners = new WeakMap<ContentIndex, FeatureOwners>();
 
   constructor(private readonly input: CatalogInput) {}
 
@@ -580,6 +584,7 @@ export class Catalog {
       return true;
     });
 
+    const owner = this.ownersOf(index);
     const limit = Math.max(1, q.limit ?? DEFAULT_PAGE_SIZE);
     const start = decodeCursor(q.cursor);
     const items = matches.slice(start, start + limit).map((el): EntitySummary => {
@@ -597,6 +602,7 @@ export class Catalog {
         ...(origin ? { sourceKey: origin.key, sourceName: origin.sourceName ?? index.sourceName(origin.key) } : {}),
         patched: origin?.patched === true,
         ...(deleted(el) ? { deleted: true as const } : {}),
+        ...(owner(el.id) ? { owner: owner(el.id) } : {}),
       };
     });
     const end = start + items.length;
@@ -640,6 +646,13 @@ export class Catalog {
       cache.set(index, list);
     }
     return list;
+  }
+
+  /** Who grants each feature, read backwards once per index. */
+  private ownersOf(index: ContentIndex): FeatureOwners {
+    let owners = this.owners.get(index);
+    if (!owners) this.owners.set(index, (owners = featureOwners(index.all())));
+    return owners;
   }
 
   private shadowCounts(index: ContentIndex): Map<SourceKey, { shadows: number; shadowedBy: number }> {

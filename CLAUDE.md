@@ -58,7 +58,8 @@ src/core/            the rules engine, no Obsidian imports
                      notation (4 significant figures for a total), accounts and their totals,
                      the history derived from the log, categories and their keyword guesser
   roller/            typed dice for the message log: parser (swappable), evaluator, @variables
-  browser/           the content browser's route stack and its search grouping
+  browser/           the content browser's route stack, its search grouping, and who owns a
+                     feature (feature-owner.ts: grants read backwards, once per index)
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
   character-store.ts one store per character folder; owns reads, writes and resolution

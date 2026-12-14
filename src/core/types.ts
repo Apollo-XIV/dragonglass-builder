@@ -580,7 +580,7 @@ export interface KindElement extends Element {
   aliases?: string[];
   /** Appears in the content browser. */
   browsable?: boolean;
-  /** The browser's category tile it is listed under, if it is browsable. None: only "Browse any kind". */
+  /** The browser's category tile it is listed under, browsable or not. None: only "All kinds", and only if browsable. */
   category?: BrowseCategory;
   order?: number;
   /** What the editor suggests for an element of this kind. Advisory: validation never reads it. */

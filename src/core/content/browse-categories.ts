@@ -1,9 +1,12 @@
 /**
  * The content browser's categories (docs/specs/content-browser-landing-spec.md): seven tiles
  * after 5e.tools, each with its tint and icon. The list is code; which kinds sit in each is
- * data, the `category` a kind element carries. Only a browsable kind is ever in one, and an
- * unknown value (which the validator warns about) leaves the kind uncategorised, reached
- * through the eighth tile, "All kinds".
+ * data, the `category` a kind element carries. A kind with one is in it whether or not it is
+ * `browsable`, so the features classes and species grant are under Options & Features. An
+ * unknown value (which the validator warns about) leaves the kind uncategorised.
+ *
+ * The browser lists a kind (in "All kinds", the eighth tile) when it is browsable or has a
+ * category. `browsable` means nothing else to the browser, and nothing outside it reads it.
  */
 
 import { BROWSE_CATEGORY_KEYS, type BrowseCategory, type KindElement } from "../types";
@@ -28,7 +31,7 @@ export const BROWSE_CATEGORIES: readonly BrowseCategoryDef[] = [
   { key: "spells", label: "Spells", tint: "#8794f0", icon: "sparkles" },
 ];
 
-/** The eighth tile, after the categories: not a category, but every browsable kind as a list. */
+/** The eighth tile, after the categories: not a category, but every listed kind as a list. */
 export const ALL_KINDS_TILE = { label: "All kinds", tint: "#a8a8a8", icon: "layout-grid" } as const;
 
 export function isBrowseCategory(value: unknown): value is BrowseCategory {
@@ -39,9 +42,14 @@ export function browseCategory(key: string): BrowseCategoryDef | undefined {
   return BROWSE_CATEGORIES.find((c) => c.key === key);
 }
 
-/** The category a kind is listed under: none unless it is browsable and names a known one. */
+/** The category a kind is listed under, browsable or not: none unless it names a known one. */
 export function categoryOf(def: KindElement | undefined): BrowseCategory | undefined {
-  return def?.browsable === true && isBrowseCategory(def.category) ? def.category : undefined;
+  return isBrowseCategory(def?.category) ? def.category : undefined;
+}
+
+/** Whether the browser lists a kind at all: browsable, or in a category. */
+export function isListed(def: KindElement | undefined): boolean {
+  return def?.browsable === true || categoryOf(def) !== undefined;
 }
 
 /** The keys of the kinds in a category, in `order` (then key), given every kind definition. */
@@ -49,9 +57,9 @@ export function kindsInCategory(defs: readonly KindElement[], category: BrowseCa
   return byOrder(defs.filter((d) => categoryOf(d) === category)).map((d) => d.key);
 }
 
-/** Every browsable kind, in `order` (then key). */
-export function browsableKinds(defs: readonly KindElement[]): KindElement[] {
-  return byOrder(defs.filter((d) => d.browsable === true));
+/** Every kind the browser lists, browsable or categorised, in `order` (then key): the "All kinds" list. */
+export function listedKinds(defs: readonly KindElement[]): KindElement[] {
+  return byOrder(defs.filter(isListed));
 }
 
 function byOrder(defs: KindElement[]): KindElement[] {

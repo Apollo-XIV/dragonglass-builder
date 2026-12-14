@@ -1,6 +1,6 @@
 /**
- * The "All kinds" list: every browsable kind that has an entity, in `order`, categorised or
- * not, so no kind is out of reach. A row opens that kind's list; there is no reader here.
+ * The "All kinds" list: every browsable or categorised kind that has an entity, in `order`, so
+ * no kind is out of reach. A row opens that kind's list; there is no reader here.
  */
 
 import { useMemo, type ReactNode } from "react";

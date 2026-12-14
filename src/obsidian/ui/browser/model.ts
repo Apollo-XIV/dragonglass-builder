@@ -5,9 +5,10 @@
  * catalog built in memory.
  */
 
-import { ALL_KINDS_TILE, BROWSE_CATEGORIES, browsableKinds, browseCategory, categoryOf, kindsInCategory, type BrowseCategoryDef } from "../../../core/content/browse-categories";
+import { ALL_KINDS_TILE, BROWSE_CATEGORIES, browseCategory, categoryOf, kindsInCategory, listedKinds, type BrowseCategoryDef } from "../../../core/content/browse-categories";
 import type { Catalog, CatalogQuery, EntitySummary, Page } from "../../../core/content/catalog";
 import { sourceKey as sourcebookKey } from "../../../core/content/source-filter";
+import { ownerLine } from "../../../core/browser/feature-owner";
 import { groupSearchResults } from "../../../core/browser/search-groups";
 import type { ResultsRoute, Route } from "../../../core/browser/route";
 import type { KindElement, SourceKey } from "../../../core/types";
@@ -35,12 +36,12 @@ export interface KindRow {
 }
 
 export interface Landing {
-  /** Entities across every browsable kind. */
+  /** Entities across every listed kind. */
   total: number;
   tiles: CategoryTile[];
-  /** The eighth tile: how many browsable kinds have entities, and the first few with no category. */
+  /** The eighth tile: how many listed kinds have entities, and the first few with no category. */
   allKinds: { count: number; detail: string };
-  /** No browsable kind has anything (or the index isn't built yet). */
+  /** No listed kind has anything (or the index isn't built yet). */
   empty: boolean;
 }
 
@@ -52,9 +53,9 @@ function count(catalog: Catalog, kind: string[]): number {
   return kind.length ? catalog.query({ kind, limit: 1 }, "vault").total : 0;
 }
 
-/** Every browsable kind that has at least one entity, in `order`: the "All kinds" list. */
+/** Every listed kind (browsable or categorised) that has at least one entity, in `order`: the "All kinds" list. */
 export function kindRows(catalog: Catalog): KindRow[] {
-  return browsableKinds(catalog.kinds("vault"))
+  return listedKinds(catalog.kinds("vault"))
     .map((def) => ({ kind: def.key, label: pluralLabel(def, def.key), count: count(catalog, [def.key]) }))
     .filter((row) => row.count > 0);
 }
@@ -167,10 +168,10 @@ export function nextPage(catalog: Catalog, query: CatalogQuery, cursor: string):
   return catalog.query({ ...query, limit: RESULTS_PAGE_SIZE, cursor }, "vault");
 }
 
-/** A row's second line: the kind when more than one is showing, and where it is from. */
+/** A row's second line: the kind when more than one is showing, a feature's owner and level, and where it is from. */
 export function rowDetail(entity: EntitySummary, showKind: boolean): string {
   const from = entity.abbreviation ?? entity.sourceName ?? entity.sourcebook;
-  return [showKind ? entity.kindLabel : undefined, from].filter(Boolean).join(" · ");
+  return [showKind ? entity.kindLabel : undefined, entity.owner ? ownerLine(entity.owner) : undefined, from].filter(Boolean).join(" · ");
 }
 
 // -- search -------------------------------------------------------------------------------

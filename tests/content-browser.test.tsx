@@ -17,7 +17,7 @@ import type { SourcesConfig } from "../src/core/types";
 import { loadSourceFromDisk } from "../src/node/load-source";
 import { ContentBrowser } from "../src/obsidian/ui/browser/ContentBrowser";
 import { PluginContext } from "../src/obsidian/ui/context";
-import { barTarget, clearFilters, firstPage, hasFilters, kindRows, landing, nextPage, resultsModel, resultsQuery, search } from "../src/obsidian/ui/browser/model";
+import { barTarget, rowDetail, clearFilters, firstPage, hasFilters, kindRows, landing, nextPage, resultsModel, resultsQuery, search } from "../src/obsidian/ui/browser/model";
 import { readingOf, type Reading } from "../src/obsidian/ui/browser/reader";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 
@@ -33,7 +33,11 @@ const elements = [
   { id: "hb", kind: "sourcebook", name: "Homebrew Book", source: "hb", abbreviation: "HB" },
   { id: "hb:kind:invocation", kind: "kind", name: "Invocation", source: "hb", key: "invocation", label: "Invocation", browsable: true, category: "options", order: 43 },
   { id: "hb:kind:oddity", kind: "kind", name: "Oddity", source: "hb", key: "oddity", label: "Oddity", plural: "Oddities", browsable: true, order: 90 },
-  { id: "hb:species:elf", kind: "species", name: "Elf", source: "hb", tags: ["fey"] },
+  { id: "hb:species:elf", kind: "species", name: "Elf", source: "hb", tags: ["fey"], grants: ["hb:elf:trance"] },
+  { id: "hb:elf:trance", kind: "species-trait", name: "Trance", source: "hb" },
+  { id: "hb:class:bard", kind: "class", name: "Bard", source: "hb", hitDie: 8, levels: { "1": { grants: ["hb:bard:bardic-inspiration"] } } },
+  { id: "hb:bard:bardic-inspiration", kind: "class-feature", name: "Bardic Inspiration", source: "hb", text: "Inspire." },
+  { id: "hb:skill:athletics", kind: "skill", name: "Athletics", source: "hb", ability: "str" },
   { id: "hb:species:dwarf", kind: "species", name: "Dwarf", source: "hb" },
   { id: "hb:subspecies:high-elf", kind: "subspecies", name: "High Elf", source: "hb" },
   { id: "hb:invocation:agonizing", kind: "invocation", name: "Agonizing Blast", source: "hb" },
@@ -98,27 +102,33 @@ describe("the landing", () => {
   it("counts each category's kinds together, with the query's total, and names its kinds", () => {
     expect(model.tiles.map((t) => [t.category.key, t.count, t.detail])).toEqual([
       ["species", 2, "1 species · 1 subspecies"],
-      ["classes", 0, ""],
+      ["classes", 1, "1 classes"],
       ["feats", 0, ""],
-      ["options", 1, "1 invocations"],
+      ["options", 4, "1 species traits · 1 class features · 1 subclass features · 1 invocations"],
       ["backgrounds", 0, ""],
       ["items", 0, ""],
       ["spells", 132, "132 spells"],
     ]);
     for (const t of model.tiles) expect(t.count).toBe(catalog.query({ kind: t.kinds, limit: 1 }).total);
-    expect(model.total).toBe(137);
+    expect(model.total).toBe(141);
   });
 
-  it("makes All kinds' number the browsable kinds with entities, naming the first with no category", () => {
+  it("makes All kinds' number the browsable or categorised kinds with entities, naming the first with no category", () => {
+    // Species traits and class features aren't browsable, but have a category; skills have neither.
     expect(kindRows(catalog).map((k) => [k.kind, k.label, k.count])).toEqual([
       ["species", "Species", 1],
+      ["species-trait", "Species Traits", 1],
+      ["class", "Classes", 1],
+      // Both are order 21: the key breaks the tie.
+      ["class-feature", "Class Features", 1],
       ["subspecies", "Subspecies", 1],
+      ["subclass-feature", "Subclass Features", 1],
       ["invocation", "Invocations", 1],
       ["spell", "Spells", 132],
       ["condition", "Conditions", 1],
       ["oddity", "Oddities", 1],
     ]);
-    expect(model.allKinds).toEqual({ count: 6, detail: "Conditions, Oddities" });
+    expect(model.allKinds).toEqual({ count: 10, detail: "Conditions, Oddities" });
     expect(model.empty).toBe(false);
   });
 
@@ -178,6 +188,20 @@ describe("a results page", () => {
     expect(hasFilters(clearFilters(narrowed))).toBe(false);
   });
 
+  it("chips Options & Features by the kinds that have entities, and names a feature's owner on its row", () => {
+    const route = { type: "results" as const, target: { category: "options" as const }, text: "" };
+    const model = resultsModel(catalog, route);
+    expect(model.chips.map((c) => c.label)).toEqual(["Species Traits", "Class Features", "Subclass Features", "Invocations"]);
+    const rows = firstPage(catalog, resultsQuery(model, route)).items;
+    expect(rows.map((e) => [e.name, rowDetail(e, true)])).toEqual([
+      ["Agonizing Blast", "Invocation · HB"],
+      // Nothing grants it: no owner.
+      ["Aura of Devotion", "Subclass Feature · HB"],
+      ["Bardic Inspiration", "Class Feature · Bard · Lv 1 · HB"],
+      ["Trance", "Species Trait · Elf (fixed) · HB"],
+    ]);
+  });
+
   it("has no chips for a single kind, and shows more a page at a time", () => {
     const route = { type: "results" as const, target: { kind: "spell" }, text: "" };
     const model = resultsModel(catalog, route);
@@ -232,12 +256,12 @@ describe("rendered", () => {
 
   it("opens the header on the landing: the count, the search, eight tiles, a muted empty one", () => {
     const html = render([{ type: "landing" }]);
-    expect(html).toContain("137 entries across your sources");
+    expect(html).toContain("141 entries across your sources");
     expect(html).toContain("Search everything");
     expect(html.match(/class="dg-browser-tile /g)).toHaveLength(8);
     expect(html).toContain("Options &amp; Features");
     expect(html).toContain("1 species · 1 subspecies");
-    expect(html).toMatch(/dg-browser-tile dg-browser-tinted is-muted"[^>]*>.*?Classes.*?Nothing yet/);
+    expect(html).toMatch(/dg-browser-tile dg-browser-tinted is-muted"[^>]*>.*?Feats.*?Nothing yet/);
     expect(html).toContain("All kinds");
     // Rolled up, there is no bar to draw.
     expect(html).not.toContain("dg-browser-bar-chip");
@@ -271,12 +295,14 @@ describe("rendered", () => {
   it("pages, filters and explains an empty list", () => {
     expect(render([{ type: "landing" }, { type: "results", target: { kind: "spell" }, text: "" }])).toContain("Show more");
     expect(render([{ type: "landing" }, { type: "results", target: { category: "species" }, text: "qqq" }])).toContain("Clear filters");
-    expect(render([{ type: "landing" }, { type: "results", target: { category: "classes" }, text: "" }])).toContain("Nothing here yet");
+    expect(render([{ type: "landing" }, { type: "results", target: { category: "backgrounds" }, text: "" }])).toContain("Nothing here yet");
   });
 
   it("lists every kind under All kinds", () => {
     const html = render([{ type: "landing" }, { type: "kinds" }]);
-    expect(html).toContain("6 kinds");
+    expect(html).toContain("10 kinds");
+    expect(html).toContain("Species Traits");
+    expect(html).not.toContain("Skills");
     expect(html).toContain("Oddities");
   });
 
@@ -285,6 +311,13 @@ describe("rendered", () => {
     expect(html).toContain("Showing the first 100 of");
     expect(html).toContain("Show all in Spells");
     expect(render([{ type: "landing" }, { type: "search", text: "zzz" }])).toContain("No matches for “zzz”");
+  });
+
+  it("finds Bardic Inspiration with its owner, and reads it when selected", () => {
+    const html = render([{ type: "landing" }, { type: "search", text: "bardic", selected: "hb:bard:bardic-inspiration" }]);
+    expect(html).toContain("Bard · Lv 1 · HB");
+    expect(html).toMatch(/is-selected"[^>]*data-id="hb:bard:bardic-inspiration"/);
+    expect(html).toContain('class="dg-browser-reader-title">Bardic Inspiration');
   });
 
   it("reads a deleted element under its banner, and one that is gone", () => {
