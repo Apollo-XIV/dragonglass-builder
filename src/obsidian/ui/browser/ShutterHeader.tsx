@@ -193,7 +193,8 @@ function PhoneBar({ route, bar, model, onPick }: { route: Route; bar: BarTarget;
   useEffect(() => {
     // Closed, the list is out of reach while it rolls away.
     if (list.current) list.current.inert = !peek;
-    if (peek) list.current?.querySelector<HTMLElement>("button")?.focus();
+    // Without scrolling: focusing a tile in a list still opening would scroll the clip to it.
+    if (peek) list.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     else if (wasOpen.current) chevron.current?.focus();
     wasOpen.current = peek;
   }, [peek]);
@@ -249,20 +250,22 @@ function PhoneBar({ route, bar, model, onPick }: { route: Route; bar: BarTarget;
             <>
               <div className={peek ? "dg-browser-peek-scrim is-open" : "dg-browser-peek-scrim"} onClick={() => setPeek(false)} />
               <div ref={list} className={peek ? "dg-browser-peek dg-browser-tinted is-open" : "dg-browser-peek dg-browser-tinted"} style={tint(bar.tint)}>
-        <div className="dg-browser-peek-tiles">
-          {tilesOf(model).map((tile) => (
-            <CompactTile
-              key={tile.key}
-              tile={tile}
-              current={isCurrent(tile.target, route, bar)}
-              onPick={() => {
-                setPeek(false);
-                onPick(tile.target);
-              }}
-            />
-          ))}
-        </div>
-      </div>
+                <div className="dg-browser-peek-clip">
+                  <div className="dg-browser-peek-tiles">
+                    {tilesOf(model).map((tile) => (
+                      <CompactTile
+                        key={tile.key}
+                        tile={tile}
+                        current={isCurrent(tile.target, route, bar)}
+                        onPick={() => {
+                          setPeek(false);
+                          onPick(tile.target);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
             </>,
             nav.overlay,
           )

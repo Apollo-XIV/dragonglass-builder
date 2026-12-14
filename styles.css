@@ -14806,28 +14806,32 @@ body.dg-pane-resizing * {
   opacity: 1;
   pointer-events: auto;
 }
+/* It opens to its own height: the rows go from 0fr to 1fr, so the ease runs the whole way
+ * rather than racing to a cap and stopping. The clip clips and nothing scrolls it; the tiles
+ * scroll inside it, and only when they are taller than the list's full height. */
 .dg-browser-peek {
   position: absolute;
   top: 57px;
   left: 0;
   right: 0;
   z-index: 6;
-  max-height: 0;
-  overflow: hidden;
+  display: grid;
+  grid-template-rows: 0fr;
   padding: 0 16px;
   background: var(--background-primary);
   box-shadow: 0 0 0 rgba(0, 0, 0, 0);
   transition:
-    max-height var(--dg-shutter) var(--dg-ease),
+    grid-template-rows var(--dg-shutter) var(--dg-ease),
     box-shadow var(--dg-shutter) ease;
 }
 .dg-browser-peek.is-open {
-  max-height: 280px;
+  grid-template-rows: 1fr;
   box-shadow: 0 18px 28px rgba(0, 0, 0, 0.5);
 }
-/* The list scrolls inside the clip, not the clip itself: the clip's height animates, and a
- * scrollbar there would come and go as it opened, shifting the tiles sideways. This one only
- * shows when the tiles are taller than the list's full height. */
+.dg-browser-peek-clip {
+  min-height: 0;
+  overflow: clip;
+}
 .dg-browser-peek-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
