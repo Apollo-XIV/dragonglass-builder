@@ -1,10 +1,9 @@
 /**
  * The one way into the content browser. Every "open in browser" action goes through this, so
- * what the browser opens on is decided in one place (`stackFor`, in core).
+ * what the browser opens on is decided in one place (`stackFor`, in core, which the view runs).
  */
 
-import { Notice, type App } from "obsidian";
-import { serialiseStack, stackFor } from "../../../core/browser/route";
+import type { App } from "obsidian";
 
 export const CONTENT_BROWSER_VIEW = "dragonglass-content-browser-view";
 
@@ -33,9 +32,8 @@ async function openBrowser(app: App, filter: BrowserFilter): Promise<void> {
     await app.workspace.revealLeaf(open);
     return;
   }
-  const { stack, unsupported } = stackFor(filter);
-  if (unsupported === "sourcebook") new Notice("A sourcebook has no page in the content browser yet.");
+  // The view works out where that is, once the index it needs to know an entity's kind exists.
   const leaf = open ?? app.workspace.getLeaf("tab");
-  await leaf.setViewState({ type: CONTENT_BROWSER_VIEW, active: true, state: { stack: serialiseStack(stack) } });
+  await leaf.setViewState({ type: CONTENT_BROWSER_VIEW, active: true, state: { target: { ...filter } } });
   await app.workspace.revealLeaf(leaf);
 }

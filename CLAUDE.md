@@ -79,9 +79,14 @@ src/obsidian/        the plugin
                      picker's Shop toggle (builder/sections/collections.tsx)
   ui/browser/        the content browser (docs/specs/content-browser-landing-spec.md): its own
                      tab (ContentBrowserView.ts), whose state is a stack of routes
-                     (core/browser/route.ts); the pages in ContentBrowser.tsx, what they read
-                     from the catalog in model.ts. open-content-browser.ts is the one way in:
-                     every "open in browser" goes through it
+                     (core/browser/route.ts) with the reader's selection in it. The landing is
+                     the open state of ShutterHeader.tsx, which rolls up into a tinted bar on
+                     every other page (Results, KindsList, Search); what they read from the
+                     catalog is model.ts. The reader (reader.tsx, `readerFor` the one entity to
+                     DetailSpec conversion) is the builder's sheet system: SheetDock's base pane
+                     on a desktop, a useSheet bottom sheet on a phone, by useLayoutMode.
+                     open-content-browser.ts is the one way in: every "open in browser" goes
+                     through it
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position

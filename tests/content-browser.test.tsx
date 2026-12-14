@@ -17,7 +17,9 @@ import type { SourcesConfig } from "../src/core/types";
 import { loadSourceFromDisk } from "../src/node/load-source";
 import { ContentBrowser } from "../src/obsidian/ui/browser/ContentBrowser";
 import { PluginContext } from "../src/obsidian/ui/context";
-import { clearFilters, firstPage, hasFilters, landing, nextPage, resultsModel, resultsQuery, search } from "../src/obsidian/ui/browser/model";
+import { barTarget, clearFilters, firstPage, hasFilters, kindRows, landing, nextPage, resultsModel, resultsQuery, search } from "../src/obsidian/ui/browser/model";
+import { readingOf, type Reading } from "../src/obsidian/ui/browser/reader";
+import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
 
 const CORE = loadSourceFromDisk(join(__dirname, "..", "content", "core"));
 const KEY = "vault:Homebrew#hb";
@@ -37,7 +39,7 @@ const elements = [
   { id: "hb:invocation:agonizing", kind: "invocation", name: "Agonizing Blast", source: "hb" },
   { id: "hb:oddity:thing", kind: "oddity", name: "Thing", source: "hb" },
   { id: "hb:devotion:aura-of-devotion", kind: "subclass-feature", name: "Aura of Devotion", source: "hb" },
-  { id: "hb:spell:aura-of-life", kind: "spell", name: "Aura of Life", source: "hb" },
+  { id: "hb:spell:aura-of-life", kind: "spell", name: "Aura of Life", source: "hb", text: "Life.", fluff: "A glow.", tags: ["healing"], spellLevel: 4, school: "abjuration", concentration: true },
   { id: "hb:spell:sacred-aura", kind: "spell", name: "Sacred Aura", source: "hb" },
   { id: "hb:condition:dazed", kind: "condition", name: "Dazed", source: "hb" },
   ...spells,
@@ -93,21 +95,22 @@ describe("catalog paging", () => {
 describe("the landing", () => {
   const model = landing(catalog);
 
-  it("counts each category's kinds together, with the query's total", () => {
-    expect(model.tiles.map((t) => [t.category.key, t.count])).toEqual([
-      ["species", 2],
-      ["classes", 0],
-      ["feats", 0],
-      ["options", 1],
-      ["backgrounds", 0],
-      ["items", 0],
-      ["spells", 132],
+  it("counts each category's kinds together, with the query's total, and names its kinds", () => {
+    expect(model.tiles.map((t) => [t.category.key, t.count, t.detail])).toEqual([
+      ["species", 2, "1 species · 1 subspecies"],
+      ["classes", 0, ""],
+      ["feats", 0, ""],
+      ["options", 1, "1 invocations"],
+      ["backgrounds", 0, ""],
+      ["items", 0, ""],
+      ["spells", 132, "132 spells"],
     ]);
     for (const t of model.tiles) expect(t.count).toBe(catalog.query({ kind: t.kinds, limit: 1 }).total);
+    expect(model.total).toBe(137);
   });
 
-  it("lists every browsable kind that has an entity, in order, categorised or not", () => {
-    expect(model.kinds.map((k) => [k.kind, k.label, k.count])).toEqual([
+  it("makes All kinds' number the browsable kinds with entities, naming the first with no category", () => {
+    expect(kindRows(catalog).map((k) => [k.kind, k.label, k.count])).toEqual([
       ["species", "Species", 1],
       ["subspecies", "Subspecies", 1],
       ["invocation", "Invocations", 1],
@@ -115,11 +118,43 @@ describe("the landing", () => {
       ["condition", "Conditions", 1],
       ["oddity", "Oddities", 1],
     ]);
+    expect(model.allKinds).toEqual({ count: 6, detail: "Conditions, Oddities" });
     expect(model.empty).toBe(false);
   });
 
   it("is empty with no index yet", () => {
-    expect(landing(catalogOf(undefined))).toMatchObject({ kinds: [], empty: true });
+    expect(landing(catalogOf(undefined))).toMatchObject({ total: 0, empty: true, allKinds: { count: 0, detail: "" } });
+  });
+
+  it("tints the bar for the route's category, or neutral for All kinds, search and a kind with none", () => {
+    expect(barTarget(catalog, { type: "results", target: { category: "spells" }, text: "" })).toMatchObject({ label: "Spells", tint: "#8794f0", category: { key: "spells" } });
+    expect(barTarget(catalog, { type: "results", target: { kind: "subspecies" }, text: "" })).toMatchObject({ label: "Species" });
+    expect(barTarget(catalog, { type: "results", target: { kind: "condition" }, text: "" })).toEqual({ label: "All kinds", tint: "#a8a8a8", icon: "layout-grid" });
+    expect(barTarget(catalog, { type: "kinds" }).label).toBe("All kinds");
+    expect(barTarget(catalog, { type: "search", text: "x" })).toMatchObject({ label: "Search", tint: "#a8a8a8" });
+  });
+});
+
+describe("the reader", () => {
+  it("reads an entity: name, kind and source, text and fluff, the facts its kind's template suggests, tags", () => {
+    const reading = readingOf(catalog, "hb:spell:aura-of-life");
+    expect(reading).toMatchObject({ type: "entity", patched: false, deleted: false });
+    const spec = (reading as Extract<Reading, { type: "entity" }>).spec;
+    expect(spec).toMatchObject({ title: "Aura of Life", subtitle: "Spell · Homebrew", text: "Life.", fluff: "A glow.", tags: ["healing"] });
+    expect(spec.facts).toEqual([
+      { label: "Spell level", value: "4" },
+      { label: "School", value: "abjuration" },
+      { label: "Concentration", value: "Yes" },
+    ]);
+  });
+
+  it("badges a patched element and banners a deleted one, read from its source", () => {
+    expect(readingOf(catalog, "hb:species:elf")).toMatchObject({ type: "entity", patched: true, deleted: false, spec: { title: "Elf (fixed)" } });
+    expect(readingOf(catalog, "hb:species:dwarf")).toMatchObject({ type: "entity", patched: false, deleted: true, spec: { title: "Dwarf" } });
+  });
+
+  it("says when an id is no longer there", () => {
+    expect(readingOf(catalog, "hb:nothing")).toEqual({ type: "missing", id: "hb:nothing" });
   });
 });
 
@@ -181,6 +216,7 @@ describe("rendered", () => {
   const plugin = {
     catalog,
     vaultIndex: index,
+    settings: DEFAULT_SETTINGS,
     onContentReloaded: () => () => {},
     onUpdates: () => () => {},
     sources: { onProgress: () => () => {} },
@@ -194,45 +230,65 @@ describe("rendered", () => {
       ),
     );
 
-  it("draws the landing's tiles, a muted empty one, and the kinds", () => {
+  it("opens the header on the landing: the count, the search, eight tiles, a muted empty one", () => {
     const html = render([{ type: "landing" }]);
+    expect(html).toContain("137 entries across your sources");
     expect(html).toContain("Search everything");
+    expect(html.match(/class="dg-browser-tile /g)).toHaveLength(8);
     expect(html).toContain("Options &amp; Features");
-    expect(html).toContain("132 entries");
-    expect(html).toMatch(/dg-browser-tile is-muted"><span class="dg-browser-tile-label">Classes<\/span><span class="dg-browser-tile-count">Nothing yet/);
-    expect(html).toContain("Oddities");
+    expect(html).toContain("1 species · 1 subspecies");
+    expect(html).toMatch(/dg-browser-tile dg-browser-tinted is-muted"[^>]*>.*?Classes.*?Nothing yet/);
+    expect(html).toContain("All kinds");
+    // Rolled up, there is no bar to draw.
+    expect(html).not.toContain("dg-browser-bar-chip");
   });
 
-  it("shows No content yet with nothing to browse", () => {
-    expect(render([{ type: "landing" }], { ...plugin, catalog: catalogOf(undefined), vaultIndex: undefined })).toContain("No content yet");
+  it("shows No content yet with nothing to browse, and keeps the search", () => {
+    const html = render([{ type: "landing" }], { ...plugin, catalog: catalogOf(undefined), vaultIndex: undefined });
+    expect(html).toContain("No content yet");
+    expect(html).toContain("Search everything");
+    expect(html).not.toContain("dg-browser-tile ");
   });
 
-  it("draws a search in place of the landing", () => {
-    const html = render([{ type: "search", text: "spell" }]);
-    expect(html).toContain("Showing the first 100 of");
-    expect(html).toContain("Show all in Spells");
-    expect(render([{ type: "search", text: "zzz" }])).toContain("No matches for “zzz”");
-  });
-
-  it("draws a category's results with its chips, badge and Show more", () => {
+  it("rolls up into a bar on a list, with every category a chip and the current one marked", () => {
     const html = render([{ type: "landing" }, { type: "results", target: { category: "species" }, text: "" }]);
+    expect(html.match(/dg-browser-bar-chip /g)).toHaveLength(8);
+    expect(html).toMatch(/dg-browser-bar-chip dg-browser-tinted is-current"[^>]*>.*?Species/);
     expect(html).toContain(">All<");
     expect(html).toContain(">Subspecies<");
     expect(html).toContain("Patched");
     expect(html).toContain("All sources");
+    expect(html).toContain("Select an entry to read it here.");
+  });
+
+  it("shows the selection in the docked reader, and marks its row", () => {
+    const html = render([{ type: "landing" }, { type: "results", target: { category: "species" }, text: "", selected: "hb:species:elf" }]);
+    expect(html).toMatch(/is-selected"[^>]*data-id="hb:species:elf"/);
+    expect(html).toContain('class="dg-browser-reader-title">Elf (fixed)');
+    expect(html).toContain("Species · Homebrew");
+  });
+
+  it("pages, filters and explains an empty list", () => {
     expect(render([{ type: "landing" }, { type: "results", target: { kind: "spell" }, text: "" }])).toContain("Show more");
     expect(render([{ type: "landing" }, { type: "results", target: { category: "species" }, text: "qqq" }])).toContain("Clear filters");
     expect(render([{ type: "landing" }, { type: "results", target: { category: "classes" }, text: "" }])).toContain("Nothing here yet");
   });
 
-  it("draws an entity, a deleted one under its banner, and one that is gone", () => {
-    const elf = render([{ type: "landing" }, { type: "entity", id: "hb:species:elf" }]);
-    expect(elf).toContain("Elf (fixed)");
-    expect(elf).toContain("Patched");
-    expect(elf).toContain("hb:species:elf");
-    expect(elf).toContain("fey");
-    expect(elf).toContain("This element has no text.");
-    expect(render([{ type: "landing" }, { type: "entity", id: "hb:species:dwarf" }])).toContain("Deleted by a patch");
-    expect(render([{ type: "landing" }, { type: "entity", id: "hb:nothing" }])).toContain("This element is no longer available.");
+  it("lists every kind under All kinds", () => {
+    const html = render([{ type: "landing" }, { type: "kinds" }]);
+    expect(html).toContain("6 kinds");
+    expect(html).toContain("Oddities");
+  });
+
+  it("draws a search below the bar", () => {
+    const html = render([{ type: "landing" }, { type: "search", text: "spell" }]);
+    expect(html).toContain("Showing the first 100 of");
+    expect(html).toContain("Show all in Spells");
+    expect(render([{ type: "landing" }, { type: "search", text: "zzz" }])).toContain("No matches for “zzz”");
+  });
+
+  it("reads a deleted element under its banner, and one that is gone", () => {
+    expect(render([{ type: "landing" }, { type: "search", text: "dwarf", selected: "hb:species:dwarf" }])).toContain("Deleted by a patch");
+    expect(render([{ type: "landing" }, { type: "search", text: "x", selected: "hb:nothing" }])).toContain("This element is no longer available.");
   });
 });

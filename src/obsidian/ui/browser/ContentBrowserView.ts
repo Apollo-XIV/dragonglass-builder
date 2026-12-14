@@ -1,23 +1,28 @@
 /**
  * The content browser's tab (docs/specs/content-browser-landing-spec.md): a workspace view of
  * its own in the main pane, one at most. Its state is the route stack, so a restart reopens it
- * on the same page; back (its own button, or Alt+Left on a desktop) pops one route.
+ * on the same page with the same selection. Back is the bar's button, Alt+Left on a desktop,
+ * and a phone's back gesture, which closes the reader's sheet first.
  */
 
-import { ItemView, Platform, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, Platform, type WorkspaceLeaf } from "obsidian";
 import { StrictMode, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type DragonglassPlugin from "../../../main";
-import { canPop, initialStack, pop, restoreStack, serialiseStack, type RouteStack } from "../../../core/browser/route";
+import { canPop, initialStack, pop, restoreStack, serialiseStack, stackFor, type BrowserTarget, type RouteStack } from "../../../core/browser/route";
+import { claimBack } from "../../back-button";
 import { ContentManagementModal } from "../../content-management-modal";
 import { resolveAccent } from "../../settings";
 import { PluginContext } from "../context";
+import { NO_DRAFTS } from "../builder/drafts";
+import { ShellContext, createHaptics, type Shell } from "../narrow/platform";
 import { ContentBrowser } from "./ContentBrowser";
 import { CONTENT_BROWSER_VIEW } from "./open-content-browser";
 
 export class ContentBrowserView extends ItemView {
   private root?: Root;
   private stack: RouteStack = initialStack();
+  private readonly shell: Shell;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -25,6 +30,22 @@ export class ContentBrowserView extends ItemView {
   ) {
     super(leaf);
     this.navigation = false;
+    const app = this.app;
+    this.shell = {
+      haptics: createHaptics(() => true),
+      // Per vault, as the character views keep theirs.
+      prefs: {
+        get: <T,>(key: string) => (app.loadLocalStorage(`dragonglass-${key}`) ?? undefined) as T | undefined,
+        set: (key, value) => app.saveLocalStorage(`dragonglass-${key}`, value),
+      },
+      drafts: NO_DRAFTS,
+      setTitle: () => {},
+      openSheet: () => {},
+      setLayout: () => {},
+      // Only a phone has a back gesture to claim; a desktop's Escape is the sheet host's.
+      claimBack: (onBack) => (Platform.isMobileApp ? claimBack(app, onBack) : () => {}),
+      addMenuItem: () => () => {},
+    };
   }
 
   getViewType(): string {
@@ -43,10 +64,26 @@ export class ContentBrowserView extends ItemView {
     return { ...super.getState(), stack: serialiseStack(this.stack) };
   }
 
+  /** `stack`: a saved place. `target`: where `openContentBrowser` asked to go, worked out once the index exists. */
   async setState(state: unknown, result: Parameters<ItemView["setState"]>[1]): Promise<void> {
     await super.setState(state, result);
-    const saved = (state as { stack?: unknown } | undefined)?.stack;
-    if (saved !== undefined) this.navigate(restoreStack(saved));
+    const { stack, target } = (state ?? {}) as { stack?: unknown; target?: BrowserTarget };
+    if (target) await this.goTo(target);
+    else if (stack !== undefined) this.navigate(restoreStack(stack));
+  }
+
+  private async goTo(target: BrowserTarget): Promise<void> {
+    await this.plugin.indexFor();
+    const catalog = this.plugin.catalog;
+    const { stack, unsupported } = stackFor(target, (id) => {
+      const entity = catalog.entity(id, "vault");
+      const element = entity?.element ?? entity?.unpatched;
+      if (!element) return undefined;
+      const def = catalog.kinds("vault").find((d) => d.key === element.kind);
+      return { kind: element.kind, browsable: def?.browsable === true };
+    });
+    if (unsupported === "sourcebook") new Notice("A sourcebook has no page in the content browser yet.");
+    this.navigate(stack);
   }
 
   /** Where the browser is now; saved with the layout, so a restart reopens it here. */
@@ -85,12 +122,16 @@ export class ContentBrowserView extends ItemView {
         createElement(
           PluginContext.Provider,
           { value: { plugin: this.plugin, app: this.app, view: this } },
-          createElement(ContentBrowser, {
-            stack: this.stack,
-            navigate: (stack) => this.navigate(stack),
-            autoFocus: !Platform.isMobile,
-            openContentManagement: () => new ContentManagementModal(this.app, this.plugin).open(),
-          }),
+          createElement(
+            ShellContext.Provider,
+            { value: this.shell },
+            createElement(ContentBrowser, {
+              stack: this.stack,
+              navigate: (stack) => this.navigate(stack),
+              autoFocus: !Platform.isMobile,
+              openContentManagement: () => new ContentManagementModal(this.app, this.plugin).open(),
+            }),
+          ),
         ),
       ),
     );

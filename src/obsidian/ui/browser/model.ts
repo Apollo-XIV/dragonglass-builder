@@ -5,11 +5,11 @@
  * catalog built in memory.
  */
 
-import { BROWSE_CATEGORIES, browsableKinds, browseCategory, kindsInCategory, type BrowseCategoryDef } from "../../../core/content/browse-categories";
+import { ALL_KINDS_TILE, BROWSE_CATEGORIES, browsableKinds, browseCategory, categoryOf, kindsInCategory, type BrowseCategoryDef } from "../../../core/content/browse-categories";
 import type { Catalog, CatalogQuery, EntitySummary, Page } from "../../../core/content/catalog";
 import { sourceKey as sourcebookKey } from "../../../core/content/source-filter";
 import { groupSearchResults } from "../../../core/browser/search-groups";
-import type { ResultsRoute } from "../../../core/browser/route";
+import type { ResultsRoute, Route } from "../../../core/browser/route";
 import type { KindElement, SourceKey } from "../../../core/types";
 
 export const RESULTS_PAGE_SIZE = 50;
@@ -23,6 +23,8 @@ export interface CategoryTile {
   category: BrowseCategoryDef;
   kinds: string[];
   count: number;
+  /** "18 species · 28 subspecies": the kinds that have entities, with their counts. */
+  detail: string;
 }
 
 export interface KindRow {
@@ -33,9 +35,11 @@ export interface KindRow {
 }
 
 export interface Landing {
+  /** Entities across every browsable kind. */
+  total: number;
   tiles: CategoryTile[];
-  /** Every browsable kind with at least one entity, in `order`. */
-  kinds: KindRow[];
+  /** The eighth tile: how many browsable kinds have entities, and the first few with no category. */
+  allKinds: { count: number; detail: string };
   /** No browsable kind has anything (or the index isn't built yet). */
   empty: boolean;
 }
@@ -48,16 +52,54 @@ function count(catalog: Catalog, kind: string[]): number {
   return kind.length ? catalog.query({ kind, limit: 1 }, "vault").total : 0;
 }
 
-export function landing(catalog: Catalog): Landing {
-  const defs = catalog.kinds("vault");
-  const tiles = BROWSE_CATEGORIES.map((category) => {
-    const kinds = kindsInCategory(defs, category.key);
-    return { category, kinds, count: count(catalog, kinds) };
-  });
-  const kinds = browsableKinds(defs)
+/** Every browsable kind that has at least one entity, in `order`: the "All kinds" list. */
+export function kindRows(catalog: Catalog): KindRow[] {
+  return browsableKinds(catalog.kinds("vault"))
     .map((def) => ({ kind: def.key, label: pluralLabel(def, def.key), count: count(catalog, [def.key]) }))
     .filter((row) => row.count > 0);
-  return { tiles, kinds, empty: kinds.length === 0 };
+}
+
+/** How many of the first `limit` uncategorised kinds' names to list before "…". */
+const ALL_KINDS_NAMED = 3;
+
+export function landing(catalog: Catalog): Landing {
+  const defs = catalog.kinds("vault");
+  const rows = kindRows(catalog);
+  const countOf = new Map(rows.map((r) => [r.kind, r.count]));
+  const tiles = BROWSE_CATEGORIES.map((category) => {
+    const kinds = kindsInCategory(defs, category.key);
+    const detail = kinds
+      .filter((k) => countOf.has(k))
+      .map((k) => `${countOf.get(k)!.toLocaleString("en-US")} ${pluralLabel(defs.find((d) => d.key === k), k).toLowerCase()}`)
+      .join(" · ");
+    return { category, kinds, count: count(catalog, kinds), detail };
+  });
+  const loose = rows.filter((r) => !categoryOf(defs.find((d) => d.key === r.kind)));
+  const named = loose.slice(0, ALL_KINDS_NAMED).map((r) => r.label);
+  return {
+    total: count(catalog, rows.map((r) => r.kind)),
+    tiles,
+    allKinds: { count: rows.length, detail: named.length ? `${named.join(", ")}${loose.length > named.length ? "…" : ""}` : "" },
+    empty: rows.length === 0,
+  };
+}
+
+/** What the bar shows for a route: its category, or the neutral "All kinds" look for the kinds list, a search and a kind no category holds. */
+export interface BarTarget {
+  /** The category a chip or peek tile is current for; absent for the neutral look. */
+  category?: BrowseCategoryDef;
+  label: string;
+  tint: string;
+  icon: string;
+}
+
+export function barTarget(catalog: Catalog, route: Route): BarTarget {
+  const neutral = { label: ALL_KINDS_TILE.label, tint: ALL_KINDS_TILE.tint, icon: ALL_KINDS_TILE.icon };
+  if (route.type === "search") return { ...neutral, label: "Search", icon: "search" };
+  if (route.type !== "results") return neutral;
+  const key = "category" in route.target ? route.target.category : categoryOf(catalog.kinds("vault").find((d) => d.key === (route.target as { kind: string }).kind));
+  const category = key ? browseCategory(key) : undefined;
+  return category ? { category, label: category.label, tint: category.tint, icon: category.icon } : neutral;
 }
 
 // -- a results page -----------------------------------------------------------------------

@@ -1,8 +1,9 @@
 /**
  * The content browser's categories (docs/specs/content-browser-landing-spec.md): seven tiles
- * after 5e.tools. The list is code; which kinds sit in each is data, the `category` a kind
- * element carries. Only a browsable kind is ever in one, and an unknown value (which the
- * validator warns about) leaves the kind uncategorised, reached through "Browse any kind".
+ * after 5e.tools, each with its tint and icon. The list is code; which kinds sit in each is
+ * data, the `category` a kind element carries. Only a browsable kind is ever in one, and an
+ * unknown value (which the validator warns about) leaves the kind uncategorised, reached
+ * through the eighth tile, "All kinds".
  */
 
 import { BROWSE_CATEGORY_KEYS, type BrowseCategory, type KindElement } from "../types";
@@ -10,18 +11,25 @@ import { BROWSE_CATEGORY_KEYS, type BrowseCategory, type KindElement } from "../
 export interface BrowseCategoryDef {
   key: BrowseCategory;
   label: string;
+  /** The tile's colour, mixed with the theme's background for fills and borders. */
+  tint: string;
+  /** An Obsidian (Lucide) icon. */
+  icon: string;
 }
 
 /** In tile order. */
 export const BROWSE_CATEGORIES: readonly BrowseCategoryDef[] = [
-  { key: "species", label: "Species" },
-  { key: "classes", label: "Classes" },
-  { key: "feats", label: "Feats" },
-  { key: "options", label: "Options & Features" },
-  { key: "backgrounds", label: "Backgrounds" },
-  { key: "items", label: "Items" },
-  { key: "spells", label: "Spells" },
+  { key: "species", label: "Species", tint: "#62b58a", icon: "user" },
+  { key: "classes", label: "Classes", tint: "#e07f72", icon: "shield" },
+  { key: "feats", label: "Feats", tint: "#dcb55a", icon: "award" },
+  { key: "options", label: "Options & Features", tint: "#5fb0dc", icon: "sliders-horizontal" },
+  { key: "backgrounds", label: "Backgrounds", tint: "#b693de", icon: "book-open" },
+  { key: "items", label: "Items", tint: "#cf9f70", icon: "backpack" },
+  { key: "spells", label: "Spells", tint: "#8794f0", icon: "sparkles" },
 ];
+
+/** The eighth tile, after the categories: not a category, but every browsable kind as a list. */
+export const ALL_KINDS_TILE = { label: "All kinds", tint: "#a8a8a8", icon: "layout-grid" } as const;
 
 export function isBrowseCategory(value: unknown): value is BrowseCategory {
   return (BROWSE_CATEGORY_KEYS as readonly unknown[]).includes(value);

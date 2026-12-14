@@ -14336,150 +14336,641 @@ body.dg-pane-resizing * {
 }
 
 /* -- Content browser ------------------------------------------------------------------
-   docs/specs/content-browser-landing-spec.md. One column, capped and centred; the page scrolls
-   inside the view, so each route's scroll position is its own. Nothing depends on hover, and
-   every row and tile is at least a 44px target. */
+   docs/specs/content-browser-landing-spec.md; the look is the spec's mockup. A shutter header
+   (the landing, rolled up into a bar on every other page) over a list and its reader. Every
+   tint is a `--dg-tint` mixed against the theme's background, so any theme works; on a light
+   theme the tint is darkened before it is used for text and icons (`--dg-tint-ink`). Nothing
+   depends on hover, and every target is at least 44px. Buttons carry the `.dg-browser-root`
+   prefix to beat Obsidian's own button fill. */
 
-.dg-browser-view {
+/* Obsidian pads every view's content at (0,2,0); the browser runs edge to edge. */
+.workspace-leaf-content .view-content.dg-browser-view {
   padding: 0;
   overflow: hidden;
 }
 .dg-browser-mount,
-.dg-browser-scroll {
+.dg-browser-root {
   height: 100%;
 }
+.dg-browser-root {
+  --dg-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dg-shutter: 380ms;
+  position: relative;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+.dg-browser-tinted {
+  --dg-tint-ink: var(--dg-tint);
+}
+.theme-light .dg-browser-tinted {
+  --dg-tint-ink: color-mix(in srgb, var(--dg-tint) 55%, var(--text-normal));
+}
+.dg-browser-overlay {
+  display: contents;
+}
+.dg-browser-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The shutter: the bar grows from nothing as the open region rolls up, and back again. */
+.dg-browser-bar-wrap {
+  flex: none;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--dg-tint) 12%, var(--background-primary));
+  border-bottom: 1px solid transparent;
+  transition:
+    max-height var(--dg-shutter) var(--dg-ease),
+    opacity 250ms ease,
+    background 250ms ease;
+}
+.dg-browser-bar-wrap[data-open] {
+  max-height: 57px;
+  opacity: 1;
+  border-bottom-color: color-mix(in srgb, var(--dg-tint) 30%, var(--background-primary));
+}
+.dg-browser-open {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-height var(--dg-shutter) var(--dg-ease),
+    opacity 250ms ease;
+}
+.dg-browser-open[data-open] {
+  overflow-y: auto;
+  opacity: 1;
+}
+.dg-browser-main {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .dg-browser-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
 }
-.dg-browser {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: var(--size-4-6) var(--size-4-6) var(--size-4-12);
+.dg-browser-split {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  flex-direction: column;
-  gap: var(--size-4-5);
 }
-.dg-browser-view.is-compact .dg-browser {
-  padding: var(--size-4-4) 16px var(--size-4-12);
-  gap: var(--size-4-4);
+.dg-browser-split > .dg-browser-scroll {
+  min-width: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-browser-root * {
+    transition: none !important;
+  }
 }
 
+/* -- the landing (the open header) */
+.dg-browser-landing {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 40px 48px;
+  display: flex;
+  flex-direction: column;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-landing {
+  padding: 20px 16px 24px;
+}
+.dg-browser-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.dg-browser-subtitle {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-title {
+  font-size: 24px;
+  line-height: 30px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-subtitle {
+  margin-top: 2px;
+  font-size: 14px;
+}
 .dg-browser-search {
   position: relative;
   display: flex;
   align-items: center;
+  margin-top: 28px;
 }
-.dg-browser-search .dg-browser-search-icon {
+.dg-browser-root[data-layout="narrow"] .dg-browser-search {
+  margin-top: 18px;
+}
+.dg-browser-search-icon {
   position: absolute;
-  left: var(--size-4-3);
+  left: 18px;
   display: flex;
   color: var(--text-faint);
   pointer-events: none;
 }
-.dg-browser-search .dg-browser-search-icon svg {
-  width: 1rem;
-  height: 1rem;
+.dg-browser-search-icon svg {
+  width: 20px;
+  height: 20px;
 }
-.dg-browser-view input.dg-browser-search-input {
+.dg-browser-root input.dg-browser-search-input {
   width: 100%;
-  min-height: 44px;
-  padding-left: calc(var(--size-4-3) + 1.5rem);
-  padding-right: 44px;
-  font-size: var(--font-ui-medium);
+  height: 56px;
+  padding: 0 16px 0 52px;
+  border-radius: 14px;
+  font-size: 17px;
 }
-/* The box draws its own clear button. */
-.dg-browser-view input[type="search"]::-webkit-search-cancel-button {
+.dg-browser-root[data-layout="narrow"] input.dg-browser-search-input {
+  height: 52px;
+  padding-left: 48px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-search .dg-browser-search-icon {
+  left: 16px;
+}
+/* Each search box draws what it needs; the browser's own clear never doubles it. */
+.dg-browser-root input[type="search"]::-webkit-search-cancel-button {
   display: none;
 }
-.dg-browser-view button.dg-browser-clear {
-  position: absolute;
-  right: 0;
-  width: 44px;
-  height: 44px;
-}
-
-.dg-browser-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-}
 .dg-browser-heading {
-  margin: 0;
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
+  margin: 36px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--text-muted);
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-heading {
+  margin-top: 24px;
 }
 .dg-browser-heading-count {
   margin-left: var(--size-4-1);
   color: var(--text-faint);
   font-weight: var(--font-normal);
 }
-.dg-browser-note {
-  margin: 0;
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
-}
 
+/* -- tiles: one size, the tint at 10% with a border at 26% that strengthens on hover, focus and press */
 .dg-browser-tiles {
+  margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--size-4-2);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 14px;
 }
-.dg-browser-view.is-compact .dg-browser-tiles {
+.dg-browser-root[data-layout="narrow"] .dg-browser-tiles {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-.dg-browser-view button.dg-browser-tile {
+.dg-browser-root button.dg-browser-tile {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--size-4-2);
+  align-items: stretch;
+  gap: 12px;
   height: auto;
-  min-height: 72px;
-  padding: var(--size-4-3);
-  border: none;
-  border-radius: var(--radius-m);
+  min-height: 136px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--dg-tint) 26%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 10%, var(--background-primary));
   box-shadow: none;
-  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 6%);
   color: var(--text-normal);
   text-align: left;
   white-space: normal;
   cursor: pointer;
+  transition: border-color 150ms ease;
 }
-.dg-browser-view button.dg-browser-tile:focus-visible {
-  box-shadow: 0 0 0 2px var(--dg-accent);
+.dg-browser-root[data-layout="narrow"] button.dg-browser-tile {
+  min-height: 104px;
+  padding: 14px;
 }
-.dg-browser-tile-label {
-  font-weight: var(--font-semibold);
-  font-size: var(--font-ui-medium);
+.dg-browser-root button.dg-browser-tile:hover,
+.dg-browser-root button.dg-browser-tile:focus-visible,
+.dg-browser-root button.dg-browser-tile:active,
+.dg-browser-root button.dg-browser-compact-tile:hover,
+.dg-browser-root button.dg-browser-compact-tile:focus-visible,
+.dg-browser-root button.dg-browser-compact-tile:active {
+  border-color: color-mix(in srgb, var(--dg-tint) 55%, var(--background-primary));
+  box-shadow: none;
+}
+.dg-browser-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dg-browser-tile-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--dg-tint) 18%, transparent);
+  color: var(--dg-tint-ink);
+}
+.dg-browser-tile-icon .dg-icon {
+  display: flex;
+}
+.dg-browser-tile-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile .dg-browser-tile-icon {
+  width: 36px;
+  height: 36px;
 }
 .dg-browser-tile-count {
-  font-size: var(--font-ui-small);
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--dg-tint-ink);
+  font-variant-numeric: tabular-nums;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile .dg-browser-tile-count {
+  font-size: 26px;
+}
+.dg-browser-tile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dg-browser-tile-label {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile-label {
+  font-size: 16px;
+}
+.dg-browser-tile-detail {
+  margin-top: 2px;
+  font-size: 13px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.dg-browser-view button.dg-browser-tile.is-muted {
-  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 3%);
-  color: var(--text-faint);
+/* A phone has no room for the detail, except to say a tile has nothing yet. */
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile:not(.is-muted) .dg-browser-tile-detail {
+  display: none;
 }
-.dg-browser-view button.dg-browser-tile.is-muted .dg-browser-tile-count {
-  color: var(--text-faint);
+.dg-browser-root button.dg-browser-tile.is-muted,
+.dg-browser-root button.dg-browser-compact-tile.is-muted {
+  filter: saturate(0.2);
+  opacity: 0.6;
 }
 
-.dg-browser-list {
+/* -- the bar */
+.dg-browser-bar {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+}
+.dg-browser-root[data-layout="desktop"] .dg-browser-bar {
+  gap: 10px;
+  padding: 0 12px;
+}
+.dg-browser-root button.dg-browser-icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+.dg-browser-root button.dg-browser-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dg-browser-root button.dg-browser-icon-button:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+.dg-browser-icon-button .dg-icon {
+  display: flex;
+}
+.dg-browser-icon-button svg {
+  width: 22px;
+  height: 22px;
+}
+.dg-browser-chevron svg {
+  transition: transform var(--dg-shutter) var(--dg-ease);
+}
+.dg-browser-chevron.is-open svg {
+  transform: rotate(180deg);
+}
+.dg-browser-bar-current {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dg-browser-bar-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--dg-tint) 20%, transparent);
+  color: var(--dg-tint-ink);
+}
+.dg-browser-bar-icon .dg-icon {
+  display: flex;
+}
+.dg-browser-bar-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.dg-browser-bar-label {
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-browser-bar-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dg-browser-bar-chips::-webkit-scrollbar {
+  display: none;
+}
+.dg-browser-root button.dg-browser-bar-chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: 1px solid var(--background-modifier-border);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.dg-browser-bar-chip .dg-icon {
+  display: flex;
+  color: var(--dg-tint-ink);
+}
+.dg-browser-bar-chip svg {
+  width: 17px;
+  height: 17px;
+}
+.dg-browser-root button.dg-browser-bar-chip:hover {
+  border-color: color-mix(in srgb, var(--dg-tint) 55%, var(--background-primary));
+}
+.dg-browser-root button.dg-browser-bar-chip.is-current {
+  border-color: color-mix(in srgb, var(--dg-tint) 60%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 20%, var(--background-primary));
+  color: var(--text-normal);
+}
+.dg-browser-bar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.dg-browser-root[data-layout="desktop"] .dg-browser-bar-search {
+  flex: none;
+  width: 190px;
+}
+.dg-browser-bar-search .dg-browser-search-icon {
+  left: 12px;
+}
+.dg-browser-bar-search .dg-browser-search-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.dg-browser-root .dg-browser-bar-search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 36px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.dg-browser-root[data-layout="desktop"] .dg-browser-bar-search input {
+  height: 36px;
+  font-size: 14px;
+}
+.dg-browser-root button.dg-browser-text-button {
+  flex: none;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* -- peek: the phone's category list, hung from the bar over a dimmed page */
+.dg-browser-peek-scrim {
+  position: absolute;
+  inset: 57px 0 0 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.dg-browser-peek-scrim.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.dg-browser-peek {
+  position: absolute;
+  top: 57px;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  max-height: 0;
+  overflow: hidden;
+  padding: 0 16px;
+  background: var(--background-primary);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transition:
+    max-height var(--dg-shutter) var(--dg-ease),
+    box-shadow var(--dg-shutter) ease;
+}
+.dg-browser-peek.is-open {
+  max-height: 280px;
+  overflow-y: auto;
+  box-shadow: 0 18px 28px rgba(0, 0, 0, 0.5);
+}
+.dg-browser-peek-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 0;
+}
+.dg-browser-root button.dg-browser-compact-tile {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  height: auto;
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--dg-tint) 26%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 10%, var(--background-primary));
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+}
+.dg-browser-root button.dg-browser-compact-tile.is-current {
+  border-color: color-mix(in srgb, var(--dg-tint) 65%, var(--background-primary));
+}
+.dg-browser-compact-tile .dg-browser-tile-icon {
+  width: 30px;
+  height: 30px;
+}
+.dg-browser-compact-tile .dg-browser-tile-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.dg-browser-compact-tile .dg-browser-tile-label {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-browser-compact-tile .dg-browser-tile-count {
+  font-size: 15px;
+}
+
+/* -- lists */
+.dg-browser-page {
+  padding: 0 20px 24px;
   display: flex;
   flex-direction: column;
 }
-.dg-browser-view button.dg-browser-row {
+.dg-browser-root[data-layout="narrow"] .dg-browser-page {
+  padding: 0 16px 24px;
+}
+.dg-browser-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 0 10px;
+}
+.dg-browser-list-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
+}
+.dg-browser-list-count {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.dg-browser-note {
+  margin: 12px 0 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.dg-browser-section {
+  display: flex;
+  flex-direction: column;
+}
+.dg-browser-section .dg-browser-heading {
+  margin: 20px 0 6px;
+}
+.dg-browser-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+.dg-browser-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+.dg-browser-root button.dg-browser-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  height: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dg-browser-root[data-layout="narrow"] button.dg-browser-chip {
+  min-height: 44px;
+}
+.dg-browser-root button.dg-browser-chip.is-active {
+  border-color: color-mix(in srgb, var(--dg-tint) 60%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 20%, var(--background-primary));
+  color: var(--text-normal);
+}
+.dg-browser-root select.dg-browser-source {
+  height: 36px;
+  max-width: 100%;
+  border-radius: 10px;
+}
+.dg-browser-root input.dg-browser-filter {
+  flex: 0 1 320px;
+  min-width: 0;
+  height: 36px;
+  border-radius: 10px;
+}
+.dg-browser-root[data-layout="narrow"] select.dg-browser-source,
+.dg-browser-root[data-layout="narrow"] input.dg-browser-filter {
+  height: 44px;
+  flex: 1 1 12rem;
+}
+.dg-browser-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.dg-browser-root button.dg-browser-row {
   display: flex;
   align-items: center;
-  gap: var(--size-4-2);
+  gap: 12px;
   width: 100%;
   height: auto;
-  min-height: 44px;
-  padding: var(--size-4-2) var(--size-4-2);
+  min-height: 56px;
+  padding: 0 8px;
   border: none;
   border-bottom: 1px solid var(--background-modifier-border);
   border-radius: 0;
@@ -14490,7 +14981,13 @@ body.dg-pane-resizing * {
   white-space: normal;
   cursor: pointer;
 }
-.dg-browser-view button.dg-browser-row:focus-visible {
+.dg-browser-root button.dg-browser-row:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-browser-root button.dg-browser-row.is-selected {
+  background: color-mix(in srgb, var(--dg-tint) 14%, var(--background-primary));
+}
+.dg-browser-root button.dg-browser-row:focus-visible {
   box-shadow: inset 0 0 0 2px var(--dg-accent);
 }
 .dg-browser-row-text {
@@ -14502,14 +14999,19 @@ body.dg-pane-resizing * {
 .dg-browser-row-name {
   flex: 1;
   min-width: 0;
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
+.dg-browser-root[data-layout="narrow"] .dg-browser-row-name {
+  font-size: 16px;
+}
 .dg-browser-row-detail {
-  font-size: var(--font-ui-smaller);
+  margin-top: 1px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 .dg-browser-row-count {
-  font-size: var(--font-ui-small);
+  font-size: 13px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -14517,95 +15019,19 @@ body.dg-pane-resizing * {
   display: flex;
   color: var(--text-faint);
 }
-.dg-browser-view button.dg-browser-more {
+.dg-browser-root button.dg-browser-more {
   justify-content: space-between;
   color: var(--text-accent);
 }
-
 .dg-browser-badge {
   flex: none;
-  padding: 0 var(--size-4-2);
-  border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--color-orange), transparent 80%);
-  color: var(--color-orange);
-  font-size: var(--font-ui-smaller);
-  line-height: 1.6;
-}
-.dg-browser-badges {
-  display: flex;
-  gap: var(--size-4-1);
-}
-.dg-browser-banner {
-  padding: var(--size-4-2) var(--size-4-3);
-  border-radius: var(--radius-m);
-  background: color-mix(in srgb, var(--color-red), transparent 85%);
-  color: var(--text-normal);
-}
-
-.dg-browser-head {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-}
-.dg-browser-view button.dg-browser-back {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin-left: calc(-1 * var(--size-4-3));
-}
-.dg-browser-head-text {
-  min-width: 0;
-}
-.dg-browser-title {
-  margin: 0;
-  font-size: var(--h2-size, 1.5em);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 12px;
   line-height: 1.2;
-  overflow-wrap: anywhere;
 }
-.dg-browser-subtitle {
-  font-size: var(--font-ui-small);
-  color: var(--text-muted);
-}
-
-.dg-browser-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--size-4-2);
-}
-.dg-browser-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-4-1);
-}
-.dg-browser-view button.dg-browser-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-1);
-  height: auto;
-  min-height: 44px;
-  padding: 0 var(--size-4-3);
-  border: none;
-  border-radius: var(--radius-l);
-  box-shadow: none;
-  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 6%);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.dg-browser-view button.dg-browser-chip.is-active {
-  background: var(--dg-accent);
-  color: var(--text-on-accent);
-}
-.dg-browser-view select.dg-browser-source {
-  min-height: 44px;
-  max-width: 100%;
-}
-.dg-browser-view input.dg-browser-filter {
-  flex: 1 1 12rem;
-  min-width: 0;
-  min-height: 44px;
-}
-
 .dg-browser-empty {
   display: flex;
   flex-direction: column;
@@ -14613,6 +15039,9 @@ body.dg-pane-resizing * {
   gap: var(--size-4-2);
   padding: var(--size-4-6) 0;
   color: var(--text-muted);
+}
+.dg-browser-landing .dg-browser-empty {
+  margin-top: 24px;
 }
 .dg-browser-empty p {
   margin: 0;
@@ -14622,45 +15051,92 @@ body.dg-pane-resizing * {
   font-weight: var(--font-semibold);
   color: var(--text-normal);
 }
-.dg-browser-view .dg-browser-empty button {
+.dg-browser-root .dg-browser-empty button {
   min-height: 44px;
 }
 .dg-browser-muted {
   color: var(--text-muted);
 }
 
-.dg-browser-entity-text {
-  overflow-wrap: anywhere;
+/* -- the reader: docked beside the list on a desktop, a bottom sheet on a phone */
+.dg-browser-dock {
+  flex: none;
+  width: 380px;
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--background-modifier-border);
+  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 3%);
 }
-.dg-browser-facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--size-4-2) var(--size-4-4);
-  margin: 0;
-  font-size: var(--font-ui-small);
+.dg-browser-dock > .dg-dock,
+.dg-browser-reader,
+.dg-browser-reader-empty {
+  padding: 20px;
 }
-.dg-browser-facts dt {
-  color: var(--text-muted);
-  line-height: 44px;
-}
-.dg-browser-facts dd {
+.dg-browser-reader {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
+}
+.dg-browser-reader-empty {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--size-4-1);
-  margin: 0;
-  min-height: 44px;
+  justify-content: center;
+  gap: var(--size-4-2);
+  height: 100%;
+  box-sizing: border-box;
+  color: var(--text-faint);
+  text-align: center;
+}
+.dg-browser-reader-empty .dg-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.dg-browser-reader-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.dg-browser-reader-titles {
+  flex: 1;
   min-width: 0;
 }
-.dg-browser-facts code {
+.dg-browser-root .dg-browser-reader-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
   overflow-wrap: anywhere;
 }
-.dg-browser-view button.dg-browser-copy {
-  width: 44px;
-  height: 44px;
+.dg-browser-reader-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.dg-bottom-sheet .dg-browser-reader-head {
+  margin-bottom: var(--size-4-3);
+}
+.dg-bottom-sheet .dg-browser-reader-head .dg-browser-icon-button {
+  margin: -8px -10px 0 0;
+}
+.dg-browser-banner {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--color-red), transparent 85%);
+  color: var(--text-normal);
+}
+.dg-browser-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-3);
 }
 .dg-browser-tag {
   padding: 0 var(--size-4-2);
   border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--background-primary), var(--text-normal) 6%);
+  font-size: var(--font-ui-smaller);
+}
+.dg-browser-root .dg-sheet-body {
+  overflow-x: hidden;
 }

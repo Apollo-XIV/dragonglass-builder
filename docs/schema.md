@@ -92,7 +92,7 @@ seven are fixed in code (`src/core/content/browse-categories.ts`); which kinds s
 this data, so a source's own kind (invocations, maneuvers) joins a tile by declaring one. A
 kind that isn't `browsable` is never in a category, whatever it says, and an unknown value is
 a warning that leaves the kind uncategorised. Every browsable kind, categorised or not, is
-also listed under the browser's "Browse any kind".
+also listed under the browser's eighth tile, "All kinds".
 
 Core kinds ship in a built-in core source (`content/core/`, bundled at build time —
 **never hand-edit it as content**). Any other source may add kinds, and the sheet grows a
