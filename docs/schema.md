@@ -146,7 +146,7 @@ owns nothing.
 `<source>:<kind>:<slug(name)>` (`homebrew:subclass:oath-of-the-tide`), an owned child's is
 `<source>:<owner>:<slug(name)>` where `owner` is the third segment of the parent's id
 (`homebrew:oath-of-the-tide:aura-of-the-deep`). `slug` lowercases, folds accents to ASCII,
-turns every run of anything else into one `-` and trims `-` from both ends; an empty name
+drops apostrophes (`'` and `’`), turns every run of anything else into one `-` and trims `-` from both ends; an empty name
 derives no id and can't be saved. A derived id already in use takes `-2`, `-3` and so on. The
 id follows the name until the first save and is fixed after it. Changing a saved element's id
 by hand asks first, since characters, patches and other elements that name the old id stop

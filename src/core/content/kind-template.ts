@@ -57,12 +57,13 @@ export function childSlots(def: KindElement | undefined): ChildSlot[] {
 
 // -- ids --------------------------------------------------------------------------------
 
-/** Lowercases, folds accents to ASCII, turns each run of anything else into one `-`, and trims `-` from both ends. */
+/** Lowercases, folds accents to ASCII, drops apostrophes (`'` and `’`), turns each run of anything else into one `-`, and trims `-` from both ends. */
 export function slugify(name: string): string {
   return name
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }

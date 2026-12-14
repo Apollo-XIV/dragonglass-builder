@@ -115,11 +115,13 @@ describe("reading a template", () => {
 });
 
 describe("ids", () => {
-  it("slugifies: accents folded, every run of anything else one hyphen, trimmed", () => {
+  it("slugifies: accents folded, apostrophes dropped, every run of anything else one hyphen, trimmed", () => {
     expect(slugify("Oath of the Tide")).toBe("oath-of-the-tide");
     expect(slugify("Crème Brûlée")).toBe("creme-brulee");
     expect(slugify("  Rage -- (2nd)!! ")).toBe("rage-2nd");
-    expect(slugify("Devotion's Aura")).toBe("devotion-s-aura");
+    expect(slugify("Devotion's Aura")).toBe("devotions-aura");
+    expect(slugify("Devotion’s Aura")).toBe("devotions-aura");
+    expect(slugify("Tide' s ’Edge")).toBe("tide-s-edge");
     expect(slugify("?!")).toBe("");
   });
 
