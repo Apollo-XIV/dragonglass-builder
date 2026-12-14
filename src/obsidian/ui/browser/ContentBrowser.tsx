@@ -5,13 +5,15 @@
  *
  * The layout comes from `useLayoutMode`, which measures the view's own width, so a narrow tab
  * on a desktop gets the phone's. The reader reuses the builder's sheet system: on a desktop
- * the docked host's base pane beside the list, on a phone a bottom sheet from `useSheet`.
+ * the docked host's base pane in the sheet and builder's own side panel beside the list
+ * (resized, tucked away and remembered the same way), on a phone a bottom sheet from `useSheet`.
  */
 
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { canPop, pop, push, replace, select, selectedOf, setSearch, top, withScroll, type Route, type RouteStack } from "../../../core/browser/route";
 import { usePlugin } from "../context";
 import { SheetDock } from "../desktop/sheet-dock";
+import { SidePanel, useSidePanel } from "../desktop/side-panel";
 import { useLayoutMode, type LayoutMode } from "../narrow/layout-mode";
 import { useBackClaim } from "../narrow/platform";
 import { SheetHost } from "../narrow/sheet";
@@ -23,6 +25,9 @@ import { ReaderPane, ReaderSheet } from "./reader";
 import { Results } from "./Results";
 import { Search } from "./Search";
 import { ShutterHeader } from "./ShutterHeader";
+
+/** How wide the list wants to be beside the reader, in px; narrower and the reader floats over it. */
+const BROWSER_MAIN_MIN = 480;
 
 export interface ContentBrowserProps {
   stack: RouteStack;
@@ -101,7 +106,7 @@ function Browser({
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (mode !== "desktop" || !reads || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     const target = e.target as HTMLElement;
-    if (target.closest("input, select, textarea, .dg-browser-dock")) return;
+    if (target.closest("input, select, textarea, .dg-pane")) return;
     const ids = visible.current;
     if (!ids.length) return;
     e.preventDefault();
@@ -131,12 +136,10 @@ function Browser({
         <ShutterHeader route={route} model={model} bar={bar} autoFocus={autoFocus && mode === "desktop"} openContentManagement={openContentManagement} onPick={onPick} />
         <div className="dg-browser-main">
           {mode === "desktop" && reads ? (
-            <div className="dg-browser-split">
-              {list}
-              <aside className="dg-browser-dock" aria-label="Reader">
-                <SheetDock base={<ReaderPane catalog={catalog} selected={selected} />} />
-              </aside>
-            </div>
+            <SidePanel id="browser-reader" className="dg-browser-split" label="Reader" icon="book-open" mainMin={BROWSER_MAIN_MIN} defaultWidth={380} main={list}>
+              <ExpandOnSelect selected={selected} />
+              <SheetDock base={<ReaderPane catalog={catalog} selected={selected} />} />
+            </SidePanel>
           ) : (
             list
           )}
@@ -147,6 +150,18 @@ function Browser({
       <div className="dg-browser-overlay" ref={setOverlay} />
     </BrowserNavContext.Provider>
   );
+}
+
+/** Selecting a row opens a tucked-away reader to show it; a selection restored with the page doesn't. */
+function ExpandOnSelect({ selected }: { selected: string | undefined }): null {
+  const side = useSidePanel();
+  const last = useRef(selected);
+  useEffect(() => {
+    if (selected === last.current) return;
+    last.current = selected;
+    if (selected && side && !side.open) side.expand();
+  }, [selected]);
+  return null;
 }
 
 /** On a phone, back pops a route once any sheet over it has taken its own back. */

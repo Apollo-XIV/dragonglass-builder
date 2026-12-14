@@ -3343,7 +3343,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 .dg-d-menu-portal,
 .dg-rest,
 .dg-currency,
-.dg-shop-bar {
+.dg-shop-bar,
+.dg-browser-split {
   /* One spacing scale. Every gap and padding in the layout is one of these. */
   --d-gap: var(--size-4-3);
   --d-gap-tight: var(--size-4-2);
@@ -14417,13 +14418,18 @@ body.dg-pane-resizing * {
   overflow-y: auto;
   overflow-x: hidden;
 }
+/* The reader's side panel (`desktop/side-panel.tsx`), run flush to the view's edges: no
+   gutter, no rounded box, only the inner edge drawn, as the list runs edge to edge too. */
 .dg-browser-split {
   flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
+  --d-gap: 0;
 }
-.dg-browser-split > .dg-browser-scroll {
-  min-width: 0;
+.dg-browser-split > .dg-pane {
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+.dg-browser-split .dg-pane-body {
+  padding: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .dg-browser-root * {
@@ -15085,15 +15091,6 @@ body.dg-pane-resizing * {
 }
 
 /* -- the reader: docked beside the list on a desktop, a bottom sheet on a phone */
-.dg-browser-dock {
-  flex: none;
-  width: 380px;
-  min-height: 0;
-  overflow-y: auto;
-  border-left: 1px solid var(--background-modifier-border);
-  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 3%);
-}
-.dg-browser-dock > .dg-dock,
 .dg-browser-reader,
 .dg-browser-reader-empty {
   padding: 20px;
