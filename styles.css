@@ -14239,7 +14239,7 @@ body.dg-pane-resizing * {
   min-height: 36px;
   padding: var(--size-4-1) var(--size-4-3);
   border-radius: var(--radius-l);
-  background: var(--background-secondary);
+  background: transparent;
   box-shadow: none;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -14439,9 +14439,15 @@ body.dg-pane-resizing * {
    The canvas "Mechanics foldout": rows of a 24 px icon column, a sentence, muted meta and an
    italic `when`; a ladder of 44 px level badges and wrapping tokens. Read and edit draw the same
    rows; edit mode adds a hover handle and ⋯ on a desktop. */
+/* One box, closed or open: the bar and the body share its background. */
 .dg-mech {
   display: flex;
   flex-direction: column;
+  border-radius: var(--radius-l);
+  background: var(--background-secondary);
+}
+.dg-mech > .dg-editor-mechanics {
+  padding-bottom: var(--size-4-3);
 }
 .dg-editor-chip {
   display: inline-flex;
