@@ -38,8 +38,11 @@ export class Component {
 }
 
 export class FileView extends Component {}
+export class ItemView extends Component {}
+export class Menu {}
 export class Modal extends Component {}
 export class FuzzySuggestModal extends Modal {}
+export class SuggestModal extends Modal {}
 export class FileSystemAdapter {}
 export class Plugin extends Component {}
 export class PluginSettingTab extends Component {}

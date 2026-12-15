@@ -58,8 +58,11 @@ src/core/            the rules engine, no Obsidian imports
                      notation (4 significant figures for a total), accounts and their totals,
                      the history derived from the log, categories and their keyword guesser
   roller/            typed dice for the message log: parser (swappable), evaluator, @variables
-  browser/           the content browser's route stack, its search grouping, and who owns a
-                     feature (feature-owner.ts: grants read backwards, once per index)
+  browser/           the content browser's route stack, its search grouping, who owns a
+                     feature (feature-owner.ts: grants read backwards, once per index), and
+                     read-page.ts: an element and the children it owns, as a page to read
+  editor/            a content page's draft (draft.ts: ids that follow names, duplicatePage,
+                     the save plan) and saving one to a patch (patch-save.ts)
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
   character-store.ts one store per character folder; owns reads, writes and resolution
@@ -83,11 +86,18 @@ src/obsidian/        the plugin
                      (core/browser/route.ts) with the reader's selection in it. The landing is
                      the open state of ShutterHeader.tsx, which rolls up into a tinted bar on
                      every other page (Results, KindsList, Search); what they read from the
-                     catalog is model.ts. The reader (reader.tsx, `readerFor` the one entity to
-                     DetailSpec conversion) is the builder's sheet system: SheetDock's base pane
+                     catalog is model.ts. The reader (reader.tsx, a read-only ContentPage from
+                     ui/content-page/) is the builder's sheet system: SheetDock's base pane
                      on a desktop, a useSheet bottom sheet on a phone, by useLayoutMode.
                      open-content-browser.ts is the one way in: every "open in browser" goes
                      through it
+  ui/content-page/   the content page (docs/specs/reader-editor-page-shell-spec.md): one
+                     component, ContentPage, reads or edits an element and what it owns, and
+                     never asks where it is. Its tab is ContentPageView (`{ entityId }` reads,
+                     `{ draftId }` edits; open-page.ts the two ways in); the browser's dock and
+                     sheet draw it read-only. The Edit button is edit-menu.ts: duplicate into a
+                     local source, or edit in place (a local patch, or the source itself when it
+                     is writable). save.ts writes either; the prose editor adapter is prose-editor.ts
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position

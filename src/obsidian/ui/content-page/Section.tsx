@@ -1,9 +1,10 @@
 /**
- * PROTOTYPE: throwaway, except the prose editor adapter.
- *
- * One section of the page (spec §3): kind label, title, lens toggle, body, Mechanics bar. No
+ * One section of a content page: kind label, title, lens toggle, body, Mechanics foldout. No
  * card, border or divider; the kind label and the gap above it are the only separation. The
  * levels it offers, the parts it lists first and the fields it shows are the kind's template.
+ *
+ * Read and edit are the same section: without `edit` every editor is inert, and the lens toggle
+ * only switches how it is read.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -11,26 +12,39 @@ import { validateElement } from "../../../core/content/validate";
 import { sameValue } from "../../../core/patch/hash";
 import { grantId, type DraftSection, type Lens } from "../../../core/editor/draft";
 import { ALL_LEVELS } from "../../../core/editor/templates";
-import type { FieldSuggestion, IdCollision } from "../../../core/content/kind-template";
+import { grantsByLevel, type FieldSuggestion, type IdCollision } from "../../../core/content/kind-template";
 import type { ChildSlot, Diagnostic, Element, PartName } from "../../../core/types";
-import { Icon } from "../components";
+import { Icon, Markdown } from "../components";
 import { ProseEditor, type ProseEditorRef } from "./ProseEditor";
 
 export interface SectionActions {
   setName(name: string): void;
   setText(text: string): void;
-  setLens(lens: Lens): void;
   /** Replaces the element from the JSON lens; returns an error to show instead. */
   replace(element: Element): string | undefined;
   /** Asks before a saved element's id changes; resolves whether to change it. */
   confirmIdChange(next: Element): Promise<boolean>;
   /** Whether an id is taken by something else, for an id typed but not yet confirmed. */
   checkId(id: string): IdCollision | undefined;
-  /** Root only: a child of the slot's kind at a level. */
+  /** Root only: a child of the slot's kind at a level. Absent where features can't be added. */
   addChild?(kind: string, level: number): void;
   /** Children only. */
   setLevel?(level: number): void;
+  /** Children only; absent where features can't be deleted. */
   remove?(): void;
+}
+
+/** What only an editable section has. */
+export interface SectionEdit {
+  actions: SectionActions;
+  /** Another element that holds this section's id. */
+  collision?: IdCollision;
+  /** Grants on the root that name nothing; shown as warnings on its Mechanics bar. */
+  unresolved?: string[];
+  /** Root only, where features can't be added or deleted: why, in the foldout. */
+  lockedHint?: string;
+  focusTitle?: boolean;
+  onTitleFocused?(): void;
 }
 
 export interface SectionProps {
@@ -47,16 +61,14 @@ export interface SectionProps {
   partOrder?: readonly PartName[];
   /** The fields the kind's template suggests. */
   fields: readonly FieldSuggestion[];
-  /** Another element that holds this section's id. */
-  collision?: IdCollision;
   /** A grant's name: the page's own children first, then the content. */
   nameOf(id: string): string | undefined;
   sourcePath?: string;
-  /** Grants on the root that name nothing; shown as warnings on its Mechanics bar. */
-  unresolved?: string[];
-  focusTitle?: boolean;
-  onTitleFocused?(): void;
-  actions: SectionActions;
+  setLens(lens: Lens): void;
+  /** Absent in read mode. */
+  edit?: SectionEdit;
+  /** Read mode, root only: the line under the title, with the supplying source and the Patched badge. */
+  meta?: { sourceName?: string; patched: boolean };
 }
 
 const LENSES: { lens: Lens; icon: string; label: string }[] = [
@@ -66,13 +78,16 @@ const LENSES: { lens: Lens; icon: string; label: string }[] = [
 ];
 
 export function Section(props: SectionProps): ReactNode {
-  const { section, isRoot, level, kindLabel, nameOf, sourcePath, unresolved, focusTitle, onTitleFocused, actions } = props;
+  const { section, isRoot, level, kindLabel, nameOf, sourcePath, edit, setLens } = props;
+  const actions = edit?.actions;
   const { element } = section;
   const prose = useRef<ProseEditorRef>(null);
   const title = useRef<HTMLInputElement>(null);
-  const { diagnostics, collision } = useDebouncedDiagnostics(element, props.collision);
+  const { diagnostics, collision } = useDebouncedDiagnostics(element, edit?.collision, !!edit);
   const [open, setOpen] = useState(false);
 
+  const focusTitle = edit?.focusTitle;
+  const onTitleFocused = edit?.onTitleFocused;
   useEffect(() => {
     if (!focusTitle || !title.current) return;
     title.current.focus();
@@ -80,17 +95,18 @@ export function Section(props: SectionProps): ReactNode {
     onTitleFocused?.();
   }, [focusTitle, onTitleFocused]);
 
+  const unresolved = edit?.unresolved ?? [];
   const warnings = [
     ...diagnostics.filter((d) => d.severity !== "error").map((d) => d.message),
     ...(collision?.severity === "warning" ? [collision.message] : []),
-    ...(unresolved ?? []).map((id) => `no element "${id}" for this grant`),
+    ...unresolved.map((id) => `no element "${id}" for this grant`),
   ];
   const errors = [...diagnostics.filter((d) => d.severity === "error"), ...(collision?.severity === "error" ? [collision] : [])];
 
   return (
     <section className="dg-editor-section">
       <div className="dg-editor-kind">
-        {!isRoot && (
+        {!isRoot && actions ? (
           <label className="dg-editor-level-chip">
             <span>Lv {level ?? "?"}</span>
             <select value={level ?? ""} onChange={(e) => actions.setLevel?.(Number(e.target.value))} aria-label="Level">
@@ -102,25 +118,30 @@ export function Section(props: SectionProps): ReactNode {
               ))}
             </select>
           </label>
-        )}
-        {!isRoot && <span className="dg-editor-kind-sep">·</span>}
+        ) : null}
+        {!isRoot && !actions && level !== undefined ? <span className="dg-editor-level-chip is-static">Lv {level}</span> : null}
+        {!isRoot && (actions || level !== undefined) ? <span className="dg-editor-kind-sep">·</span> : null}
         <span>{kindLabel}</span>
       </div>
 
       <div className="dg-editor-header">
-        <input
-          ref={title}
-          className="dg-editor-title"
-          value={element.name}
-          placeholder="Name"
-          onChange={(e) => actions.setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            e.preventDefault();
-            if (section.lens !== "text") actions.setLens("text");
-            window.setTimeout(() => prose.current?.focus(), 0);
-          }}
-        />
+        {actions ? (
+          <input
+            ref={title}
+            className="dg-editor-title"
+            value={element.name}
+            placeholder="Name"
+            onChange={(e) => actions.setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              if (section.lens !== "text") setLens("text");
+              window.setTimeout(() => prose.current?.focus(), 0);
+            }}
+          />
+        ) : (
+          <h2 className="dg-editor-title">{element.name}</h2>
+        )}
         <div className="dg-editor-lenses" role="radiogroup" aria-label="Lens">
           {LENSES.map((l) => (
             <button
@@ -128,7 +149,7 @@ export function Section(props: SectionProps): ReactNode {
               className={`dg-editor-lens${section.lens === l.lens ? " is-active" : ""}`}
               role="radio"
               aria-checked={section.lens === l.lens}
-              onClick={() => actions.setLens(l.lens)}
+              onClick={() => setLens(l.lens)}
             >
               <Icon name={l.icon} />
               <span className="dg-sr-only">{l.label}</span>
@@ -136,18 +157,34 @@ export function Section(props: SectionProps): ReactNode {
           ))}
         </div>
       </div>
+      {props.meta && (props.meta.sourceName || props.meta.patched) ? (
+        <div className="dg-editor-meta">
+          {props.meta.sourceName ? <span>{props.meta.sourceName}</span> : null}
+          {props.meta.patched ? <span className="dg-browser-badge">Patched</span> : null}
+        </div>
+      ) : null}
 
       <div className="dg-editor-body">
-        {section.lens === "text" && (
-          <ProseEditor ref={prose} value={element.text ?? ""} placeholder="Write the description…" sourcePath={sourcePath} onChange={actions.setText} />
-        )}
-        {section.lens === "fields" && <FieldsLens element={element} fields={props.fields} nameOf={nameOf} />}
-        {section.lens === "json" && <JsonLens section={section} collision={collision} actions={actions} />}
+        {section.lens === "text" &&
+          (actions ? (
+            <ProseEditor ref={prose} value={element.text ?? ""} placeholder="Write the description…" sourcePath={sourcePath} onChange={actions.setText} />
+          ) : (
+            <ReadText element={element} sourcePath={sourcePath} />
+          ))}
+        {section.lens === "fields" && <FieldsLens element={element} fields={props.fields} nameOf={nameOf} editing={!!actions} />}
+        {section.lens === "json" && (actions ? <JsonLens section={section} collision={collision} actions={actions} /> : <pre className="dg-editor-json-read">{pretty(element)}</pre>)}
       </div>
 
       <button className="dg-editor-mechanics-bar" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="wrench" />
         <span className="dg-editor-mechanics-label">Mechanics</span>
+        <span className="dg-editor-chips">
+          {partChips(element).map((chip) => (
+            <span key={chip} className="dg-editor-chip">
+              {chip}
+            </span>
+          ))}
+        </span>
         {errors.length > 0 && <span className="dg-editor-count is-error">{errors.length}</span>}
         {warnings.length > 0 && <span className="dg-editor-count is-warning">{warnings.length}</span>}
         <Icon name={open ? "chevron-up" : "chevron-down"} />
@@ -155,16 +192,18 @@ export function Section(props: SectionProps): ReactNode {
       {open && (
         <div className="dg-editor-mechanics">
           <PartRows element={element} order={props.partOrder} nameOf={nameOf} />
-          <a
-            className="dg-editor-json-link"
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              actions.setLens("json");
-            }}
-          >
-            Edit in JSON
-          </a>
+          {section.lens !== "json" ? (
+            <a
+              className="dg-editor-json-link"
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                setLens("json");
+              }}
+            >
+              {actions ? "Edit in JSON" : "Show JSON"}
+            </a>
+          ) : null}
           {(errors.length > 0 || warnings.length > 0) && (
             <ul className="dg-editor-diagnostics">
               {errors.map((d, i) => (
@@ -184,17 +223,18 @@ export function Section(props: SectionProps): ReactNode {
                   <code>id</code> {collision.message}
                 </li>
               )}
-              {(unresolved ?? []).map((id) => (
+              {unresolved.map((id) => (
                 <li key={id} className="is-warning">
                   <code>levels</code> no element "{id}" for this grant
                 </li>
               ))}
             </ul>
           )}
-          {isRoot && actions.addChild && props.slots?.map((slot) => (
+          {isRoot && actions?.addChild && props.slots?.map((slot) => (
             <AddChild key={slot.kind} slot={slot} label={props.slots!.length > 1 ? props.kindLabelOf(slot.kind) : undefined} add={actions.addChild!} />
           ))}
-          {!isRoot && actions.remove && (
+          {isRoot && edit?.lockedHint && props.slots?.length ? <p className="dg-editor-muted">{edit.lockedHint}</p> : null}
+          {!isRoot && actions?.remove && (
             <button className="dg-editor-delete mod-warning" onClick={actions.remove}>
               Delete {kindLabel.toLowerCase()}
             </button>
@@ -202,6 +242,17 @@ export function Section(props: SectionProps): ReactNode {
         </div>
       )}
     </section>
+  );
+}
+
+/** Read mode's Text lens: the text, then the fluff, as a reading orders them. */
+function ReadText({ element, sourcePath }: { element: Element; sourcePath?: string }): ReactNode {
+  if (!element.text && !element.fluff) return <p className="dg-editor-muted">No text.</p>;
+  return (
+    <>
+      {element.text ? <Markdown source={element.text} sourcePath={sourcePath} /> : null}
+      {element.fluff ? <Markdown source={element.fluff} sourcePath={sourcePath} className="dg-fluff" /> : null}
+    </>
   );
 }
 
@@ -237,13 +288,14 @@ function AddChild({ slot, label, add }: { slot: ChildSlot; label?: string; add(k
   );
 }
 
-/** Validation and the id's collision after every change, 300 ms after the last. */
-function useDebouncedDiagnostics(element: Element, collision: IdCollision | undefined): { diagnostics: Diagnostic[]; collision?: IdCollision } {
-  const [state, setState] = useState(() => ({ diagnostics: validateElement(element).diagnostics, collision }));
+/** Validation and the id's collision after every change, 300 ms after the last; nothing in read mode. */
+function useDebouncedDiagnostics(element: Element, collision: IdCollision | undefined, enabled: boolean): { diagnostics: Diagnostic[]; collision?: IdCollision } {
+  const check = () => (enabled ? { diagnostics: validateElement(element).diagnostics, collision } : { diagnostics: [], collision: undefined });
+  const [state, setState] = useState(check);
   useEffect(() => {
-    const timer = window.setTimeout(() => setState({ diagnostics: validateElement(element).diagnostics, collision }), 300);
+    const timer = window.setTimeout(() => setState(check()), 300);
     return () => window.clearTimeout(timer);
-  }, [element, collision?.message, collision?.severity]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [element, enabled, collision?.message, collision?.severity]); // eslint-disable-line react-hooks/exhaustive-deps
   return {
     diagnostics: [...state.diagnostics].sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error")),
     ...(state.collision ? { collision: state.collision } : {}),
@@ -268,7 +320,7 @@ function shown(value: unknown, field: FieldSuggestion | undefined, nameOf: (id: 
  * Read-only until the field editor comes: the id, kind and source, then the fields the kind's
  * template suggests (empty ones too), then anything else scalar the element carries.
  */
-function FieldsLens({ element, fields, nameOf }: { element: Element; fields: readonly FieldSuggestion[]; nameOf(id: string): string | undefined }): ReactNode {
+function FieldsLens({ element, fields, nameOf, editing }: { element: Element; fields: readonly FieldSuggestion[]; nameOf(id: string): string | undefined; editing: boolean }): ReactNode {
   const suggested = new Map(fields.map((f) => [f.key, f]));
   const rest = Object.keys(element).filter((k) => !["id", "kind", "source"].includes(k) && !suggested.has(k) && !NOT_FIELDS.has(k));
   const rows: { key: string; label: string; field?: FieldSuggestion }[] = [
@@ -280,7 +332,7 @@ function FieldsLens({ element, fields, nameOf }: { element: Element; fields: rea
   ];
   return (
     <div className="dg-editor-fields">
-      <p className="dg-editor-muted">The field editor comes later. These are the fields this kind shows.</p>
+      {editing ? <p className="dg-editor-muted">The field editor comes later. These are the fields this kind shows.</p> : null}
       <dl>
         {rows.map(({ key, label, field }) => (
           <div key={key} className="dg-editor-field">
@@ -408,6 +460,33 @@ function named(item: unknown): string {
   if (!item || typeof item !== "object") return String(item);
   const o = item as { name?: unknown; id?: unknown; spell?: unknown };
   return String(o.name ?? o.spell ?? o.id ?? "?");
+}
+
+const CHIP_NOUNS: Record<Exclude<Part, "levels">, [string, string]> = {
+  grants: ["grant", "grants"],
+  choices: ["choice", "choices"],
+  modifiers: ["modifier", "modifiers"],
+  resources: ["resource", "resources"],
+  actions: ["action", "actions"],
+  effects: ["effect", "effects"],
+  innateSpells: ["innate spell", "innate spells"],
+  equipment: ["equipment", "equipment"],
+};
+
+/** The closed foldout's summary: "2 grants", "1 resource", a level's grants counted with the rest. */
+export function partChips(element: Element): string[] {
+  const counts = new Map<string, number>();
+  for (const part of PARTS) {
+    if (part === "levels") continue;
+    const value = element[part];
+    if (Array.isArray(value) && value.length) counts.set(part, value.length);
+  }
+  const granted = grantsByLevel(element).reduce((n, [level, list]) => n + (level === undefined ? 0 : list.length), 0);
+  if (granted) counts.set("grants", (counts.get("grants") ?? 0) + granted);
+  return PARTS.filter((p): p is Exclude<Part, "levels"> => p !== "levels" && counts.has(p)).map((p) => {
+    const n = counts.get(p)!;
+    return `${n} ${CHIP_NOUNS[p][n === 1 ? 0 : 1]}`;
+  });
 }
 
 /** One line for a part: what a reader needs to recognise it. */

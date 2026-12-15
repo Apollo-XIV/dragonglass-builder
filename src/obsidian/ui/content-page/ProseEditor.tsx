@@ -1,7 +1,5 @@
 /**
- * PROTOTYPE: throwaway, except the prose editor adapter.
- *
- * The adapter's React wrapper. The value lives in the page's draft, not the editor: edits go up
+ * The prose editor adapter's React wrapper. The value lives in the page's draft, not the editor: edits go up
  * through `onChange`, and the prop is written back only when it differs from the document, which
  * is when another lens changed the text. Writing it back on every keystroke would jump the caret.
  */

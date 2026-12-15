@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChildSlot, Element } from "../../src/core/types";
 import {
   addChild,
+  duplicatePage,
   isDirty,
   levelOf,
   loadPage,
@@ -18,6 +19,8 @@ import {
   unresolvedGrants,
   type DraftPage,
 } from "../../src/core/editor/draft";
+import { planPatchSave, replaceOps, staleSections } from "../../src/core/editor/patch-save";
+import { applyPatches } from "../../src/core/patch/apply";
 
 const SLOTS: ChildSlot[] = [{ kind: "subclass-feature", suggestedLevels: [3, 7, 10, 14] }];
 
@@ -44,7 +47,7 @@ function named(page: DraftPage, level: number, name: string, taken: string[] = [
 }
 
 const load = (root: Element, candidates: { element: Element; file?: string }[] = [], file = "content/glass.json") =>
-  loadPage({ draftId: "d", sourceKey: "vault:hb#hb", root: { element: root, file }, candidates, slots: SLOTS, now: 0 });
+  loadPage({ draftId: "d", target: { type: "source", sourceKey: "vault:hb#hb" }, root: { element: root, file }, candidates, slots: SLOTS, now: 0 });
 
 describe("ids", () => {
   it("makes the root from its name, its id in the sourcebook's namespace, and fills in no tags", () => {
@@ -118,7 +121,7 @@ describe("ownership", () => {
 
   it("owns what the template's slots name, and leaves the rest as grants", () => {
     expect(load(subclass, candidates).children.map((c) => c.element.id)).toEqual(["hb:glass:shard", "hb:glass:aura"]);
-    expect(loadPage({ draftId: "d", sourceKey: "k", root: { element: subclass }, candidates, slots: [], now: 0 }).children).toEqual([]);
+    expect(loadPage({ draftId: "d", target: { type: "source", sourceKey: "k" }, root: { element: subclass }, candidates, slots: [], now: 0 }).children).toEqual([]);
   });
 
   it("leaves a spell grant alone and reports a grant with no element", () => {
@@ -204,5 +207,135 @@ describe("collisions on the page", () => {
 
     const elsewhere = replaceElement(page, aura.uid, { ...aura.element, id: "srd:x" }, 1).page;
     expect(pageIdCollisions(elsewhere, holders).get(aura.uid)?.severity).toBe("warning");
+  });
+});
+
+describe("pinned ids", () => {
+  it("keeps an unsaved id typed by hand through a rename, its children still following it", () => {
+    let { page, uid } = named(fresh(), 3, "Tidal Strike");
+    page = replaceElement(page, page.root.uid, { ...page.root.element, id: "hb:subclass:tide" }, 4).page;
+    expect(page.root.idPinned).toBe(true);
+    page = setField(page, page.root.uid, "name", "Oath of Waves", new Set(), 5);
+    expect(page.root.element.id).toBe("hb:subclass:tide");
+    expect(page.children[0].element.id).toBe("hb:tide:tidal-strike");
+
+    page = replaceElement(page, uid, { ...page.children[0].element, id: "hb:tide:strike" }, 6).page;
+    page = setField(page, uid, "name", "Tidal Blow", new Set(), 7);
+    expect(page.children[0].element.id).toBe("hb:tide:strike");
+    expect(page.root.element.levels).toEqual({ "3": { grants: ["hb:tide:strike"] } });
+  });
+
+  it("refuses an id change in a patch draft", () => {
+    const page = { ...load(subclass), target: { type: "patch" as const } };
+    expect(replaceElement(page, page.root.uid, { ...subclass, id: "hb:subclass:other" }, 1).error).toMatch(/can't change in a patch/);
+    expect(pageIdCollisions(page, () => [{ sourceKey: "x", sourceName: "X" }]).size).toBe(0);
+  });
+});
+
+describe("duplicating a page", () => {
+  const devotion: Element = {
+    id: "srd:subclass:oath-of-devotion",
+    kind: "subclass",
+    name: "Oath of Devotion",
+    source: "srd",
+    class: "srd:class:paladin",
+    text: "Purity.",
+    levels: {
+      "3": { grants: ["srd:oath-of-devotion:oath-spells", "srd:spell:shield"] },
+      "7": { grants: [{ id: "srd:oath-of-devotion:aura-of-devotion" }] },
+    },
+  };
+  const owned = (id: string, name: string): Element => ({ id, kind: "subclass-feature", name, source: "srd", text: name });
+  const source = {
+    root: { element: devotion, lens: "text" as const, uid: "s0" },
+    children: [
+      { element: owned("srd:oath-of-devotion:oath-spells", "Oath Spells"), lens: "json" as const, uid: "s1" },
+      { element: owned("srd:oath-of-devotion:aura-of-devotion", "Aura of Devotion"), lens: "text" as const, uid: "s2" },
+    ],
+  };
+  const taken = new Set(["hb:subclass:oath-of-devotion-copy", "srd:subclass:oath-of-devotion"]);
+  const copy = duplicatePage(source, { draftId: "d9", sourceKey: "vault:hb#hb", sourcebook: "hb", taken, now: 1 });
+
+  it("names the copy and gives every section a new id in the sourcebook's namespace, not in taken", () => {
+    expect(copy.root.element).toMatchObject({ id: "hb:subclass:oath-of-devotion-copy-2", name: "Oath of Devotion - Copy", source: "hb", text: "Purity." });
+    expect(copy.children.map((c) => [c.element.id, c.element.name, c.element.source])).toEqual([
+      ["hb:oath-of-devotion-copy-2:oath-spells", "Oath Spells", "hb"],
+      ["hb:oath-of-devotion-copy-2:aura-of-devotion", "Aura of Devotion", "hb"],
+    ]);
+    for (const s of [copy.root, ...copy.children]) expect(taken.has(s.element.id)).toBe(false);
+    expect(copy.target).toEqual({ type: "source", sourceKey: "vault:hb#hb" });
+  });
+
+  it("points the root's grants at the copies, in both forms, and leaves an unowned grant alone", () => {
+    expect(copy.root.element.levels).toEqual({
+      "3": { grants: ["hb:oath-of-devotion-copy-2:oath-spells", "srd:spell:shield"] },
+      "7": { grants: [{ id: "hb:oath-of-devotion-copy-2:aura-of-devotion" }] },
+    });
+    expect(devotion.levels?.["3"].grants?.[0]).toBe("srd:oath-of-devotion:oath-spells");
+  });
+
+  it("is new throughout: no baselines or files, every lens Text, all written to one file", () => {
+    for (const s of [copy.root, ...copy.children]) {
+      expect(s.baseline).toBeUndefined();
+      expect(s.file).toBeUndefined();
+      expect(s.lens).toBe("text");
+    }
+    expect(isDirty(copy)).toBe(true);
+    expect(new Set(planWrites(copy).map((w) => w.file))).toEqual(new Set(["content/oath-of-devotion-copy-2.json"]));
+  });
+
+  it("still owns its children, and renaming the unsaved copy moves their ids", () => {
+    const renamed = setField(copy, copy.root.uid, "name", "Oath of Glory", new Set(), 2);
+    expect(renamed.root.element.id).toBe("hb:subclass:oath-of-glory");
+    expect(renamed.children.map((c) => c.element.id)).toEqual(["hb:oath-of-glory:oath-spells", "hb:oath-of-glory:aura-of-devotion"]);
+    expect(renamed.root.element.levels?.["7"].grants).toEqual([{ id: "hb:oath-of-glory:aura-of-devotion" }]);
+  });
+});
+
+describe("saving to a patch", () => {
+  const patchDraft = (): DraftPage => ({
+    ...load(subclass, [{ element: feature("hb:glass:aura", { text: "Old." }) }]),
+    target: { type: "patch" },
+  });
+  const below = new Map<string, Element>([
+    [subclass.id, subclass],
+    ["hb:glass:aura", feature("hb:glass:aura", { text: "Old." })],
+  ]);
+  const before = (id: string) => below.get(id);
+  const apply = (ops: ReturnType<typeof replaceOps>, id: string) =>
+    applyPatches(before, [{ id: "local:p", patch: { format: "dragonglass-patch", schemaVersion: 1, ops } as never }]).entities.get(id);
+
+  it("writes ops that turn what is below into the edited element, replacing the patch's old say about it", () => {
+    let page = patchDraft();
+    page = setField(page, page.children[0].uid, "text", "New.", new Set(), 1);
+    const existing = [
+      { op: "set" as const, id: "hb:glass:aura", path: "name", value: "Stale" },
+      { op: "set" as const, id: "srd:other", path: "name", value: "Kept" },
+    ];
+    const plan = planPatchSave(page, before);
+    expect(plan.error).toBeUndefined();
+    const ops = replaceOps(existing, plan.ids, plan.ops);
+    expect(ops[0]).toEqual(existing[1]);
+    expect(ops.slice(1).every((op) => op.id === "hb:glass:aura")).toBe(true);
+    expect(apply(ops, "hb:glass:aura")).toEqual(page.children[0].element);
+    expect(plan.written.map((w) => w.id)).toEqual(["hb:glass:aura"]);
+  });
+
+  it("drops a section edited back to what is below, and leaves unchanged sections' ops alone", () => {
+    let page = patchDraft();
+    page = { ...page, children: page.children.map((c) => ({ ...c, baseline: { ...c.element, text: "Patched." } })) };
+    const existing = [
+      { op: "set" as const, id: "hb:glass:aura", path: "text", value: "Patched." },
+      { op: "set" as const, id: subclass.id, path: "text", value: "Root." },
+    ];
+    const plan = planPatchSave(page, before);
+    expect(replaceOps(existing, plan.ids, plan.ops)).toEqual([existing[1]]);
+  });
+
+  it("finds a changed section whose element moved since the draft opened", () => {
+    let page = patchDraft();
+    page = setField(page, page.children[0].uid, "text", "New.", new Set(), 1);
+    expect(staleSections(page, before)).toEqual([]);
+    expect(staleSections(page, (id) => (id === "hb:glass:aura" ? feature(id, { text: "Moved." }) : before(id))).map((s) => s.element.id)).toEqual(["hb:glass:aura"]);
   });
 });

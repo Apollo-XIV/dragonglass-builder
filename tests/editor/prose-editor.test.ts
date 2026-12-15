@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { App } from "obsidian";
-import { createProseEditor, setForceFallback } from "../../src/obsidian/ui/editor-prototype/prose-editor";
+import { createProseEditor, setForceFallback } from "../../src/obsidian/ui/content-page/prose-editor";
 
 /** Just enough of a textarea and its container: the tests run in node, with no DOM. */
 class FakeElement {

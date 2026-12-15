@@ -119,8 +119,6 @@ export interface DragonglassSettings extends SourcesConfig {
    * for the Sources screen to say so; a location with no entry just doesn't.
    */
   locationDates?: Record<string, LocationDates>;
-  /** The content editor prototype's view and commands. Off by default, so alpha builds don't expose a throwaway view. */
-  experimentalContentEditor: boolean;
 }
 
 export interface LocationDates {
@@ -194,7 +192,6 @@ export const DEFAULT_SETTINGS: DragonglassSettings = {
     builderSections: [...BUILDER_RAIL_ORDER],
   },
   writeDebounceMs: 400,
-  experimentalContentEditor: false,
 };
 
 /**

@@ -1,10 +1,8 @@
 /**
- * PROTOTYPE: throwaway, except the prose editor adapter.
- *
- * The content editor prototype's draft page: a root element and the children it owns, held as
- * plain JSON (docs/specs/content-editor-prototype-spec.md §4). Which children a root owns, the
- * levels it offers and how ids are derived are the root kind's template, read through
- * src/core/content/kind-template.ts. Every lens and every embedded editor is a view of this one
+ * A content page's draft: a root element and the children it owns, held as plain JSON
+ * (docs/specs/content-editor-prototype-spec.md §4, docs/specs/reader-editor-page-shell-spec.md).
+ * Which children a root owns, the levels it offers and how ids are derived are the root kind's
+ * template, read through src/core/content/kind-template.ts. Every lens and every embedded editor is a view of this one
  * structure, and every change to it is a function here, so the view only calls them.
  *
  * A section is addressed by its uid, not its id: an unsaved section's id follows its name, and a
@@ -24,7 +22,7 @@ import {
   type IdHolder,
   type SourceElement,
 } from "../content/kind-template";
-import { ROOT_KIND } from "./templates";
+import { DUPLICATE_SUFFIX, ROOT_KIND } from "./templates";
 
 export { grantId, type SourceElement };
 
@@ -43,19 +41,40 @@ export interface DraftSection {
   uid: string;
   /** A child with no id yet: the level it is to be granted at once it has one. */
   level?: number;
+  /** An unsaved id typed by hand: it no longer follows the name. */
+  idPinned?: boolean;
 }
 
-export interface DraftPage {
-  draftId: string;
-  /** The writable source it saves to. */
-  sourceKey: SourceKey;
-  /** The root: a subclass. */
+/** What a page draws: a root and the children it owns, read or edited. */
+export interface PageModel {
   root: DraftSection;
   /** Owned children, in creation order. */
   children: DraftSection[];
+}
+
+/**
+ * Where Save goes: a writable source, or a local patch, which is chosen at the first save when
+ * `path` is absent.
+ */
+export type DraftTarget = { type: "source"; sourceKey: SourceKey } | { type: "patch"; path?: string };
+
+export interface DraftPage extends PageModel {
+  draftId: string;
+  target: DraftTarget;
   /** Owned elements deleted since the last save. */
   removed: { id: string; file: string }[];
   updatedAt: number;
+}
+
+/** The source a page saves to, or undefined for a patch draft. */
+export function targetSource(page: Pick<DraftPage, "target">): SourceKey | undefined {
+  return page.target.type === "source" ? page.target.sourceKey : undefined;
+}
+
+/** A draft as plugin data holds it: one stored before drafts had a target is dropped. */
+export function isStoredDraft(value: unknown): value is DraftPage {
+  const page = value as Partial<DraftPage> | undefined;
+  return !!page && typeof page === "object" && !!page.target && typeof page.target === "object" && !!page.root;
 }
 
 // -- ids ---------------------------------------------------------------------
@@ -75,7 +94,7 @@ export function levelOf(root: Element, id: string): number | undefined {
 }
 
 /** A child's level: where the root grants it, or, with no id yet, where it will. */
-export function sectionLevel(page: DraftPage, section: DraftSection): number | undefined {
+export function sectionLevel(page: Pick<PageModel, "root">, section: DraftSection): number | undefined {
   return section.element.id ? levelOf(page.root.element, section.element.id) : section.level;
 }
 
@@ -177,13 +196,24 @@ export function newPage(input: NewPageInput): DraftPage {
     class: input.classId,
     text: "",
   };
-  return { draftId: input.draftId, sourceKey: input.sourceKey, root: { element, lens: "text", uid: "s0" }, children: [], removed: [], updatedAt: input.now };
+  return {
+    draftId: input.draftId,
+    target: { type: "source", sourceKey: input.sourceKey },
+    root: { element, lens: "text", uid: "s0" },
+    children: [],
+    removed: [],
+    updatedAt: input.now,
+  };
 }
 
-/** A page for a root read from its source's files, owning what its kind's `slots` say; each baseline is the JSON as read. */
+/**
+ * A page for a root, owning what its kind's `slots` say; each baseline is the JSON as read. A
+ * source draft reads its source's own files; a patch draft reads the elements as the vault
+ * resolves them.
+ */
 export function loadPage(input: {
   draftId: string;
-  sourceKey: SourceKey;
+  target: DraftTarget;
   root: SourceElement;
   candidates: readonly SourceElement[];
   slots: readonly ChildSlot[];
@@ -199,9 +229,52 @@ export function loadPage(input: {
   });
   return {
     draftId: input.draftId,
-    sourceKey: input.sourceKey,
+    target: input.target,
     root: section(input.root),
     children: ownedChildren(input.root.element, input.candidates, input.slots).children.map(section),
+    removed: [],
+    updatedAt: input.now,
+  };
+}
+
+/**
+ * A new page copying `source` into a writable source: the root and every child it owns, each
+ * with a new id in `sourcebook`'s namespace, made once, up front. The root is renamed
+ * `<name> - Copy` and its grants of its children point at the copies; anything else it grants
+ * keeps pointing at the original. Nothing has a baseline, so the whole page is new.
+ */
+export function duplicatePage(
+  source: PageModel,
+  input: { draftId: string; sourceKey: SourceKey; sourcebook: string; taken: ReadonlySet<string>; now: number },
+): DraftPage {
+  const claimed = new Set(input.taken);
+  const claim = (id: string | undefined, what: string): string => {
+    if (!id) throw new Error(`${what} has no name to make an id from`);
+    claimed.add(id);
+    return id;
+  };
+  const original = source.root.element;
+  const name = `${original.name}${DUPLICATE_SUFFIX}`;
+  const rootId = claim(deriveId({ source: input.sourcebook, kind: original.kind, name }, claimed), "the page");
+  const ids = new Map<string, string>([[original.id, rootId]]);
+  for (const c of source.children)
+    ids.set(c.element.id, claim(deriveId({ source: input.sourcebook, name: c.element.name, parentId: rootId }, claimed), c.element.id));
+
+  const mapped = (g: Grant): Grant => {
+    const to = ids.get(grantId(g));
+    return to === undefined ? g : typeof g === "string" ? to : { ...g, id: to };
+  };
+  const root: Element = structuredClone({ ...original, id: rootId, name, source: input.sourcebook });
+  if (root.grants) root.grants = root.grants.map(mapped);
+  for (const [level, entry] of Object.entries(root.levels ?? {})) if (entry?.grants) root.levels![level] = { ...entry, grants: entry.grants.map(mapped) };
+
+  let n = 0;
+  const section = (element: Element): DraftSection => ({ element, lens: "text", uid: `s${n++}` });
+  return {
+    draftId: input.draftId,
+    target: { type: "source", sourceKey: input.sourceKey },
+    root: section(root),
+    children: source.children.map((c) => section(structuredClone({ ...c.element, id: ids.get(c.element.id)!, source: input.sourcebook }))),
     removed: [],
     updatedAt: input.now,
   };
@@ -224,7 +297,7 @@ function nextUid(page: DraftPage): string {
 }
 
 /** The children in level order; ties keep creation order, and a child at no level goes last. */
-export function orderedChildren(page: DraftPage): DraftSection[] {
+export function orderedChildren(page: PageModel): DraftSection[] {
   const levelFor = (s: DraftSection) => sectionLevel(page, s) ?? Number.MAX_SAFE_INTEGER;
   return page.children.map((s, i) => ({ s, i })).sort((a, b) => levelFor(a.s) - levelFor(b.s) || a.i - b.i).map(({ s }) => s);
 }
@@ -245,7 +318,7 @@ export function sectionOf(page: DraftPage, uid: string): DraftSection | undefine
 }
 
 /** The section whose element has `id`. */
-export function sectionById(page: DraftPage, id: string): DraftSection | undefined {
+export function sectionById(page: PageModel, id: string): DraftSection | undefined {
   if (!id) return undefined;
   return page.root.element.id === id ? page.root : page.children.find((c) => c.element.id === id);
 }
@@ -289,38 +362,43 @@ export function setField(page: DraftPage, uid: string, field: "name" | "text", v
 
 /**
  * Replaces a section's whole element (the JSON lens). A kind change on a saved element is
- * refused. An id change is taken as given, a child's grant following it: confirming one on a
- * saved element is the editor's job, with `planIdChange`.
+ * refused, and so is an id change in a patch draft, which edits elements by id. Otherwise an id
+ * change is taken as given, a child's grant following it: confirming one on a saved element is
+ * the editor's job, with `planIdChange`. An unsaved section given an id by hand keeps it.
  */
 export function replaceElement(page: DraftPage, uid: string, element: Element, now: number): { page: DraftPage; error?: string } {
   const section = sectionOf(page, uid);
   if (!section) return { page };
   if (section.baseline && element.kind !== section.baseline.kind) return { page, error: "kind can't change after the first save" };
-  if (section === page.root) return { page: touched(page, now, { root: { ...section, element } }) };
-  const { root, child } = followId(page.root.element, { ...section, element }, section.element.id, element.id);
+  if (page.target.type === "patch" && element.id !== section.element.id) return { page, error: "id can't change in a patch: duplicate this page to give it new ids" };
+  const pinned = !section.baseline && (section.idPinned || element.id !== section.element.id) ? { idPinned: true } : {};
+  if (section === page.root) return { page: touched(page, now, { root: { ...section, ...pinned, element } }) };
+  const { root, child } = followId(page.root.element, { ...section, ...pinned, element }, section.element.id, element.id);
   return { page: touched(page, now, { root: { ...page.root, element: root }, children: page.children.map((c) => (c === section ? child : c)) }) };
 }
 
 /**
  * An id is fixed at the first save, and follows the name until then: an unsaved section's id is
  * worked out from its name again, and an unsaved root's new owner segment reaches its unsaved
- * children's ids. `taken` is the content's ids, which the page's own are not checked against.
+ * children's ids. An id typed by hand (`idPinned`) is kept, its children still following it.
+ * `taken` is the content's ids, which the page's own are not checked against.
  */
 export function rederiveIds(page: DraftPage, taken: ReadonlySet<string>): DraftPage {
   const mine = pageIds(page);
   const others = new Set([...taken].filter((id) => !mine.has(id)));
   const claim = (id: string | undefined) => (id && others.add(id), id ?? "");
 
+  const fixed = (s: DraftSection) => !!s.baseline || !!s.idPinned;
   let root = page.root;
-  if (!root.baseline) {
+  if (!fixed(root)) {
     const { source, kind, name } = root.element;
     root = { ...root, element: { ...root.element, id: claim(deriveId({ source, kind, name }, others)) } };
   } else others.add(root.element.id);
-  for (const c of page.children) if (c.baseline) others.add(c.element.id);
+  for (const c of page.children) if (fixed(c)) others.add(c.element.id);
 
   let rootElement = root.element;
   const children = page.children.map((c) => {
-    if (c.baseline) return c;
+    if (fixed(c)) return c;
     const id = rootElement.id ? claim(deriveId({ source: c.element.source, name: c.element.name, parentId: rootElement.id }, others)) : "";
     const moved = followId(rootElement, c, c.element.id, id);
     rootElement = moved.root;
@@ -336,12 +414,15 @@ export function rederiveIds(page: DraftPage, taken: ReadonlySet<string>): DraftP
  * or another section of the page, which is in the page's own source.
  */
 export function pageIdCollisions(page: DraftPage, holders: (id: string) => readonly IdHolder[], sourceName = ""): Map<string, IdCollision> {
-  const sections = [page.root, ...page.children];
   const out = new Map<string, IdCollision>();
+  // A patch draft's ids are the elements it patches: they can't change, so they can't collide.
+  const sourceKey = targetSource(page);
+  if (!sourceKey) return out;
+  const sections = [page.root, ...page.children];
   for (const s of sections) {
     const onPage = (id: string): IdHolder[] =>
-      sections.filter((o) => o !== s && o.element.id === id).map((o) => ({ sourceKey: page.sourceKey, sourceName, name: o.element.name }));
-    const found = findIdCollision(s.element.id, { sourceKey: page.sourceKey, baselineId: s.baseline?.id }, (id) => [...onPage(id), ...holders(id)]);
+      sections.filter((o) => o !== s && o.element.id === id).map((o) => ({ sourceKey, sourceName, name: o.element.name }));
+    const found = findIdCollision(s.element.id, { sourceKey, baselineId: s.baseline?.id }, (id) => [...onPage(id), ...holders(id)]);
     if (found) out.set(s.uid, found);
   }
   return out;
@@ -388,11 +469,11 @@ export function planWrites(page: DraftPage): PlannedWrite[] {
 }
 
 /** After a save: each written section's baseline is what was written, and the removals that went through are forgotten. */
-export function markSaved(page: DraftPage, written: readonly { id: string; element: Element; file: string }[], removedDone: readonly string[], now: number): DraftPage {
+export function markSaved(page: DraftPage, written: readonly { id: string; element: Element; file?: string }[], removedDone: readonly string[], now: number): DraftPage {
   const byId = new Map(written.map((w) => [w.id, w]));
   const settle = (s: DraftSection): DraftSection => {
     const w = byId.get(s.element.id);
-    return w ? { ...s, element: w.element, baseline: structuredClone(w.element), file: w.file } : s;
+    return w ? { ...s, element: w.element, baseline: structuredClone(w.element), ...(w.file ? { file: w.file } : {}) } : s;
   };
   return touched(page, now, {
     root: settle(page.root),

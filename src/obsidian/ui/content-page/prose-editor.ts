@@ -1,10 +1,7 @@
 /**
- * PROTOTYPE: throwaway, except the prose editor adapter.
- *
- * This file is the adapter, the one piece expected to outlive the prototype
- * (docs/specs/content-editor-prototype-spec.md §5). It embeds Obsidian's own live markdown
- * editor, which is not exported and has no official API, so every piece of that hackery lives
- * here behind `createProseEditor`. Nothing else in the plugin touches the internal editor class.
+ * The prose editor adapter (docs/specs/content-editor-prototype-spec.md §5). It embeds
+ * Obsidian's own live markdown editor, which is not exported and has no official API, so every
+ * piece of that hackery lives here behind `createProseEditor`. Nothing else in the plugin touches the internal editor class.
  *
  * Getting the editor class: derived from Fevol's "Embeddable CM Markdown Editor" gist
  * (https://gist.github.com/Fevol/caa478ce303e69eabede7b12b2323838), itself from mgmeyers'

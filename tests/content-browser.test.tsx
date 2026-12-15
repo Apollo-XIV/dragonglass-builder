@@ -18,7 +18,8 @@ import { loadSourceFromDisk } from "../src/node/load-source";
 import { ContentBrowser } from "../src/obsidian/ui/browser/ContentBrowser";
 import { PluginContext } from "../src/obsidian/ui/context";
 import { barTarget, rowDetail, clearFilters, firstPage, hasFilters, kindRows, landing, nextPage, resultsModel, resultsQuery, search } from "../src/obsidian/ui/browser/model";
-import { readingOf, type Reading } from "../src/obsidian/ui/browser/reader";
+import { readPage } from "../src/core/browser/read-page";
+import { partChips } from "../src/obsidian/ui/content-page/Section";
 import { landingTiles, PlaceholderTile, tilesOf } from "../src/obsidian/ui/browser/Landing";
 import { BESTIARY_TILE } from "../src/core/content/browse-categories";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
@@ -177,25 +178,35 @@ describe("the landing", () => {
 });
 
 describe("the reader", () => {
-  it("reads an entity: name, kind and source, text and fluff, the facts its kind's template suggests, tags", () => {
-    const reading = readingOf(catalog, "hb:spell:aura-of-life");
-    expect(reading).toMatchObject({ type: "entity", patched: false, deleted: false });
-    const spec = (reading as Extract<Reading, { type: "entity" }>).spec;
-    expect(spec).toMatchObject({ title: "Aura of Life", subtitle: "Spell · Homebrew", text: "Life.", fluff: "A glow.", tags: ["healing"] });
-    expect(spec.facts).toEqual([
-      { label: "Spell level", value: "4" },
-      { label: "School", value: "abjuration" },
-      { label: "Concentration", value: "Yes" },
-    ]);
+  it("reads an entity as a page: the element as the vault has it, its source, and no children for a kind with no slots", () => {
+    const page = readPage(catalog, "hb:spell:aura-of-life")!;
+    expect(page).toMatchObject({ id: "hb:spell:aura-of-life", sourceName: "Homebrew", patched: false, deleted: false, children: [] });
+    expect(page.root.element).toMatchObject({ name: "Aura of Life", text: "Life.", fluff: "A glow." });
+    expect(page.root.lens).toBe("text");
   });
 
-  it("badges a patched element and banners a deleted one, read from its source", () => {
-    expect(readingOf(catalog, "hb:species:elf")).toMatchObject({ type: "entity", patched: true, deleted: false, spec: { title: "Elf (fixed)" } });
-    expect(readingOf(catalog, "hb:species:dwarf")).toMatchObject({ type: "entity", patched: false, deleted: true, spec: { title: "Dwarf" } });
+  it("marks a patched element and reads a deleted one from its source", () => {
+    expect(readPage(catalog, "hb:species:elf")).toMatchObject({ patched: true, deleted: false, root: { element: { name: "Elf (fixed)" } } });
+    expect(readPage(catalog, "hb:species:dwarf")).toMatchObject({ patched: false, deleted: true, root: { element: { name: "Dwarf" } } });
   });
 
-  it("says when an id is no longer there", () => {
-    expect(readingOf(catalog, "hb:nothing")).toEqual({ type: "missing", id: "hb:nothing" });
+  it("is undefined when an id is no longer there", () => {
+    expect(readPage(catalog, "hb:nothing")).toBeUndefined();
+  });
+
+  it("owns what the root grants in its own source, of a slot's kind, in level order; other grants stay grants", () => {
+    const own = [
+      { id: "hb:subclass:devotion", kind: "subclass", name: "Devotion", source: "hb", class: "hb:class:bard", levels: { "7": { grants: ["hb:devotion:aura"] }, "3": { grants: ["hb:devotion:oath", "hb:spell:sacred-aura", "x:devotion:theirs"] } } },
+      { id: "hb:devotion:oath", kind: "subclass-feature", name: "Oath", source: "hb", resources: [{ id: "uses", name: "Uses", max: "1", recharge: [{ on: "long-rest", amount: "all" }] }] },
+      { id: "hb:devotion:aura", kind: "subclass-feature", name: "Aura", source: "hb" },
+      { id: "x:devotion:theirs", kind: "subclass-feature", name: "Theirs", source: "x" },
+      { id: "hb:spell:sacred-aura", kind: "spell", name: "Sacred Aura", source: "hb" },
+    ];
+    const ownSource = bundleToLoadedSource({ key: KEY, manifest, files: [{ path: "content/a.json", text: JSON.stringify(own) }], patches: [] });
+    const page = readPage(catalogOf(ContentIndex.build([ownSource, CORE])), "hb:subclass:devotion")!;
+    expect(page.children.map((c) => c.element.id)).toEqual(["hb:devotion:oath", "hb:devotion:aura"]);
+    expect(partChips(page.root.element)).toEqual(["4 grants"]);
+    expect(partChips(page.children[0].element)).toEqual(["1 resource"]);
   });
 });
 
@@ -323,8 +334,12 @@ describe("rendered", () => {
   it("shows the selection in the docked reader, and marks its row", () => {
     const html = render([{ type: "landing" }, { type: "results", target: { category: "species" }, text: "", selected: "hb:species:elf" }]);
     expect(html).toMatch(/is-selected"[^>]*data-id="hb:species:elf"/);
-    expect(html).toContain('class="dg-browser-reader-title">Elf (fixed)');
-    expect(html).toContain("Species · Homebrew");
+    expect(html).toMatch(/<h2 class="dg-editor-title">Elf \(fixed\)<\/h2>/);
+    expect(html).toMatch(/dg-editor-meta"><span>Homebrew<\/span><span class="dg-browser-badge">Patched/);
+    // Read mode: no inputs, and the header carries Open in new tab and Edit.
+    expect(html).not.toContain("<input class=\"dg-editor-title");
+    expect(html).toContain("Open in new tab");
+    expect(html).toMatch(/dg-pane-actions">.*Edit<\/span>/);
   });
 
   it("pages, filters and explains an empty list", () => {
@@ -352,7 +367,7 @@ describe("rendered", () => {
     const html = render([{ type: "landing" }, { type: "search", text: "bardic", selected: "hb:bard:bardic-inspiration" }]);
     expect(html).toContain("Bard · Lv 1 · HB");
     expect(html).toMatch(/is-selected"[^>]*data-id="hb:bard:bardic-inspiration"/);
-    expect(html).toContain('class="dg-browser-reader-title">Bardic Inspiration');
+    expect(html).toContain('class="dg-editor-title">Bardic Inspiration');
   });
 
   it("reads a deleted element under its banner, and one that is gone", () => {

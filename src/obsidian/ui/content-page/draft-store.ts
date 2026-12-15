@@ -1,6 +1,4 @@
 /**
- * PROTOTYPE: throwaway, except the prose editor adapter.
- *
  * The page being edited, held where the view and React can both reach it, and kept in plugin
  * data under `editorDrafts` (spec §4, Persistence): written 500 ms after the last change and
  * flushed when the view closes.
@@ -55,8 +53,15 @@ export class DraftSession {
     return isDirty(this.page);
   }
 
+  /** Forgets the draft, saved or not: Discard draft. Nothing it says changes afterwards. */
+  discard(): void {
+    this.closed = true;
+    this.host.delete(this.page.draftId);
+  }
+
   /** On close: a dirty draft is kept, written now; a clean one is forgotten unless `keep` (the dev reload). */
   async close(keep = false): Promise<void> {
+    if (this.closed) return;
     this.closed = true;
     if (this.dirty || keep) await this.host.flush();
     else {

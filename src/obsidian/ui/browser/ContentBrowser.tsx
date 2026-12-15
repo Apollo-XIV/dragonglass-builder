@@ -6,7 +6,8 @@
  * The layout comes from `useLayoutMode`, which measures the view's own width, so a narrow tab
  * on a desktop gets the phone's. The reader reuses the builder's sheet system: on a desktop
  * the docked host's base pane in the sheet and builder's own side panel beside the list
- * (resized, tucked away and remembered the same way), on a phone a bottom sheet from `useSheet`.
+ * (resized, tucked away and remembered the same way), its header carrying Open in new tab and
+ * Edit; on a phone a bottom sheet from `useSheet`.
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
@@ -21,7 +22,7 @@ import { KindsList } from "./KindsList";
 import { tint, type TileTarget } from "./Landing";
 import { barTarget, landing } from "./model";
 import { BrowserNavContext, useVaultCatalog, type BrowserNav } from "./parts";
-import { ReaderPane, ReaderSheet } from "./reader";
+import { ReaderActions, ReaderPane, ReaderSheet } from "./reader";
 import { Results } from "./Results";
 import { Search } from "./Search";
 import { ShutterHeader } from "./ShutterHeader";
@@ -136,7 +137,16 @@ function Browser({
         <ShutterHeader route={route} model={model} bar={bar} autoFocus={autoFocus && mode === "desktop"} openContentManagement={openContentManagement} onPick={onPick} />
         <div className="dg-browser-main">
           {mode === "desktop" && reads ? (
-            <SidePanel id="browser-reader" className="dg-browser-split" label="Reader" icon="book-open" mainMin={BROWSER_MAIN_MIN} defaultWidth={380} main={list}>
+            <SidePanel
+              id="browser-reader"
+              className="dg-browser-split"
+              label="Reader"
+              icon="book-open"
+              mainMin={BROWSER_MAIN_MIN}
+              defaultWidth={380}
+              actions={<ReaderActions catalog={catalog} selected={selected} className="dg-pane-collapse" />}
+              main={list}
+            >
               <ExpandOnSelect selected={selected} />
               <SheetDock base={<ReaderPane catalog={catalog} selected={selected} />} />
             </SidePanel>

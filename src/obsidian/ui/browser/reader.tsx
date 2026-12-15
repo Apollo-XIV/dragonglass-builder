@@ -1,112 +1,55 @@
 /**
- * The content browser's reader (docs/specs/content-browser-landing-spec.md): what a selected
- * row shows, through the builder's own `DetailSpec` and `DetailBody`, so a spell reads the way
- * it does in the builder. On a desktop it is the dock's base pane beside the list; on a phone
- * a bottom sheet from the same `useSheet`.
+ * The content browser's reader (docs/specs/content-browser-landing-spec.md, and
+ * docs/specs/reader-editor-page-shell-spec.md): the selected row's whole page, in read mode,
+ * drawn by the same `ContentPage` a tab draws. On a desktop it is the dock's base pane beside the
+ * list, its header carrying Open in new tab and Edit (`ReaderActions`); on a phone a bottom sheet
+ * from the same `useSheet`, with the two buttons in its title row.
  *
- * `readerFor` is the one place an entity becomes a reading, so the reader-editor can replace
- * the reading without touching the list.
+ * `readPage` is the one place an entity becomes a page, so nothing here knows what one holds.
  */
 
 import { useEffect, useRef, type ReactNode } from "react";
-import type { Catalog, EntityView } from "../../../core/content/catalog";
-import { suggestedFields } from "../../../core/content/kind-template";
-import type { Fact } from "../../../core/content/facts";
-import type { KindElement } from "../../../core/types";
-import { Icon, Markdown } from "../components";
-import { DetailBody, type DetailSpec } from "../builder/detail";
+import { readPage } from "../../../core/browser/read-page";
+import type { Catalog } from "../../../core/content/catalog";
+import { ContentPage, useLensState } from "../content-page/ContentPage";
+import { showEditMenu } from "../content-page/edit-menu";
+import { openContentPage } from "../content-page/open-page";
+import { Icon } from "../components";
+import { usePlugin } from "../context";
 import { useSheet } from "../narrow/sheet";
-
-export type Reading =
-  | { type: "missing"; id: string }
-  | { type: "entity"; id: string; spec: DetailSpec; patched: boolean; deleted: boolean };
-
-/** What the reader shows for an id: the entity as the scope has it, or the source's own element under a banner when a patch deleted it. */
-export function readerFor(view: EntityView | undefined, id: string, kindDef: (kind: string) => KindElement | undefined, nameOf: (id: string) => string | undefined): Reading {
-  const element = view?.element ?? view?.unpatched;
-  if (!view || !element) return { type: "missing", id };
-  const source = view.origin?.sourceName ?? view.suppliers[0]?.name;
-  const record = element as unknown as Record<string, unknown>;
-  const facts: Fact[] = [];
-  for (const field of suggestedFields(kindDef(element.kind))) {
-    // Tags are listed after the text, and anything that isn't a plain value is the editor's business.
-    if (field.type === "tags" || field.key === "tags") continue;
-    const value = record[field.key];
-    if (value === undefined || value === null || value === "") continue;
-    if (field.type === "boolean" || typeof value === "boolean") facts.push({ label: field.label, value: value ? "Yes" : "No" });
-    else if (field.type === "ref" && typeof value === "string") facts.push({ label: field.label, value: nameOf(value) ?? value });
-    else if (typeof value === "string" || typeof value === "number") facts.push({ label: field.label, value: String(value) });
-  }
-  return {
-    type: "entity",
-    id,
-    patched: view.patched && !view.deleted,
-    deleted: view.deleted,
-    spec: {
-      title: element.name,
-      subtitle: [view.kindLabel, source].filter(Boolean).join(" · "),
-      ...(element.text ? { text: element.text } : {}),
-      ...(element.fluff ? { fluff: element.fluff } : {}),
-      ...(facts.length ? { facts } : {}),
-      ...(element.tags?.length ? { tags: element.tags } : {}),
-    },
-  };
-}
-
-export function readingOf(catalog: Catalog, id: string): Reading {
-  const kinds = catalog.kinds("vault");
-  return readerFor(
-    catalog.entity(id, "vault"),
-    id,
-    (kind) => kinds.find((d) => d.key === kind),
-    (ref) => catalog.entity(ref, "vault")?.element?.name,
-  );
-}
-
-/**
- * Text first, then fluff, as the spec orders a reading. `DetailBody` puts fluff first for the
- * builder, so the browser draws its own two halves around it rather than changing it.
- */
-function ReadingBody({ reading }: { reading: Extract<Reading, { type: "entity" }> }): ReactNode {
-  const { fluff, ...rest } = reading.spec;
-  return (
-    <>
-      {reading.deleted ? <div className="dg-browser-banner">Deleted by a patch. This is the element as its source has it.</div> : null}
-      <DetailBody spec={rest} />
-      {fluff ? <Markdown source={fluff} className="dg-fluff" /> : null}
-      {reading.spec.tags?.length ? (
-        <div className="dg-browser-tags">
-          {reading.spec.tags.map((tag) => (
-            <span key={tag} className="dg-browser-tag">
-              {tag}
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </>
-  );
-}
 
 function Missing(): ReactNode {
   return <p className="dg-browser-muted">This element is no longer available.</p>;
 }
 
-/** The reader's head: the name, the kind and source, and the Patched badge. */
-function ReaderHead({ reading, onClose }: { reading: Reading; onClose?: () => void }): ReactNode {
+/** The page for `id`, its lenses held here so they reset with the selection (the caller keys it). */
+function ReaderPage({ catalog, id }: { catalog: Catalog; id: string }): ReactNode {
+  const { plugin } = usePlugin();
+  const lens = useLensState();
+  const page = readPage(catalog, id);
+  return page ? <ContentPage mode="read" page={page} lens={lens} index={plugin.vaultIndex} /> : <Missing />;
+}
+
+/**
+ * Open in new tab, then Edit: for the side panel's header and the phone sheet's title row.
+ * Nothing while there is no selection or it is gone.
+ */
+export function ReaderActions({ catalog, selected, className }: { catalog: Catalog; selected: string | undefined; className: string }): ReactNode {
+  const { plugin } = usePlugin();
+  const edit = useRef<HTMLButtonElement>(null);
+  const entity = selected ? catalog.entity(selected, "vault") : undefined;
+  if (!selected || !entity) return null;
   return (
-    <header className="dg-browser-reader-head">
-      <div className="dg-browser-reader-titles">
-        <h3 className="dg-browser-reader-title">{reading.type === "entity" ? reading.spec.title : reading.id}</h3>
-        {reading.type === "entity" && reading.spec.subtitle ? <p className="dg-browser-reader-subtitle">{reading.spec.subtitle}</p> : null}
-      </div>
-      {reading.type === "entity" && reading.patched ? <span className="dg-browser-badge">Patched</span> : null}
-      {onClose ? (
-        <button className="dg-browser-icon-button" onClick={onClose}>
-          <Icon name="x" />
-          <span className="dg-sr-only">Close</span>
-        </button>
-      ) : null}
-    </header>
+    <>
+      <button type="button" className={className} onClick={() => void openContentPage(plugin, selected)}>
+        <Icon name="square-arrow-out-up-right" />
+        <span className="dg-sr-only">Open in new tab</span>
+      </button>
+      <button type="button" className={className} ref={edit} onClick={() => edit.current && void showEditMenu(plugin, selected, edit.current)}>
+        <Icon name="pencil" />
+        <span className="dg-sr-only">Edit</span>
+      </button>
+    </>
   );
 }
 
@@ -119,11 +62,9 @@ export function ReaderPane({ catalog, selected }: { catalog: Catalog; selected: 
         <p>Select an entry to read it here.</p>
       </div>
     );
-  const reading = readingOf(catalog, selected);
   return (
-    <div className="dg-browser-reader" key={selected}>
-      <ReaderHead reading={reading} />
-      <div className="dg-browser-reader-body">{reading.type === "entity" ? <ReadingBody reading={reading} /> : <Missing />}</div>
+    <div className="dg-browser-reader">
+      <ReaderPage key={selected} catalog={catalog} id={selected} />
     </div>
   );
 }
@@ -156,15 +97,18 @@ export function ReaderSheet({ catalog, selected, onClose }: { catalog: Catalog; 
     sheet.open({
       title: latest.current.entity(id, "vault")?.element?.name ?? id,
       headless: true,
-      body: () => {
-        const reading = readingOf(latest.current, id);
-        return (
-          <>
-            <ReaderHead reading={reading} onClose={dismiss} />
-            {reading.type === "entity" ? <ReadingBody reading={reading} /> : <Missing />}
-          </>
-        );
-      },
+      body: () => (
+        <>
+          <div className="dg-browser-reader-tools">
+            <ReaderActions catalog={latest.current} selected={id} className="dg-browser-icon-button" />
+            <button className="dg-browser-icon-button" onClick={dismiss}>
+              <Icon name="x" />
+              <span className="dg-sr-only">Close</span>
+            </button>
+          </div>
+          <ReaderPage key={id} catalog={latest.current} id={id} />
+        </>
+      ),
       onClose: () => {
         if (!leaving.current && current.current === id) close.current();
       },

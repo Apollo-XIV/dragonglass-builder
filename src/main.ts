@@ -55,9 +55,9 @@ import { DRAGONGLASS_VIEW, DragonglassFileView } from "./obsidian/view";
 import type { Draft, DraftStore } from "./obsidian/ui/builder/drafts";
 import { NewCharacterModal } from "./obsidian/modals/new-character";
 import { booksInScope } from "./obsidian/ui/content-management/sourcebooks";
-import type { DraftPage } from "./core/editor/draft";
-import type { EditorDraftHost } from "./obsidian/ui/editor-prototype/draft-store";
-import { registerContentEditorView, setContentEditorCommands } from "./obsidian/ui/editor-prototype/ContentEditorView";
+import { isStoredDraft, type DraftPage } from "./core/editor/draft";
+import type { EditorDraftHost } from "./obsidian/ui/content-page/draft-store";
+import { registerContentPageView } from "./obsidian/ui/content-page/ContentPageView";
 import { registerContentBrowser } from "./obsidian/ui/browser/ContentBrowserView";
 import { openContentBrowser } from "./obsidian/ui/browser/open-content-browser";
 
@@ -86,7 +86,7 @@ export default class DragonglassPlugin extends Plugin {
     },
   };
 
-  /** The content editor prototype's drafts, by draft id: plugin data, like the builder's. */
+  /** Content page drafts, by draft id: plugin data, like the builder's. */
   private editorDraftData: Record<string, DraftPage> = {};
   private editorDraftTimer = 0;
 
@@ -166,8 +166,7 @@ export default class DragonglassPlugin extends Plugin {
     this.registerView(EXPORT_VIEW, (leaf) => new ExportFileView(leaf));
     this.registerExtensions([EXPORT_EXTENSION], EXPORT_VIEW);
 
-    registerContentEditorView(this);
-    setContentEditorCommands(this, this.settings.experimentalContentEditor);
+    registerContentPageView(this);
 
     registerContentBrowser(this);
     this.addRibbonIcon("library", "Open content browser", () => openContentBrowser(this.app, {}));
@@ -547,7 +546,8 @@ export default class DragonglassPlugin extends Plugin {
       | (Partial<DragonglassSettings> & { drafts?: Record<string, Draft>; editorDrafts?: Record<string, DraftPage> })
       | null;
     this.drafts = stored?.drafts ?? {};
-    this.editorDraftData = stored?.editorDrafts ?? {};
+    // A draft stored before drafts had a target (the prototype's) is dropped.
+    this.editorDraftData = Object.fromEntries(Object.entries(stored?.editorDrafts ?? {}).filter(([, page]) => isStoredDraft(page)));
     const { drafts, editorDrafts, ...settings } = stored ?? {};
     void drafts;
     void editorDrafts;
@@ -650,13 +650,6 @@ export default class DragonglassPlugin extends Plugin {
     this.sources.invalidate(target ? locationKey(target.location) : key);
     this.scopes.clear();
     await this.reloadContent();
-  }
-
-  /** The "Experimental content editor" setting: its commands come and go with it. */
-  async setExperimentalContentEditor(on: boolean): Promise<void> {
-    this.settings.experimentalContentEditor = on;
-    setContentEditorCommands(this, on);
-    await this.persist();
   }
 
   /** Drops every cached index and re-reads every location, so the next resolve picks up new content. */

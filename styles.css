@@ -1758,6 +1758,7 @@
 .dg-spell-level .dg-sr-only,
 .dg-currency .dg-sr-only,
 .dg-editor-view .dg-sr-only,
+.dg-content-page .dg-sr-only,
 .dg-browser-view .dg-sr-only {
   position: absolute;
   width: 1px;
@@ -14023,17 +14024,19 @@ body.dg-pane-resizing * {
   padding: 0;
 }
 
-/* -- Content editor prototype (PROTOTYPE: throwaway) ---------------------------------
-   docs/specs/content-editor-prototype-spec.md. One column as wide as the reading view; no
-   cards, borders or dividers between sections, only the kind label and a gap. */
+/* -- Content page ---------------------------------------------------------------------
+   The reader/editor page shell spec, from docs/specs/content-editor-prototype-spec.md. One
+   column as wide as the reading view; no cards, borders or dividers between sections, only the
+   kind label and a gap. The same sections read in the browser's dock and sheet and in a tab, and
+   edit only in a tab (`.dg-editor-view`), so they are styled under `.dg-content-page`. */
 
 .dg-editor-view {
   padding: var(--size-4-8) var(--file-margins, var(--size-4-8));
 }
-.dg-editor-view.is-compact {
+.dg-editor-view:has([data-layout="narrow"]) {
   padding: var(--size-4-4) var(--size-4-4) var(--size-4-12);
 }
-.dg-editor-page {
+.dg-content-page {
   max-width: var(--file-line-width);
   margin: 0 auto;
   display: flex;
@@ -14081,7 +14084,7 @@ body.dg-pane-resizing * {
   align-items: center;
   gap: var(--size-4-3);
 }
-.dg-editor-view input.dg-editor-title {
+.dg-content-page input.dg-editor-title {
   flex: 1;
   min-width: 0;
   border: none;
@@ -14095,7 +14098,7 @@ body.dg-pane-resizing * {
   color: var(--h1-color, var(--text-normal));
   font-family: var(--h1-font, inherit);
 }
-.dg-editor-view input.dg-editor-title:focus {
+.dg-content-page input.dg-editor-title:focus {
   box-shadow: none;
 }
 .dg-editor-lenses {
@@ -14105,7 +14108,7 @@ body.dg-pane-resizing * {
   border-radius: var(--radius-m);
   background: var(--background-modifier-hover);
 }
-.dg-editor-view .dg-editor-lens {
+.dg-content-page .dg-editor-lens {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -14117,7 +14120,7 @@ body.dg-pane-resizing * {
   box-shadow: none;
   color: var(--text-muted);
 }
-.dg-editor-view .dg-editor-lens.is-active {
+.dg-content-page .dg-editor-lens.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
@@ -14162,8 +14165,8 @@ body.dg-pane-resizing * {
 .dg-editor-prose .cm-placeholder {
   color: var(--text-faint);
 }
-.dg-editor-view textarea.dg-editor-prose-fallback,
-.dg-editor-view textarea.dg-editor-json-area {
+.dg-content-page textarea.dg-editor-prose-fallback,
+.dg-content-page textarea.dg-editor-json-area {
   width: 100%;
   resize: none;
   overflow: hidden;
@@ -14175,7 +14178,7 @@ body.dg-pane-resizing * {
   font-size: var(--font-text-size);
   line-height: var(--line-height-normal);
 }
-.dg-editor-view textarea.dg-editor-json-area {
+.dg-content-page textarea.dg-editor-json-area {
   font-family: var(--font-monospace);
   font-size: var(--font-ui-small);
   padding: var(--size-4-2);
@@ -14220,7 +14223,7 @@ body.dg-pane-resizing * {
 }
 
 /* The Mechanics bar: under the prose, muted, opening in place. */
-.dg-editor-view .dg-editor-mechanics-bar {
+.dg-content-page .dg-editor-mechanics-bar {
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
@@ -14297,7 +14300,7 @@ body.dg-pane-resizing * {
   flex-wrap: wrap;
   gap: var(--size-4-2);
 }
-.dg-editor-view .dg-editor-add-button {
+.dg-content-page .dg-editor-add-button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -14309,7 +14312,7 @@ body.dg-pane-resizing * {
   font-size: var(--font-ui-small);
   cursor: pointer;
 }
-.dg-editor-view .dg-editor-delete {
+.dg-content-page .dg-editor-delete {
   align-self: flex-start;
 }
 .dg-editor-gone {
@@ -14319,21 +14322,88 @@ body.dg-pane-resizing * {
   color: var(--text-muted);
 }
 
-/* A phone: 44 px touch targets on the toggle, the bar, the chip and the add buttons. */
-.dg-editor-view.is-compact .dg-editor-lens,
-.dg-editor-view.is-compact .dg-editor-mechanics-bar,
-.dg-editor-view.is-compact .dg-editor-add-button {
+/* Narrow (a phone, or a narrow pane): 44 px touch targets on the toggle, the bar, the chip and the add buttons. */
+[data-layout="narrow"] .dg-content-page .dg-editor-lens,
+[data-layout="narrow"] .dg-content-page .dg-editor-mechanics-bar,
+[data-layout="narrow"] .dg-content-page .dg-editor-add-button {
   min-height: 44px;
 }
-.dg-editor-view.is-compact .dg-editor-lens {
+[data-layout="narrow"] .dg-content-page .dg-editor-lens {
   width: 44px;
 }
-.dg-editor-view.is-compact .dg-editor-level-chip {
+[data-layout="narrow"] .dg-content-page .dg-editor-level-chip {
   min-height: 44px;
   padding: 0 var(--size-4-3);
 }
-.dg-editor-view.is-compact input.dg-editor-title {
+[data-layout="narrow"] .dg-content-page .dg-editor-title {
   font-size: var(--h2-size);
+}
+
+/* Read mode: the title is a heading, the JSON a block, and the root says where it comes from. */
+.dg-content-page h2.dg-editor-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--h1-size);
+  font-weight: var(--h1-weight, 700);
+  line-height: var(--h1-line-height, 1.2);
+  color: var(--h1-color, var(--text-normal));
+  font-family: var(--h1-font, inherit);
+  overflow-wrap: anywhere;
+}
+.dg-editor-level-chip.is-static {
+  cursor: default;
+}
+.dg-editor-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: calc(-1 * var(--size-4-1));
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.dg-editor-json-read {
+  margin: 0;
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.dg-content-page .dg-fluff {
+  color: var(--text-muted);
+  font-style: italic;
+}
+/* What a closed foldout carries: "2 grants", "1 resource". */
+.dg-editor-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+.dg-editor-chip {
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+/* Edit mode: where Save goes, one slim line above the root. */
+.dg-editor-destination {
+  margin-bottom: calc(-1 * var(--size-4-2));
+  font-size: var(--font-ui-small);
+  color: var(--text-faint);
+}
+.prompt .suggestion-item.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dg-picker-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
 }
 
 /* -- Content browser ------------------------------------------------------------------
@@ -15115,32 +15185,20 @@ body.dg-pane-resizing * {
   width: 28px;
   height: 28px;
 }
-.dg-browser-reader-head {
+/* The phone sheet's title row: Open in new tab, Edit and Close, over the page. */
+.dg-browser-reader-tools {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: var(--size-4-1);
+  margin: -8px -10px var(--size-4-2) 0;
 }
-.dg-browser-reader-titles {
-  flex: 1;
-  min-width: 0;
+/* Beside a list, the page reads at the panel's own scale. */
+.dg-browser-root .dg-content-page {
+  gap: 20px;
 }
-.dg-browser-root .dg-browser-reader-title {
-  margin: 0;
+.dg-browser-root .dg-content-page h2.dg-editor-title {
   font-size: 20px;
   line-height: 26px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.dg-browser-reader-subtitle {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-.dg-bottom-sheet .dg-browser-reader-head {
-  margin-bottom: var(--size-4-3);
-}
-.dg-bottom-sheet .dg-browser-reader-head .dg-browser-icon-button {
-  margin: -8px -10px 0 0;
 }
 .dg-browser-banner {
   padding: var(--size-4-2) var(--size-4-3);
