@@ -14036,8 +14036,12 @@ body.dg-pane-resizing * {
 .dg-editor-view:has([data-layout="narrow"]) {
   padding: var(--size-4-4) var(--size-4-4) var(--size-4-12);
 }
+/* As wide as it is given, up to a little more than a page's reading width. The width is explicit:
+   in a flex column (the browser's reader) auto margins would otherwise shrink it to its content. */
 .dg-content-page {
-  max-width: var(--file-line-width);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--file-line-width, 700px) + 8rem);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
