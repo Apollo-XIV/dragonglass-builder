@@ -120,15 +120,23 @@ export interface IdCollision {
 
 /**
  * Whether `id` is taken by something other than the element being edited, which is in `sourceKey`
- * and was saved as `baselineId`. The same source blocks; another loaded source only warns.
+ * and was saved as `baselineId`. The same source blocks; another loaded source only warns. A new
+ * element in a patch (`patch`, no source of its own) is blocked by any holder, since a `put` over
+ * an id that exists would be stale from its first save.
  */
 export function findIdCollision(
   id: string,
-  self: { sourceKey: SourceKey; baselineId?: string },
+  self: { sourceKey?: SourceKey; baselineId?: string; patch?: boolean },
   holders: (id: string) => readonly IdHolder[],
 ): IdCollision | undefined {
   if (!id || id === self.baselineId) return undefined;
   const all = holders(id);
+  if (self.patch) {
+    const any = all[0];
+    return any
+      ? { severity: "error", id, holder: any, message: `"${id}" is already ${any.name ? `${any.name}'s id` : "taken"} in ${any.sourceName}; a patch can't add an element under an id that exists` }
+      : undefined;
+  }
   const same = all.find((h) => h.sourceKey === self.sourceKey);
   if (same)
     return {

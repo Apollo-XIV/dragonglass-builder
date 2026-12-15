@@ -3345,7 +3345,8 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 .dg-rest,
 .dg-currency,
 .dg-shop-bar,
-.dg-browser-split {
+.dg-browser-split,
+.dg-content-page-split {
   /* One spacing scale. Every gap and padding in the layout is one of these. */
   --d-gap: var(--size-4-3);
   --d-gap-tight: var(--size-4-2);
@@ -14030,12 +14031,6 @@ body.dg-pane-resizing * {
    kind label and a gap. The same sections read in the browser's dock and sheet and in a tab, and
    edit only in a tab (`.dg-editor-view`), so they are styled under `.dg-content-page`. */
 
-.dg-editor-view {
-  padding: var(--size-4-8) var(--file-margins, var(--size-4-8));
-}
-.dg-editor-view:has([data-layout="narrow"]) {
-  padding: var(--size-4-4) var(--size-4-4) var(--size-4-12);
-}
 /* As wide as it is given, up to a little more than a page's reading width. The width is explicit:
    in a flex column (the browser's reader) auto margins would otherwise shrink it to its content. */
 .dg-content-page {
@@ -14403,6 +14398,676 @@ body.dg-pane-resizing * {
   color: var(--text-muted);
   white-space: nowrap;
 }
+
+/* -- The content page's tab frame ---------------------------------------------------------
+   The page scrolls in its own column, and on a desktop a side panel beside it holds the pickers,
+   forms and readings the foldout opens (docs/specs/mechanics-foldout-spec.md, "Editing"). */
+.workspace-leaf-content .view-content.dg-editor-view {
+  padding: 0;
+  overflow: hidden;
+}
+.dg-editor-mount,
+.dg-content-page-host {
+  height: 100%;
+}
+.dg-content-page-host {
+  display: flex;
+  flex-direction: column;
+}
+.dg-content-page-host > .dg-content-page-scroll,
+.dg-content-page-split {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.dg-content-page-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--size-4-8) var(--file-margins, var(--size-4-8));
+}
+.dg-content-page-host[data-layout="narrow"] .dg-content-page-scroll {
+  padding: var(--size-4-4) var(--size-4-4) var(--size-4-12);
+}
+.dg-content-page-split {
+  --d-gap: 0;
+}
+.dg-content-page-split > .dg-pane {
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
+/* -- The Mechanics foldout -----------------------------------------------------------------
+   The canvas "Mechanics foldout": rows of a 24 px icon column, a sentence, muted meta and an
+   italic `when`; a ladder of 44 px level badges and wrapping tokens. Read and edit draw the same
+   rows; edit mode adds a hover handle and ⋯ on a desktop. */
+.dg-mech {
+  display: flex;
+  flex-direction: column;
+}
+.dg-editor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dg-editor-chip .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.dg-mech-none {
+  color: var(--text-faint);
+}
+.dg-mech-group-head {
+  margin: var(--size-4-2) 0 0;
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.dg-mech-group-head:first-child {
+  margin-top: 0;
+}
+.dg-mech-rows {
+  display: flex;
+  flex-direction: column;
+}
+.dg-mech-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  padding: 5px var(--size-4-2);
+  margin: 0 calc(-1 * var(--size-4-2));
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  color: var(--text-normal);
+}
+.dg-mech-row.is-interactive {
+  cursor: pointer;
+}
+.dg-mech-row.is-interactive:hover,
+.dg-mech-row.is-interactive:focus-visible,
+.dg-mech-row.is-held {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-row.is-drop-target {
+  box-shadow: inset 0 2px 0 var(--interactive-accent);
+}
+.dg-mech-row.is-dragging {
+  opacity: 0.5;
+}
+.dg-mech-row-icon {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: 24px;
+  padding-top: 1px;
+  color: var(--text-muted);
+}
+.dg-mech-row-icon .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+.dg-mech-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dg-mech-row-text b,
+.dg-mech-reads-row b {
+  font-weight: var(--font-semibold);
+}
+.dg-mech-meta {
+  color: var(--text-muted);
+}
+.dg-mech-when {
+  font-style: italic;
+  color: var(--text-muted);
+}
+.dg-mech-unverified {
+  flex: none;
+  align-self: center;
+}
+.dg-mech-tag {
+  display: inline-block;
+  margin-left: var(--size-4-2);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  color: var(--text-accent);
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  line-height: 18px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.dg-mech-row-tools {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  margin: -3px -4px -3px 0;
+  opacity: 0;
+}
+[data-layout="desktop"] .dg-mech-row:hover > .dg-mech-row-tools,
+[data-layout="desktop"] .dg-mech-row:focus-within > .dg-mech-row-tools {
+  opacity: 1;
+}
+[data-layout="narrow"] .dg-mech-row-tools {
+  display: none;
+}
+.dg-mech-sub {
+  margin-left: 30px;
+}
+.dg-layout .dg-mech-icon-button,
+.dg-layout .dg-mech-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-layout .dg-mech-icon-button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.dg-layout .dg-mech-handle {
+  cursor: grab;
+  touch-action: none;
+}
+.dg-mech-icon-button .dg-icon svg,
+.dg-mech-handle .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* The ladder: a level badge in a 44 px column, then tokens that wrap. */
+.dg-mech-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dg-mech-level {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: start;
+  gap: var(--size-4-1);
+  padding: 3px 0;
+}
+.dg-mech-level-badge {
+  justify-self: start;
+  min-width: 26px;
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dg-mech-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.dg-mech-token,
+.dg-layout button.dg-mech-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  min-height: 24px;
+  padding: 1px 8px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary-alt, var(--background-primary));
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  white-space: normal;
+}
+.dg-layout button.dg-mech-token:hover,
+.dg-layout button.dg-mech-token.is-held {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-token .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--text-muted);
+}
+.dg-mech-token.is-feature .dg-mech-token-label {
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 3px;
+}
+.dg-mech-token .dg-mech-tag {
+  margin-left: 2px;
+}
+.dg-mech-token-warning {
+  display: inline-flex;
+  color: var(--text-warning, var(--color-orange));
+}
+.dg-mech-token-warning .dg-icon svg {
+  color: inherit;
+}
+.dg-layout .dg-mech-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  margin-top: var(--size-4-1);
+  border: 1px dashed var(--background-modifier-border-hover, var(--background-modifier-border));
+  border-radius: var(--radius-m);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-add:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+[data-layout="narrow"] .dg-mech-add,
+[data-layout="narrow"] button.dg-mech-token {
+  min-height: 44px;
+}
+[data-layout="narrow"] .dg-mech-row {
+  min-height: 44px;
+  align-items: center;
+}
+
+/* -- Add mechanic's picker, and a recipe's form ------------------------------------------- */
+.dg-mech-picker,
+.dg-mech-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding: var(--size-4-2) var(--size-4-1) var(--size-4-4);
+  font-size: var(--font-ui-small);
+}
+.dg-mech-picker {
+  gap: 2px;
+}
+.dg-mech-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding-bottom: var(--size-4-1);
+}
+.dg-mech-sheet-title {
+  flex: 1;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+[data-layout="narrow"] .dg-mech-sheet-head .dg-mech-icon-button {
+  width: 44px;
+  height: 44px;
+}
+.dg-mech-search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+}
+.dg-mech-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  font: inherit;
+  color: var(--text-normal);
+}
+.dg-mech-search-box input:focus {
+  box-shadow: none;
+}
+.dg-mech-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--size-4-2);
+}
+.dg-layout .dg-mech-recipe {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--size-4-3);
+  width: 100%;
+  height: auto;
+  padding: 6px var(--size-4-2);
+  border-radius: var(--radius-m);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-recipe:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-recipe-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.dg-mech-recipe-text {
+  display: flex;
+  flex-direction: column;
+  font-weight: var(--font-medium);
+}
+.dg-mech-recipe-text small {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-4-2);
+}
+.dg-layout .dg-mech-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 72px;
+  padding: 0 4px;
+  border-radius: var(--radius-l);
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  text-align: center;
+  white-space: normal;
+}
+.dg-mech-tile .dg-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.dg-mech-tiles + .dg-mech-recipe {
+  margin-top: var(--size-4-2);
+}
+
+.dg-mech-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-mech-field-label {
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.dg-mech-field-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-field-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-input {
+  width: 100%;
+}
+.dg-mech-form input.dg-mech-input,
+.dg-mech-form textarea.dg-mech-input,
+.dg-mech-search-box.dg-mech-input {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+}
+.dg-mech-textarea {
+  min-height: 4.5em;
+  resize: vertical;
+}
+.dg-mech-form textarea.dg-mech-json {
+  min-height: 14em;
+  font-family: var(--font-monospace);
+  resize: vertical;
+}
+.dg-mech-select {
+  max-width: 100%;
+}
+.dg-mech-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  align-self: flex-start;
+}
+.dg-layout .dg-mech-seg-option {
+  height: auto;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-seg-option.is-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.15));
+}
+.dg-mech-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-layout .dg-mech-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+.dg-mech-step-value {
+  min-width: 2em;
+  text-align: center;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.dg-mech-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-mech-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dg-layout .dg-mech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-chip.is-on {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.dg-mech-chip .dg-icon svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.dg-mech-form input.dg-mech-chip-input {
+  width: 9em;
+  min-height: 26px;
+  border-radius: 999px;
+}
+.dg-mech-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-mech-search .dg-mech-search-box {
+  margin: 0;
+}
+.dg-mech-results {
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  max-height: 14em;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.dg-layout .dg-mech-result {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  padding: 4px 8px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-result:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-result-kind {
+  color: var(--text-faint);
+}
+.dg-mech-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-mech-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-mech-list-row > input.dg-mech-input {
+  flex: 1 1 6em;
+  width: auto;
+}
+.dg-layout .dg-mech-link-button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 2px 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+}
+.dg-mech-link-button .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.dg-mech-static {
+  color: var(--text-muted);
+}
+.dg-mech-grow {
+  flex: 1;
+}
+.dg-mech-subform {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.dg-mech-reads {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.dg-mech-reads-head {
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.dg-mech-reads-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-normal);
+}
+.dg-mech-reads-row .dg-icon {
+  color: var(--text-muted);
+}
+.dg-mech-reads-saves {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+}
+.dg-layout .dg-mech-button {
+  height: auto;
+  min-height: 32px;
+  padding: 4px 14px;
+}
+.dg-layout .dg-mech-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+[data-layout="narrow"] .dg-mech-button {
+  min-height: 46px;
+  flex: 1;
+}
+[data-layout="narrow"] .dg-mech-actions .dg-mech-grow {
+  display: none;
+}
+.dg-mech-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+}
+
 /* Edit mode: where Save goes, one slim line above the root. */
 .dg-editor-destination {
   margin-bottom: calc(-1 * var(--size-4-2));

@@ -6,8 +6,8 @@
  * page's.
  */
 
-import { ItemView, Notice, type Menu, type WorkspaceLeaf } from "obsidian";
-import { StrictMode, createElement, useRef, type ReactNode } from "react";
+import { ItemView, Notice, Platform, type Menu, type WorkspaceLeaf } from "obsidian";
+import { StrictMode, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type DragonglassPlugin from "../../../main";
 import { readPage } from "../../../core/browser/read-page";
@@ -15,8 +15,11 @@ import type { ContentIndex } from "../../../core/content";
 import { newPage, pageIdCollisions, targetSource, type DraftPage } from "../../../core/editor/draft";
 import { resolveAccent } from "../../settings";
 import { ConfirmModal } from "../../modals/confirm";
+import { claimBack } from "../../back-button";
 import { PluginContext } from "../context";
-import { useLayoutMode } from "../narrow/layout-mode";
+import { NO_DRAFTS } from "../builder/drafts";
+import { ShellContext, createHaptics, type Shell } from "../narrow/platform";
+import { TabLayout } from "./TabLayout";
 import { ContentPage, idHolders } from "./ContentPage";
 import { DraftSession } from "./draft-store";
 import { loadExisting, showEditMenu } from "./edit-menu";
@@ -39,6 +42,8 @@ export class ContentPageView extends ItemView {
   private offSession?: () => void;
   /** Set by the dev reload, so closing keeps a clean draft that is about to be reopened. */
   keepDraft = false;
+  /** What the sheets and the side panel ask of Obsidian, as the browser's tab gives it. */
+  private readonly shell: Shell;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -46,6 +51,20 @@ export class ContentPageView extends ItemView {
   ) {
     super(leaf);
     this.navigation = false;
+    const app = this.app;
+    this.shell = {
+      haptics: createHaptics(() => true),
+      prefs: {
+        get: <T,>(key: string) => (app.loadLocalStorage(`dragonglass-${key}`) ?? undefined) as T | undefined,
+        set: (key, value) => app.saveLocalStorage(`dragonglass-${key}`, value),
+      },
+      drafts: NO_DRAFTS,
+      setTitle: () => {},
+      openSheet: () => {},
+      setLayout: () => {},
+      claimBack: (onBack) => (Platform.isMobileApp ? claimBack(app, onBack) : () => {}),
+      addMenuItem: () => () => {},
+    };
   }
 
   getViewType(): string {
@@ -194,7 +213,11 @@ export class ContentPageView extends ItemView {
       createElement(
         StrictMode,
         null,
-        createElement(PluginContext.Provider, { value: { plugin: this.plugin, app: this.app, view: this } }, createElement(TabLayout, { plugin: this.plugin }, body)),
+        createElement(
+          PluginContext.Provider,
+          { value: { plugin: this.plugin, app: this.app, view: this } },
+          createElement(ShellContext.Provider, { value: this.shell }, createElement(TabLayout, { plugin: this.plugin }, body)),
+        ),
       ),
     );
   }
@@ -292,13 +315,6 @@ export class ContentPageView extends ItemView {
     if (this.session) await this.session.close(this.keepDraft);
     this.session = undefined;
   }
-}
-
-/** The tab's own width decides its layout, as the browser's does; nothing in the page asks the platform. */
-function TabLayout({ plugin, children }: { plugin: DragonglassPlugin; children?: ReactNode }): ReactNode {
-  const ref = useRef<HTMLDivElement>(null);
-  const mode = useLayoutMode(ref, plugin.settings.narrow);
-  return createElement("div", { ref, className: "dg-layout dg-content-page-host", "data-layout": mode }, children);
 }
 
 /** A read tab: the page as the vault resolves it now. */

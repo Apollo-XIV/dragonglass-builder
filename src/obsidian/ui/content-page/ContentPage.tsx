@@ -8,10 +8,10 @@
  * the tab passes a `DraftSession` to edit.
  */
 
-import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { ReadPage } from "../../../core/browser/read-page";
+import { useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { readPage, type ReadPage } from "../../../core/browser/read-page";
 import type { ContentIndex } from "../../../core/content";
-import { childSlots, findIdCollision, planIdChange, sentenceCase, suggestedFields, suggestedParts, type IdHolder } from "../../../core/content/kind-template";
+import { childSlots, findIdCollision, planIdChange, sentenceCase, suggestedFields, type IdHolder } from "../../../core/content/kind-template";
 import {
   addChild,
   moveChild,
@@ -28,9 +28,14 @@ import {
   type DraftSection,
   type PageModel,
 } from "../../../core/editor/draft";
+import { recipeCtx } from "../../../core/editor/recipes/ctx";
+import { levelBasis } from "../../../core/editor/recipes/levels";
+import type { LevelBasis } from "../../../core/types";
 import { ConfirmModal } from "../../modals/confirm";
-import { usePlugin } from "../context";
+import { PluginContext, usePlugin } from "../context";
+import { useSheet } from "../narrow/sheet";
 import type { DraftSession } from "./draft-store";
+import type { MechanicsEdit, MechanicsHost } from "./mechanics/host";
 import { LensToggle, Section, type Lens, type SectionActions, type SectionEdit } from "./Section";
 
 export type ContentPageProps =
@@ -42,9 +47,6 @@ interface LensProps {
   lens: Lens;
   setLens(lens: Lens): void;
 }
-
-/** Where a patch draft can't add or delete features, the foldout says why. */
-const PATCH_LOCKED = "Duplicate this page to add features.";
 
 /** Who else has an id in the index: every source that supplies it, the winner first. */
 export function idHolders(index: ContentIndex | undefined): (id: string) => IdHolder[] {
@@ -70,15 +72,49 @@ function useLabels(page: PageModel, index: ContentIndex | undefined) {
     labelFor: (kind: string) => (className ? `${className} ${kindLabelOf(kind)}` : kindLabelOf(kind)),
     nameOf: (id: string) => sectionById(page, id)?.element.name ?? index?.get(id)?.name,
     slots: childSlots(index?.kindDef(page.root.element.kind)),
-    templateOf: (kind: string) => {
-      const def = index?.kindDef(kind);
-      return { partOrder: suggestedParts(def), fields: suggestedFields(def) };
-    },
+    templateOf: (kind: string) => ({ fields: suggestedFields(index?.kindDef(kind)) }),
+  };
+}
+
+/** An id only a patch supplies: no source has it. */
+function patchOnly(index: ContentIndex | undefined, id: string): boolean {
+  return !!index?.has(id) && index.suppliers(id).length === 0;
+}
+
+/**
+ * What a section's foldout reads: names and kinds through the index, the page's own sections as
+ * its features, and a grant read as a sheet layer. `edit` makes it editable.
+ */
+function useMechanicsHost(page: PageModel, index: ContentIndex | undefined, badgeFor: (id: string) => string | undefined) {
+  const plugin = useContext(PluginContext)?.plugin;
+  const sheet = useSheet();
+  const children = new Set(page.children.map((c) => c.element.id).filter(Boolean));
+  const nameOf = (id: string) => sectionById(page, id)?.element.name;
+  const openReading = (id: string) => {
+    const read = plugin ? readPage(plugin.catalog, id) : undefined;
+    if (!read) return;
+    // Tall and headless: the page heads itself, and the panel's trail names it.
+    sheet.open({ title: read.root.element.name, tall: true, headless: true, body: () => <ContentPage mode="read" page={read} index={index} /> });
+  };
+  return (section: DraftSection, edit?: (basis: LevelBasis) => MechanicsEdit): MechanicsHost => {
+    const { basis, header } = levelBasis(section.element, page.root.element, (id) => index?.get(id)?.name);
+    return {
+      ctx: recipeCtx(section.element, index, { isChild: (id) => children.has(id), nameOf }),
+      ...(index ? { index } : {}),
+      sectionName: section.element.name,
+      basis,
+      levelHeader: header,
+      ...(edit ? { edit: edit(basis) } : {}),
+      openReading,
+      badgeFor,
+    };
   };
 }
 
 function ReadContentPage({ page, index, lens, setLens }: Extract<ContentPageProps, { mode: "read" }> & LensProps): ReactNode {
   const labels = useLabels(page, index);
+  const badgeFor = (id: string) => (patchOnly(index, id) ? "New in patch" : undefined);
+  const mechanicsFor = useMechanicsHost(page, index, badgeFor);
   const render = (section: DraftSection, isRoot: boolean) => (
     <Section
       key={section.uid}
@@ -86,8 +122,8 @@ function ReadContentPage({ page, index, lens, setLens }: Extract<ContentPageProp
       isRoot={isRoot}
       level={isRoot ? undefined : sectionLevel(page, section)}
       kindLabel={labels.labelFor(section.element.kind)}
-      kindLabelOf={labels.kindLabelOf}
-      slots={isRoot ? labels.slots : undefined}
+      {...(isRoot ? {} : { badge: badgeFor(section.element.id) })}
+      mechanics={mechanicsFor(section)}
       {...labels.templateOf(section.element.kind)}
       nameOf={labels.nameOf}
       lens={lens}
@@ -135,76 +171,110 @@ function EditContentPage({ session, index, lens, setLens }: Extract<ContentPageP
   const sourceName = sourceKey ? (index?.sourceName(sourceKey) ?? "") : "";
   const labels = useLabels(page, index);
   const unresolved = unresolvedGrants(page, (id) => index?.has(id) ?? true);
-  // A patch has no id namespace or source for a new feature, and deleting one isn't a patch's to do.
-  const fixedChildren = page.target.type === "patch";
+  const inPatch = page.target.type === "patch";
+  // A section added in this draft and not yet saved is New; one only a patch supplies, New in patch.
+  const badgeFor = (id: string) => {
+    const s = sectionById(page, id);
+    if (s && !s.baseline) return "New";
+    return patchOnly(index, id) ? "New in patch" : undefined;
+  };
+  const mechanicsFor = useMechanicsHost(page, index, badgeFor);
 
   /** Another element holding `id`, as seen by the section `uid`: the page's other sections, then the content. */
   const checkIdFor = (uid: string) => (id: string) => {
     const p = session.page;
     const s = sectionOf(p, uid);
     const key = targetSource(p);
-    if (!s || !key) return undefined;
+    if (!s) return undefined;
+    if (!key) {
+      // In a patch, a saved section's id is the element it patches; a new one's must be free everywhere.
+      if (s.baseline) return undefined;
+      const onPage = [p.root, ...p.children].filter((o) => o.uid !== uid && o.element.id === id).map((o) => ({ sourceKey: "", sourceName: "this page", name: o.element.name }));
+      return findIdCollision(id, { patch: true }, (x) => [...onPage, ...holders(x)]);
+    }
     const onPage = [p.root, ...p.children].filter((o) => o.uid !== uid && o.element.id === id).map((o) => ({ sourceKey: key, sourceName, name: o.element.name }));
     return findIdCollision(id, { sourceKey: key, baselineId: s.baseline?.id }, (x) => [...onPage, ...holders(x)]);
   };
 
-  const actionsFor = (uid: string, isRoot: boolean): SectionActions => {
-    const now = Date.now;
-    return {
-      setName: (name) => session.update((p) => setField(p, uid, "name", name, taken, now())),
-      setText: (text) => session.update((p) => setField(p, uid, "text", text, taken, now())),
-      replace: (element) => {
-        const result = replaceElement(session.page, uid, element, now());
-        if (result.error) return result.error;
-        session.update(() => result.page);
-        return undefined;
-      },
-      confirmIdChange: (next) => {
-        const p = session.page;
-        const s = sectionOf(p, uid);
-        const plan = planIdChange(s?.baseline, next, isRoot ? undefined : p.root.element);
-        if (!plan.confirm) return Promise.resolve(true);
-        return ConfirmModal.ask(
-          app,
-          "Change this id?",
-          `Anything that points at "${plan.from}" will stop finding it, and Dragonglass can't update those references.`,
-          "Change id",
-          { cancelLabel: "Keep id", list: plan.consequences, focusCancel: true },
-        );
-      },
-      checkId: checkIdFor(uid),
-      ...(isRoot
-        ? fixedChildren
-          ? {}
-          : {
-              addChild: (kind: string, level: number) => {
-                const { page: next, uid: added } = addChild(session.page, kind, level, now());
-                session.update(() => next);
-                setFocusUid(added);
-              },
-            }
-        : {
-            setLevel: (level: number) => session.update((p) => moveChild(p, uid, level, now())),
-            ...(fixedChildren
-              ? {}
-              : {
-                  remove: () => {
-                    const name = sectionOf(session.page, uid)?.element.name || "this unnamed section";
-                    void ConfirmModal.ask(app, "Delete", `Delete "${name}"? Saving removes it from its file.`, "Delete").then((ok) => {
-                      if (ok) session.update((p) => removeChild(p, uid, now()));
-                    });
-                  },
-                }),
-          }),
-    };
+  const now = Date.now;
+  const replace = (uid: string, element: DraftSection["element"]): string | undefined => {
+    const result = replaceElement(session.page, uid, element, now());
+    if (result.error) return result.error;
+    session.update(() => result.page);
+    return undefined;
   };
+
+  const removeFeature = (uid: string) => {
+    const name = sectionOf(session.page, uid)?.element.name || "this unnamed section";
+    const what = inPatch ? "Saving writes its removal to the patch." : "Saving removes it from its file.";
+    void ConfirmModal.ask(app, "Delete", `Delete "${name}"? ${what}`, "Delete").then((ok) => {
+      if (ok) session.update((p) => removeChild(p, uid, now()));
+    });
+  };
+
+  const actionsFor = (uid: string, isRoot: boolean): SectionActions => ({
+    setName: (name) => session.update((p) => setField(p, uid, "name", name, taken, now())),
+    setText: (text) => session.update((p) => setField(p, uid, "text", text, taken, now())),
+    replace: (element) => replace(uid, element),
+    confirmIdChange: (next) => {
+      const p = session.page;
+      const s = sectionOf(p, uid);
+      const plan = planIdChange(s?.baseline, next, isRoot ? undefined : p.root.element);
+      if (!plan.confirm) return Promise.resolve(true);
+      return ConfirmModal.ask(
+        app,
+        "Change this id?",
+        `Anything that points at "${plan.from}" will stop finding it, and Dragonglass can't update those references.`,
+        "Change id",
+        { cancelLabel: "Keep id", list: plan.consequences, focusCancel: true },
+      );
+    },
+    checkId: checkIdFor(uid),
+    setLevelsBy: (basis) => {
+      const s = sectionOf(session.page, uid);
+      if (s) replace(uid, { ...s.element, levelsBy: basis });
+    },
+    ...(isRoot
+      ? {}
+      : {
+          setLevel: (level: number) => session.update((p) => moveChild(p, uid, level, now())),
+          remove: () => removeFeature(uid),
+        }),
+  });
+
+  /** The foldout's edits: one `session.update` each, and Undo puts the page back as it was. */
+  const mechanicsEdit = (section: DraftSection, isRoot: boolean) => (basis: LevelBasis): MechanicsEdit => ({
+    element: section.element,
+    ...(section.baseline ? { baseline: section.baseline } : {}),
+    commit: (next) => {
+      replace(section.uid, next);
+    },
+    checkpoint: () => {
+      const before = session.page;
+      return () => session.update(() => ({ ...before, updatedAt: now() }));
+    },
+    basis,
+    ...(isRoot && labels.slots.length
+      ? {
+          slots: labels.slots,
+          addFeature: (kind: string, name: string, level: number) => {
+            const added = addChild(session.page, kind || labels.slots[0]!.kind, level, now());
+            session.update(() => (name ? setField(added.page, added.uid, "name", name, taken, now()) : added.page));
+            setFocusUid(added.uid);
+          },
+          removeFeature: (id: string) => {
+            const child = session.page.children.find((c) => c.element.id === id);
+            if (child) removeFeature(child.uid);
+          },
+        }
+      : {}),
+  });
 
   const render = (section: DraftSection, isRoot: boolean) => {
     const edit: SectionEdit = {
       actions: actionsFor(section.uid, isRoot),
       collision: checkIdFor(section.uid)(section.element.id),
       ...(isRoot ? { unresolved } : {}),
-      ...(isRoot && fixedChildren ? { lockedHint: PATCH_LOCKED } : {}),
       focusTitle: focusUid === section.uid,
       onTitleFocused: clearFocus,
     };
@@ -215,8 +285,8 @@ function EditContentPage({ session, index, lens, setLens }: Extract<ContentPageP
         isRoot={isRoot}
         level={isRoot ? undefined : sectionLevel(page, section)}
         kindLabel={labels.labelFor(section.element.kind)}
-        kindLabelOf={labels.kindLabelOf}
-        slots={isRoot ? labels.slots : undefined}
+        {...(isRoot ? {} : { badge: section.baseline ? badgeFor(section.element.id) : "New" })}
+        mechanics={mechanicsFor(section, mechanicsEdit(section, isRoot))}
         {...labels.templateOf(section.element.kind)}
         nameOf={labels.nameOf}
         sourcePath={page.root.file}

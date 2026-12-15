@@ -21,6 +21,7 @@ import {
 } from "../../src/core/editor/draft";
 import { planPatchSave, replaceOps, staleSections } from "../../src/core/editor/patch-save";
 import { applyPatches } from "../../src/core/patch/apply";
+import { isDeleted } from "../../src/core/patch/types";
 
 const SLOTS: ChildSlot[] = [{ kind: "subclass-feature", suggestedLevels: [3, 7, 10, 14] }];
 
@@ -329,6 +330,32 @@ describe("saving to a patch", () => {
     ];
     const plan = planPatchSave(page, before);
     expect(replaceOps(existing, plan.ids, plan.ops)).toEqual([existing[1]]);
+  });
+
+  it("adds a feature as a put and the root's grant as set ops, and deletes one with a delete op", () => {
+    let page = patchDraft();
+    const added = named(page, 11, "Radiant Vow");
+    page = added.page;
+    expect(page.children.find((c) => c.uid === added.uid)!.element.id).toBe("hb:oath-of-glass:radiant-vow");
+    page = removeChild(page, page.children.find((c) => c.element.id === "hb:glass:aura")!.uid, 4);
+    expect(page.removed).toEqual([{ id: "hb:glass:aura" }]);
+    const plan = planPatchSave(page, before);
+    expect(plan.error).toBeUndefined();
+    expect(plan.removed).toEqual(["hb:glass:aura"]);
+    const kinds = plan.ops.map((op) => `${op.op}:${op.id}`);
+    expect(kinds).toContain("put:hb:oath-of-glass:radiant-vow");
+    expect(kinds).toContain("delete:hb:glass:aura");
+    const ops = replaceOps([], plan.ids, plan.ops);
+    expect(apply(ops, "hb:oath-of-glass:radiant-vow")).toMatchObject({ name: "Radiant Vow", kind: "subclass-feature" });
+    expect((apply(ops, subclass.id) as Element).levels?.["11"]).toEqual({ grants: ["hb:oath-of-glass:radiant-vow"] });
+    expect(isDeleted(apply(ops, "hb:glass:aura"))).toBe(true);
+  });
+
+  it("makes any id the vault holds an error for a new section", () => {
+    const page = named(patchDraft(), 11, "Shard").page;
+    const holders = (id: string) => (id === "hb:oath-of-glass:shard" ? [{ sourceKey: "vault:other#other", sourceName: "Other", name: "Shard" }] : []);
+    const found = [...pageIdCollisions(page, holders).values()];
+    expect(found.map((c) => c.severity)).toEqual(["error"]);
   });
 
   it("finds a changed section whose element moved since the draft opened", () => {

@@ -37,25 +37,30 @@ export interface PatchSavePlan {
   ops: PatchOp[];
   /** What each changed section is saved as. */
   written: { id: string; name: string; element: Element }[];
+  /** The deleted sections' ids: a `delete` op each. */
+  removed: string[];
   /** A validation error that stops the save, naming the section. */
   error?: string;
 }
 
 /**
- * The ops for each changed section: its diff against `before` (the element below the patch).
+ * The ops for each changed section: its diff against `before` (the element below the patch). A new
+ * section has no `before`, so it is a `put`; a deleted one is a `delete` against what was below.
  * Sections that didn't change are left out, keeping whatever ops they had.
  */
 export function planPatchSave(page: DraftPage, before: (id: string) => Element | undefined): PatchSavePlan {
   const changed = [page.root, ...page.children].filter(sectionDirty);
   for (const s of changed) {
     const error = validateElement(s.element).diagnostics.find((d) => d.severity === "error");
-    if (error) return { ids: new Set(), ops: [], written: [], error: `${s.element.name || s.element.id}: ${error.message}` };
+    if (error) return { ids: new Set(), ops: [], written: [], removed: [], error: `${s.element.name || s.element.id}: ${error.message}` };
   }
   const written = changed.map((s) => ({ id: s.element.id, name: s.element.name, element: fillPartKeys(structuredClone(s.element)) }));
+  const removed = page.removed.map((r) => r.id).filter((id) => !written.some((w) => w.id === id));
   return {
-    ids: new Set(written.map((w) => w.id)),
-    ops: written.flatMap((w) => diff(before(w.id), w.element, w.id)),
+    ids: new Set([...written.map((w) => w.id), ...removed]),
+    ops: [...written.flatMap((w) => diff(before(w.id), w.element, w.id)), ...removed.flatMap((id) => diff(before(id), undefined, id))],
     written,
+    removed,
   };
 }
 

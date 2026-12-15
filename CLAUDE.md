@@ -62,7 +62,12 @@ src/core/            the rules engine, no Obsidian imports
                      feature (feature-owner.ts: grants read backwards, once per index), and
                      read-page.ts: an element and the children it owns, as a page to read
   editor/            a content page's draft (draft.ts: ids that follow names, duplicatePage,
-                     the save plan) and saving one to a patch (patch-save.ts)
+                     the save plan) and saving one to a patch (patch-save.ts). recipes/ is the
+                     Mechanics foldout's core (docs/specs/mechanics-foldout-spec.md): each recipe a
+                     two-way mapping between a form and parts, one file per picker group, index.ts
+                     the registry in recipe order; compact.ts what the foldout draws (merged and
+                     nested rows, the ladder, linked upgrades); edit.ts a form's Add or Save, delete,
+                     reorder, part ids and provenance; levels.ts which level a section's levels count
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
   character-store.ts one store per character folder; owns reads, writes and resolution
@@ -97,7 +102,11 @@ src/obsidian/        the plugin
                      `{ draftId }` edits; open-page.ts the two ways in); the browser's dock and
                      sheet draw it read-only. The Edit button is edit-menu.ts: duplicate into a
                      local source, or edit in place (a local patch, or the source itself when it
-                     is writable). save.ts writes either; the prose editor adapter is prose-editor.ts
+                     is writable). save.ts writes either; the prose editor adapter is prose-editor.ts.
+                     Its tab (TabLayout.tsx) hosts a SheetHost, docked in a SidePanel on a desktop.
+                     Each section's Mechanics foldout is mechanics/: Foldout.tsx draws core's
+                     compactRows, sheets.tsx the Add mechanic picker and a recipe's form (through
+                     useSheet), recipe-fields.tsx each recipe's fields; host.ts is all it is given
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position

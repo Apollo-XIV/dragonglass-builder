@@ -19,7 +19,8 @@ import { ContentBrowser } from "../src/obsidian/ui/browser/ContentBrowser";
 import { PluginContext } from "../src/obsidian/ui/context";
 import { barTarget, rowDetail, clearFilters, firstPage, hasFilters, kindRows, landing, nextPage, resultsModel, resultsQuery, search } from "../src/obsidian/ui/browser/model";
 import { readPage } from "../src/core/browser/read-page";
-import { partChips } from "../src/obsidian/ui/content-page/Section";
+import { compactRows } from "../src/core/editor/recipes/compact";
+import { recipeCtx } from "../src/core/editor/recipes/ctx";
 import { landingTiles, PlaceholderTile, tilesOf } from "../src/obsidian/ui/browser/Landing";
 import { BESTIARY_TILE } from "../src/core/content/browse-categories";
 import { DEFAULT_SETTINGS } from "../src/obsidian/settings";
@@ -204,8 +205,11 @@ describe("the reader", () => {
     const ownSource = bundleToLoadedSource({ key: KEY, manifest, files: [{ path: "content/a.json", text: JSON.stringify(own) }], patches: [] });
     const page = readPage(catalogOf(ContentIndex.build([ownSource, CORE])), "hb:subclass:devotion")!;
     expect(page.children.map((c) => c.element.id)).toEqual(["hb:devotion:oath", "hb:devotion:aura"]);
-    expect(partChips(page.root.element)).toEqual(["4 grants"]);
-    expect(partChips(page.children[0].element)).toEqual(["1 resource"]);
+    const index = ContentIndex.build([ownSource, CORE]);
+    const children = new Set(page.children.map((c) => c.element.id));
+    const chips = (el: (typeof page)["root"]["element"]) => compactRows(el, recipeCtx(el, index, { isChild: (id) => children.has(id) })).chips.map((c) => c.label);
+    expect(chips(page.root.element)).toEqual(["2 features", "1 spell", "1 grant"]);
+    expect(chips(page.children[0].element)).toEqual(["Uses · 1 use"]);
   });
 });
 

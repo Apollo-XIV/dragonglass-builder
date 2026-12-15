@@ -95,6 +95,7 @@ export async function saveDraft(sources: SourceManager, target: SourceTarget, pa
   // 5. Removals.
   const removed: string[] = [];
   for (const r of page.removed) {
+    if (!r.file) continue;
     try {
       await removeElement(sources, target, r.id, r.file);
       removed.push(r.id);
@@ -165,14 +166,14 @@ export async function savePatchDraft(plugin: DragonglassPlugin, page: DraftPage,
   const base = (id: string) => index.unpatched(id);
   const plan = planPatchSave(page, (id) => resolvedThrough(base, below, id));
   if (plan.error) return { page, wrote: false, message: `Not saved: ${plan.error}` };
-  if (!plan.written.length) return { page, wrote: false, message: "Nothing saved" };
+  if (!plan.written.length && !plan.removed.length) return { page, wrote: false, message: "Nothing saved" };
 
   await writePatchOps(plugin, path, plan.ids, plan.ops);
   const name = plugin.catalog.patches("vault").find((p) => p.kind === "local" && p.file === normaliseVaultPath(path))?.name ?? path;
-  const n = plan.written.length;
+  const n = plan.written.length + plan.removed.length;
   const lines = [`Saved ${n} change${n === 1 ? "" : "s"} to ${name}`];
   for (const w of plan.written)
     for (const l of above) if (l.patch.ops.some((op) => op.id === w.id)) lines.push(`${l.name ?? l.id} is above it and still wins for ${w.name}.`);
   if (at < 0) lines.push(`${name} is switched off, so the change doesn't apply yet.`);
-  return { page: markSaved(page, plan.written, [], now()), wrote: true, message: lines.join("\n") };
+  return { page: markSaved(page, plan.written, plan.removed, now()), wrote: true, message: lines.join("\n") };
 }

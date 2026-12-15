@@ -57,8 +57,8 @@ export type DraftTarget = { type: "source"; sourceKey: SourceKey } | { type: "pa
 export interface DraftPage extends PageModel {
   draftId: string;
   target: DraftTarget;
-  /** Owned elements deleted since the last save. */
-  removed: { id: string; file: string }[];
+  /** Owned elements deleted since the last save: with their file in a source draft, by id alone in a patch draft. */
+  removed: { id: string; file?: string }[];
   updatedAt: number;
 }
 
@@ -323,11 +323,14 @@ function mapSection(page: DraftPage, uid: string, f: (s: DraftSection) => DraftS
   return { children: page.children.map((c) => (c.uid === uid ? f(c) : c)) };
 }
 
-/** Deletes a child: out of the draft and every grant, and into `removed` if it is on disk. */
+/**
+ * Deletes a child: out of the draft and every grant, and into `removed` if it was saved: by its
+ * file in a source draft, by its id in a patch draft, whose save writes a `delete` op for it.
+ */
 export function removeChild(page: DraftPage, uid: string, now: number): DraftPage {
   const child = page.children.find((c) => c.uid === uid);
   if (!child) return page;
-  const onDisk = child.baseline && child.file ? [{ id: child.baseline.id, file: child.file }] : [];
+  const onDisk = !child.baseline ? [] : page.target.type === "patch" ? [{ id: child.baseline.id }] : child.file ? [{ id: child.baseline.id, file: child.file }] : [];
   return touched(page, now, {
     root: child.element.id ? { ...page.root, element: takeGrant(page.root.element, child.element.id).root } : page.root,
     children: page.children.filter((c) => c !== child),
@@ -406,10 +409,19 @@ export function rederiveIds(page: DraftPage, taken: ReadonlySet<string>): DraftP
  */
 export function pageIdCollisions(page: DraftPage, holders: (id: string) => readonly IdHolder[], sourceName = ""): Map<string, IdCollision> {
   const out = new Map<string, IdCollision>();
-  // A patch draft's ids are the elements it patches: they can't change, so they can't collide.
   const sourceKey = targetSource(page);
-  if (!sourceKey) return out;
   const sections = [page.root, ...page.children];
+  // A patch draft's saved ids are the elements it patches, which can't collide; a new section's
+  // id must be free in the whole vault.
+  if (!sourceKey) {
+    for (const s of sections) {
+      if (s.baseline) continue;
+      const onPage = (id: string): IdHolder[] => sections.filter((o) => o !== s && o.element.id === id).map((o) => ({ sourceKey: "", sourceName: "this page", name: o.element.name }));
+      const found = findIdCollision(s.element.id, { patch: true }, (id) => [...onPage(id), ...holders(id)]);
+      if (found) out.set(s.uid, found);
+    }
+    return out;
+  }
   for (const s of sections) {
     const onPage = (id: string): IdHolder[] =>
       sections.filter((o) => o !== s && o.element.id === id).map((o) => ({ sourceKey, sourceName, name: o.element.name }));
