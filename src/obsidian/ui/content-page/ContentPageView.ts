@@ -17,7 +17,7 @@ import { resolveAccent } from "../../settings";
 import { ConfirmModal } from "../../modals/confirm";
 import { PluginContext } from "../context";
 import { useLayoutMode } from "../narrow/layout-mode";
-import { ContentPage, idHolders, useLensState } from "./ContentPage";
+import { ContentPage, idHolders } from "./ContentPage";
 import { DraftSession } from "./draft-store";
 import { loadExisting, showEditMenu } from "./edit-menu";
 import { pickPage, type PickedPage } from "./ElementPickerModal";
@@ -301,12 +301,11 @@ function TabLayout({ plugin, children }: { plugin: DragonglassPlugin; children?:
   return createElement("div", { ref, className: "dg-layout dg-content-page-host", "data-layout": mode }, children);
 }
 
-/** A read tab: the page as the vault resolves it now, its lenses held here. */
+/** A read tab: the page as the vault resolves it now. */
 function ReadTab({ plugin, entityId, index }: { plugin: DragonglassPlugin; entityId: string; index?: ContentIndex }): ReactNode {
-  const lens = useLensState();
   const page = readPage(plugin.catalog, entityId);
   if (!page) return createElement("p", { className: "dg-editor-muted" }, "This element is no longer available.");
-  return createElement(ContentPage, { mode: "read", page, lens, index });
+  return createElement(ContentPage, { mode: "read", page, index });
 }
 
 // -- the "Edit content" command ---------------------------------------------------------------

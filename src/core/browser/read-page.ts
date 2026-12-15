@@ -34,7 +34,7 @@ export function readPage(catalog: Catalog, id: string): ReadPage | undefined {
   const slots = childSlots(catalog.kinds("vault").find((d) => d.key === root.kind));
 
   let n = 0;
-  const section = ({ element }: SourceElement): DraftSection => ({ element, lens: "text", uid: `s${n++}` });
+  const section = ({ element }: SourceElement): DraftSection => ({ element, uid: `s${n++}` });
   const page: PageModel = { root: section({ element: root }), children: ownedChildren(root, candidates, slots).children.map(section) };
   const sourceName = view.origin?.sourceName ?? view.suppliers[0]?.name;
   return {

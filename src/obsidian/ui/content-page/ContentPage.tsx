@@ -22,34 +22,26 @@ import {
   sectionLevel,
   sectionOf,
   setField,
-  setLens,
   targetSource,
   unresolvedGrants,
   type DraftPage,
   type DraftSection,
-  type Lens,
   type PageModel,
 } from "../../../core/editor/draft";
 import { ConfirmModal } from "../../modals/confirm";
 import { usePlugin } from "../context";
 import type { DraftSession } from "./draft-store";
-import { Section, type SectionActions, type SectionEdit } from "./Section";
-
-/** Each section's lens by uid: view state the host holds for a read page, never saved. */
-export interface LensState {
-  lenses: Readonly<Record<string, Lens>>;
-  setLens(uid: string, lens: Lens): void;
-}
-
-/** A read page's lenses, held where it is called; every section starts in Text. */
-export function useLensState(): LensState {
-  const [lenses, setLenses] = useState<Record<string, Lens>>({});
-  return useMemo(() => ({ lenses, setLens: (uid, lens) => setLenses((was) => ({ ...was, [uid]: lens })) }), [lenses]);
-}
+import { LensToggle, Section, type Lens, type SectionActions, type SectionEdit } from "./Section";
 
 export type ContentPageProps =
-  | { mode: "read"; page: ReadPage; lens: LensState; index?: ContentIndex }
+  | { mode: "read"; page: ReadPage; index?: ContentIndex }
   | { mode: "edit"; session: DraftSession; index?: ContentIndex };
+
+/** The page's one lens, switched from its top-right corner for the root and every child at once: view state, never saved. */
+interface LensProps {
+  lens: Lens;
+  setLens(lens: Lens): void;
+}
 
 /** Where a patch draft can't add or delete features, the foldout says why. */
 const PATCH_LOCKED = "Duplicate this page to add features.";
@@ -64,7 +56,8 @@ export function idHolders(index: ContentIndex | undefined): (id: string) => IdHo
 }
 
 export function ContentPage(props: ContentPageProps): ReactNode {
-  return props.mode === "read" ? <ReadContentPage {...props} /> : <EditContentPage {...props} />;
+  const [lens, setLens] = useState<Lens>("text");
+  return props.mode === "read" ? <ReadContentPage {...props} lens={lens} setLens={setLens} /> : <EditContentPage {...props} lens={lens} setLens={setLens} />;
 }
 
 /** What every section is told about its kind and the names it shows, worked out from the index once per page. */
@@ -84,12 +77,12 @@ function useLabels(page: PageModel, index: ContentIndex | undefined) {
   };
 }
 
-function ReadContentPage({ page, lens, index }: Extract<ContentPageProps, { mode: "read" }>): ReactNode {
+function ReadContentPage({ page, index, lens, setLens }: Extract<ContentPageProps, { mode: "read" }> & LensProps): ReactNode {
   const labels = useLabels(page, index);
   const render = (section: DraftSection, isRoot: boolean) => (
     <Section
       key={section.uid}
-      section={{ ...section, lens: lens.lenses[section.uid] ?? "text" }}
+      section={section}
       isRoot={isRoot}
       level={isRoot ? undefined : sectionLevel(page, section)}
       kindLabel={labels.labelFor(section.element.kind)}
@@ -97,7 +90,9 @@ function ReadContentPage({ page, lens, index }: Extract<ContentPageProps, { mode
       slots={isRoot ? labels.slots : undefined}
       {...labels.templateOf(section.element.kind)}
       nameOf={labels.nameOf}
-      setLens={(l) => lens.setLens(section.uid, l)}
+      lens={lens}
+      setLens={setLens}
+      corner={isRoot ? <LensToggle lens={lens} setLens={setLens} /> : undefined}
       {...(isRoot ? { meta: { ...(page.sourceName ? { sourceName: page.sourceName } : {}), patched: page.patched } } : {})}
     />
   );
@@ -123,7 +118,7 @@ function Destination({ page, index }: { page: DraftPage; index?: ContentIndex })
   return <div className="dg-editor-destination">{text}</div>;
 }
 
-function EditContentPage({ session, index }: Extract<ContentPageProps, { mode: "edit" }>): ReactNode {
+function EditContentPage({ session, index, lens, setLens }: Extract<ContentPageProps, { mode: "edit" }> & LensProps): ReactNode {
   const { app } = usePlugin();
   useSyncExternalStore(
     (onChange) => session.subscribe(onChange),
@@ -225,7 +220,9 @@ function EditContentPage({ session, index }: Extract<ContentPageProps, { mode: "
         {...labels.templateOf(section.element.kind)}
         nameOf={labels.nameOf}
         sourcePath={page.root.file}
-        setLens={(lens) => session.update((p) => setLens(p, section.uid, lens))}
+        lens={lens}
+        setLens={setLens}
+        corner={isRoot ? <LensToggle lens={lens} setLens={setLens} /> : undefined}
         edit={edit}
       />
     );

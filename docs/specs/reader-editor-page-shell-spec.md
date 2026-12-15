@@ -22,17 +22,17 @@ Already in the repo on `content-browser-editor`: the draft model (`src/core/edit
 
 ## The page component
 
-`ContentPage` draws a root element, then the elements it owns in level order, as one scrolling column. Each section is what `Section.tsx` draws today: kind label, title, Text / Fields / JSON pill, body, Mechanics foldout. Move `editor-prototype/` to `src/obsidian/ui/content-page/` and drop the "PROTOTYPE" headers; the prose editor adapter comes with it unchanged.
+`ContentPage` draws a root element, then the elements it owns in level order, as one scrolling column. Each section is what `Section.tsx` draws today: kind label, title, body, Mechanics foldout (the Text / Fields / JSON pill is the page's, below). Move `editor-prototype/` to `src/obsidian/ui/content-page/` and drop the "PROTOTYPE" headers; the prose editor adapter comes with it unchanged.
 
 **Props.** Read and edit are one component with two inputs, so the host chooses and the page never asks where it is:
 
 ```ts
 type ContentPageProps =
-  | { mode: "read"; page: PageModel; lens: LensState }
+  | { mode: "read"; page: PageModel }
   | { mode: "edit"; session: DraftSession; index?: ContentIndex };
 ```
 
-`PageModel` is `{ root: DraftSection; children: DraftSection[] }`, the part of `DraftPage` the page draws. `LensState` is each section's lens by uid, held by the host as view state and never saved.
+`PageModel` is `{ root: DraftSection; children: DraftSection[] }`, the part of `DraftPage` the page draws. The lens is the page's own view state, never saved: one Text / Fields / JSON pill in the page's top-right corner, on the root's kind label row, switches the root and every child at once. Sections carry no toggle of their own.
 
 **Read input.** New `readPage(catalog, id)` in `src/core/browser/read-page.ts` builds the `PageModel` from the vault-scope catalog: the root is `catalog.entity(id, "vault").element`, its owned children come from `ownedChildren` with the kind's `childSlots`, ordered with `orderedChildren`. It is the element as characters will get it, patches included. When a patch deleted the element, the page shows the source's own element under the existing "Deleted by a patch" banner.
 
@@ -233,7 +233,7 @@ A draft is stored as the user types and written to a source or patch only on Sav
 
 - [ ] On desktop, selecting an element shows its full page in the sidebar, with Open in new tab, Edit and Collapse in the header. Collapse and the remembered width work.
 - [ ] Open in new tab makes a read tab; doing it again focuses that tab.
-- [ ] In read mode nothing is editable, the pill switches the lens read-only, closed foldouts show chips, and an open one shows the part rows.
+- [ ] In read mode nothing is editable, the root's pill switches every section's lens read-only, closed foldouts show chips, and an open one shows the part rows.
 - [ ] Edit, then Duplicate, on Oath of Devotion: with no writable source, the new-source form opens; otherwise the picker. The edit tab shows "Oath of Devotion - Copy" and its features under new ids, the copy's grants point at the copies, and a granted spell still points at its original.
 - [ ] Renaming the copy updates its ids until the first save. Changing an id in the JSON lens pins it.
 - [ ] Saving the copy writes `content/<owner>.json` in the chosen source and the copy appears in the browser. The original is unchanged.

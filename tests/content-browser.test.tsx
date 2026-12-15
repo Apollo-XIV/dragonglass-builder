@@ -182,7 +182,6 @@ describe("the reader", () => {
     const page = readPage(catalog, "hb:spell:aura-of-life")!;
     expect(page).toMatchObject({ id: "hb:spell:aura-of-life", sourceName: "Homebrew", patched: false, deleted: false, children: [] });
     expect(page.root.element).toMatchObject({ name: "Aura of Life", text: "Life.", fluff: "A glow." });
-    expect(page.root.lens).toBe("text");
   });
 
   it("marks a patched element and reads a deleted one from its source", () => {

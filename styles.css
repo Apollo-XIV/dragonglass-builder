@@ -14059,6 +14059,14 @@ body.dg-pane-resizing * {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
+/* The page's lens toggle, in the top-right corner: it overhangs the kind label's short row,
+   up into the page's top and down into the gap above the title, rather than making it taller. */
+.dg-editor-kind > .dg-editor-lenses {
+  margin: -12px 0 -4px auto;
+}
+[data-layout="narrow"] .dg-editor-kind > .dg-editor-lenses {
+  margin: -20px 0 -8px auto;
+}
 .dg-editor-kind-sep {
   color: var(--text-faint);
 }

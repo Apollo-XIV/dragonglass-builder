@@ -11,7 +11,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { readPage } from "../../../core/browser/read-page";
 import type { Catalog } from "../../../core/content/catalog";
-import { ContentPage, useLensState } from "../content-page/ContentPage";
+import { ContentPage } from "../content-page/ContentPage";
 import { showEditMenu } from "../content-page/edit-menu";
 import { openContentPage } from "../content-page/open-page";
 import { Icon } from "../components";
@@ -22,12 +22,11 @@ function Missing(): ReactNode {
   return <p className="dg-browser-muted">This element is no longer available.</p>;
 }
 
-/** The page for `id`, its lenses held here so they reset with the selection (the caller keys it). */
+/** The page for `id`; its lens resets with the selection (the caller keys it). */
 function ReaderPage({ catalog, id }: { catalog: Catalog; id: string }): ReactNode {
   const { plugin } = usePlugin();
-  const lens = useLensState();
   const page = readPage(catalog, id);
-  return page ? <ContentPage mode="read" page={page} lens={lens} index={plugin.vaultIndex} /> : <Missing />;
+  return page ? <ContentPage mode="read" page={page} index={plugin.vaultIndex} /> : <Missing />;
 }
 
 /**

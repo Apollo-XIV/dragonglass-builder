@@ -4,7 +4,7 @@
  * flushed when the view closes.
  */
 
-import { isDirty, storable, type DraftPage } from "../../../core/editor/draft";
+import { isDirty, type DraftPage } from "../../../core/editor/draft";
 
 /** Where drafts are kept: the plugin's saved data, by draft id. */
 export interface EditorDraftHost {
@@ -45,7 +45,7 @@ export class DraftSession {
     if (this.closed) return;
     this.page = page;
     this.version += 1;
-    this.host.set(storable(page));
+    this.host.set(page);
     for (const listener of this.listeners) listener();
   }
 

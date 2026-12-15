@@ -247,10 +247,10 @@ describe("duplicating a page", () => {
   };
   const owned = (id: string, name: string): Element => ({ id, kind: "subclass-feature", name, source: "srd", text: name });
   const source = {
-    root: { element: devotion, lens: "text" as const, uid: "s0" },
+    root: { element: devotion, uid: "s0" },
     children: [
-      { element: owned("srd:oath-of-devotion:oath-spells", "Oath Spells"), lens: "json" as const, uid: "s1" },
-      { element: owned("srd:oath-of-devotion:aura-of-devotion", "Aura of Devotion"), lens: "text" as const, uid: "s2" },
+      { element: owned("srd:oath-of-devotion:oath-spells", "Oath Spells"), uid: "s1" },
+      { element: owned("srd:oath-of-devotion:aura-of-devotion", "Aura of Devotion"), uid: "s2" },
     ],
   };
   const taken = new Set(["hb:subclass:oath-of-devotion-copy", "srd:subclass:oath-of-devotion"]);
@@ -274,11 +274,10 @@ describe("duplicating a page", () => {
     expect(devotion.levels?.["3"].grants?.[0]).toBe("srd:oath-of-devotion:oath-spells");
   });
 
-  it("is new throughout: no baselines or files, every lens Text, all written to one file", () => {
+  it("is new throughout: no baselines or files, all written to one file", () => {
     for (const s of [copy.root, ...copy.children]) {
       expect(s.baseline).toBeUndefined();
       expect(s.file).toBeUndefined();
-      expect(s.lens).toBe("text");
     }
     expect(isDirty(copy)).toBe(true);
     expect(new Set(planWrites(copy).map((w) => w.file))).toEqual(new Set(["content/oath-of-devotion-copy-2.json"]));

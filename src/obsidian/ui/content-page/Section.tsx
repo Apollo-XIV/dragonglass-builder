@@ -1,16 +1,16 @@
 /**
- * One section of a content page: kind label, title, lens toggle, body, Mechanics foldout. No
+ * One section of a content page: kind label, title, body, Mechanics foldout. No
  * card, border or divider; the kind label and the gap above it are the only separation. The
  * levels it offers, the parts it lists first and the fields it shows are the kind's template.
  *
- * Read and edit are the same section: without `edit` every editor is inert, and the lens toggle
- * only switches how it is read.
+ * Read and edit are the same section: without `edit` every editor is inert, and the lens only
+ * switches how it is read. The lens is the page's, so every section shows the same one.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { validateElement } from "../../../core/content/validate";
 import { sameValue } from "../../../core/patch/hash";
-import { grantId, type DraftSection, type Lens } from "../../../core/editor/draft";
+import { grantId, type DraftSection } from "../../../core/editor/draft";
 import { ALL_LEVELS } from "../../../core/editor/templates";
 import { grantsByLevel, type FieldSuggestion, type IdCollision } from "../../../core/content/kind-template";
 import type { ChildSlot, Diagnostic, Element, PartName } from "../../../core/types";
@@ -64,12 +64,18 @@ export interface SectionProps {
   /** A grant's name: the page's own children first, then the content. */
   nameOf(id: string): string | undefined;
   sourcePath?: string;
+  /** The page's lens: one for every section, switched from the page's top-right corner. */
+  lens: Lens;
   setLens(lens: Lens): void;
+  /** Root only: the page's lens toggle, at the end of the kind label's row, overhanging it so it takes no line of its own. */
+  corner?: ReactNode;
   /** Absent in read mode. */
   edit?: SectionEdit;
   /** Read mode, root only: the line under the title, with the supplying source and the Patched badge. */
   meta?: { sourceName?: string; patched: boolean };
 }
+
+export type Lens = "text" | "fields" | "json";
 
 const LENSES: { lens: Lens; icon: string; label: string }[] = [
   { lens: "text", icon: "text-cursor", label: "Text" },
@@ -77,8 +83,28 @@ const LENSES: { lens: Lens; icon: string; label: string }[] = [
   { lens: "json", icon: "braces", label: "JSON" },
 ];
 
+/** The Text / Fields / JSON pill: one per page, in its top-right corner, switching every section at once. */
+export function LensToggle({ lens, setLens }: { lens: Lens; setLens(lens: Lens): void }): ReactNode {
+  return (
+    <div className="dg-editor-lenses" role="radiogroup" aria-label="Lens">
+      {LENSES.map((l) => (
+        <button
+          key={l.lens}
+          className={`dg-editor-lens${lens === l.lens ? " is-active" : ""}`}
+          role="radio"
+          aria-checked={lens === l.lens}
+          onClick={() => setLens(l.lens)}
+        >
+          <Icon name={l.icon} />
+          <span className="dg-sr-only">{l.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Section(props: SectionProps): ReactNode {
-  const { section, isRoot, level, kindLabel, nameOf, sourcePath, edit, setLens } = props;
+  const { section, isRoot, level, kindLabel, nameOf, sourcePath, edit, lens, setLens } = props;
   const actions = edit?.actions;
   const { element } = section;
   const prose = useRef<ProseEditorRef>(null);
@@ -122,6 +148,7 @@ export function Section(props: SectionProps): ReactNode {
         {!isRoot && !actions && level !== undefined ? <span className="dg-editor-level-chip is-static">Lv {level}</span> : null}
         {!isRoot && (actions || level !== undefined) ? <span className="dg-editor-kind-sep">·</span> : null}
         <span>{kindLabel}</span>
+        {props.corner}
       </div>
 
       <div className="dg-editor-header">
@@ -135,27 +162,13 @@ export function Section(props: SectionProps): ReactNode {
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
               e.preventDefault();
-              if (section.lens !== "text") setLens("text");
+              if (lens !== "text") setLens("text");
               window.setTimeout(() => prose.current?.focus(), 0);
             }}
           />
         ) : (
           <h2 className="dg-editor-title">{element.name}</h2>
         )}
-        <div className="dg-editor-lenses" role="radiogroup" aria-label="Lens">
-          {LENSES.map((l) => (
-            <button
-              key={l.lens}
-              className={`dg-editor-lens${section.lens === l.lens ? " is-active" : ""}`}
-              role="radio"
-              aria-checked={section.lens === l.lens}
-              onClick={() => setLens(l.lens)}
-            >
-              <Icon name={l.icon} />
-              <span className="dg-sr-only">{l.label}</span>
-            </button>
-          ))}
-        </div>
       </div>
       {props.meta && (props.meta.sourceName || props.meta.patched) ? (
         <div className="dg-editor-meta">
@@ -165,14 +178,14 @@ export function Section(props: SectionProps): ReactNode {
       ) : null}
 
       <div className="dg-editor-body">
-        {section.lens === "text" &&
+        {lens === "text" &&
           (actions ? (
             <ProseEditor ref={prose} value={element.text ?? ""} placeholder="Write the description…" sourcePath={sourcePath} onChange={actions.setText} />
           ) : (
             <ReadText element={element} sourcePath={sourcePath} />
           ))}
-        {section.lens === "fields" && <FieldsLens element={element} fields={props.fields} nameOf={nameOf} editing={!!actions} />}
-        {section.lens === "json" && (actions ? <JsonLens section={section} collision={collision} actions={actions} /> : <pre className="dg-editor-json-read">{pretty(element)}</pre>)}
+        {lens === "fields" && <FieldsLens element={element} fields={props.fields} nameOf={nameOf} editing={!!actions} />}
+        {lens === "json" && (actions ? <JsonLens section={section} collision={collision} actions={actions} /> : <pre className="dg-editor-json-read">{pretty(element)}</pre>)}
       </div>
 
       <button className="dg-editor-mechanics-bar" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -192,7 +205,7 @@ export function Section(props: SectionProps): ReactNode {
       {open && (
         <div className="dg-editor-mechanics">
           <PartRows element={element} order={props.partOrder} nameOf={nameOf} />
-          {section.lens !== "json" ? (
+          {lens !== "json" ? (
             <a
               className="dg-editor-json-link"
               href="#"

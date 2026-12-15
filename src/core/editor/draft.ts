@@ -26,8 +26,6 @@ import { DUPLICATE_SUFFIX, ROOT_KIND } from "./templates";
 
 export { grantId, type SourceElement };
 
-export type Lens = "text" | "fields" | "json";
-
 export interface DraftSection {
   /** The full element, the single source of truth. Its id is "" while it has no name to derive one from. */
   element: Element;
@@ -35,8 +33,6 @@ export interface DraftSection {
   baseline?: Element;
   /** Source-relative file it came from. */
   file?: string;
-  /** View state only, never saved. */
-  lens: Lens;
   /** Stable for the section's life, unlike its id, which follows its name until the first save: the view's key. */
   uid: string;
   /** A child with no id yet: the level it is to be granted at once it has one. */
@@ -199,7 +195,7 @@ export function newPage(input: NewPageInput): DraftPage {
   return {
     draftId: input.draftId,
     target: { type: "source", sourceKey: input.sourceKey },
-    root: { element, lens: "text", uid: "s0" },
+    root: { element, uid: "s0" },
     children: [],
     removed: [],
     updatedAt: input.now,
@@ -224,7 +220,6 @@ export function loadPage(input: {
     element: structuredClone(element),
     baseline: structuredClone(element),
     ...(file ? { file } : {}),
-    lens: "text",
     uid: `s${n++}`,
   });
   return {
@@ -269,7 +264,7 @@ export function duplicatePage(
   for (const [level, entry] of Object.entries(root.levels ?? {})) if (entry?.grants) root.levels![level] = { ...entry, grants: entry.grants.map(mapped) };
 
   let n = 0;
-  const section = (element: Element): DraftSection => ({ element, lens: "text", uid: `s${n++}` });
+  const section = (element: Element): DraftSection => ({ element, uid: `s${n++}` });
   return {
     draftId: input.draftId,
     target: { type: "source", sourceKey: input.sourceKey },
@@ -309,7 +304,7 @@ export function orderedChildren(page: PageModel): DraftSection[] {
 export function addChild(page: DraftPage, kind: string, level: number, now: number): { page: DraftPage; uid: string } {
   const uid = nextUid(page);
   const element: Element = { id: "", kind, name: "", source: page.root.element.source, text: "" };
-  return { uid, page: touched(page, now, { children: [...page.children, { element, lens: "text", uid, level }] }) };
+  return { uid, page: touched(page, now, { children: [...page.children, { element, uid, level }] }) };
 }
 
 /** The section with `uid`, root or child. */
@@ -348,10 +343,6 @@ export function moveChild(page: DraftPage, uid: string, level: number, now: numb
   if (!id) return touched(page, now, mapSection(page, uid, (s) => ({ ...s, level })));
   const { root, grant } = takeGrant(page.root.element, id);
   return touched(page, now, { root: { ...page.root, element: putGrant(root, level, grant ?? id) } });
-}
-
-export function setLens(page: DraftPage, uid: string, lens: Lens): DraftPage {
-  return { ...page, ...mapSection(page, uid, (s) => ({ ...s, lens })) };
 }
 
 /** Sets one field of a section's element (`name`, `text`). A rename re-derives unsaved ids. */
@@ -482,8 +473,3 @@ export function markSaved(page: DraftPage, written: readonly { id: string; eleme
   });
 }
 
-/** A draft as stored in plugin data: lens is view state, so every section comes back in Text. */
-export function storable(page: DraftPage): DraftPage {
-  const plain = (s: DraftSection): DraftSection => ({ ...s, lens: "text" });
-  return { ...page, root: plain(page.root), children: page.children.map(plain) };
-}
