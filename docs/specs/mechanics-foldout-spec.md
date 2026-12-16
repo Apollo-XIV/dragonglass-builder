@@ -16,7 +16,7 @@ Decisions this spec relies on:
 4. **The level basis is inferred.** Class and subclass pages count class level; anything else counts character level. Fields can override it.
 5. **Read and edit draw the same rows.** Edit mode adds affordances, nothing else changes.
 6. **Sources and patches edit alike.** Adding and removing features works in a patch draft exactly as in a source draft.
-7. **The recipe list:** Feature, Grant, Choice, Proficiency, Language, Expertise, Resistance or immunity, Speed, Sense, Bonus, Advantage, Resource, Action, Effect, Innate spell, and Custom modifier as the escape hatch.
+7. **The recipe list:** Feature, Grant, Class table (on a class or subclass), Choice, Proficiency, Language, Expertise, Resistance or immunity, Speed, Sense, Bonus, Advantage, Resource, Action, Effect, Innate spell, and Custom modifier as the escape hatch.
 
 ## The foldout
 
@@ -92,6 +92,7 @@ interface Recipe<F> {
 | --- | --- | --- | --- |
 | Feature | A grant of an owned child (`ownedChildren`) | Name, level | "Lv 3 · Channel Divinity" (ladder token) |
 | Grant | Any other grant | Element picker (any kind), level; for a spell, always prepared or learned | "Spell: Sanctuary" / token |
+| Class table | Nothing: `tables` is no part. A class's or subclass's root draws it as one row of its own, first under Always, and a "Table" chip | Column name. Add puts an empty column in `tables`; its values are typed into the table under the title, a markdown table in Obsidian's editor (`core/content/class-table.ts`) | "Class table: Rages, Rage damage" |
 | Choice | Any `choices` entry no specific recipe claims | Name, count, from a kind with optional tags or a list of elements, repeatable | "Choose 1 fighting style" |
 | Proficiency | `proficiency` op at `proficient` or `half` on `skills.*`, `saves.*`; `include` on `proficiencies.*`; a choice from `kind: "skill"` | Type (skill, save, armour, weapon, tool), which ones or "player chooses N", half or full | "Proficiency in Insight and Religion" |
 | Expertise | `proficiency` op at `expertise`; a choice from `kind: "expertise"` | Which skills or tools, or "player chooses N" | "Expertise in Stealth" |

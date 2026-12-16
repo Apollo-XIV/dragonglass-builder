@@ -22,6 +22,9 @@ export interface MechanicsEdit {
   slots?: readonly ChildSlot[];
   addFeature?(kind: string, name: string, level: number): void;
   removeFeature?(id: string): void;
+  /** A class's or subclass's root: adding a column to its table, and taking the table away. */
+  addTableColumn?(name: string): void;
+  removeTable?(): void;
 }
 
 export interface MechanicsHost {

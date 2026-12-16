@@ -8,6 +8,7 @@
 
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { tablesOf, tableSummary } from "../../../../core/content/class-table";
 import { compactRows, locKey, type LadderLevel, type Row, type Token } from "../../../../core/editor/recipes/compact";
 import { duplicateParts, markReviewed, moveParts, removeParts } from "../../../../core/editor/recipes/edit";
 import { plain, recipe as recipeFor } from "../../../../core/editor/recipes";
@@ -32,6 +33,11 @@ export interface FoldoutProps {
 
 type SheetController = ReturnType<typeof useSheet>;
 
+/** Scrolls the page to its class table. */
+function scrollToTable(from: Element): void {
+  from.closest(".dg-content-page")?.querySelector<HTMLElement>(".dg-class-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 /** Scrolls the page to the section whose element has `id`. */
 function scrollToSection(from: Element, id: string): void {
   const page = from.closest(".dg-content-page");
@@ -44,7 +50,11 @@ export function Foldout({ host, errors, warnings, diagnostics, defaultOpen = fal
   const sheet = useSheet();
   const compacted = compactRows(host.ctx.element, host.ctx);
   const { always, ladder, chips } = compacted;
-  const both = always.length > 0 && ladder.length > 0;
+  // The class table is no part, so no recipe row: it is drawn as a row of its own, first.
+  // Reading, a table with no columns yet is nothing to show; editing, it is where columns go.
+  const columns = tablesOf(host.ctx.element);
+  const table = !!columns && (Object.keys(columns).length > 0 || !!host.edit);
+  const both = (always.length > 0 || table) && ladder.length > 0;
 
   return (
     <div className="dg-mech">
@@ -52,13 +62,19 @@ export function Foldout({ host, errors, warnings, diagnostics, defaultOpen = fal
         <Icon name="wrench" />
         <span className="dg-editor-mechanics-label">Mechanics</span>
         <span className="dg-editor-chips">
+          {table ? (
+            <span className="dg-editor-chip">
+              <Icon name="table" />
+              Table
+            </span>
+          ) : null}
           {chips.map((chip) => (
             <span key={`${chip.recipe}:${chip.icon}`} className="dg-editor-chip">
               <Icon name={chip.icon} />
               {chip.label}
             </span>
           ))}
-          {!chips.length && !errors && !warnings ? <span className="dg-mech-none">None</span> : null}
+          {!chips.length && !table && !errors && !warnings ? <span className="dg-mech-none">None</span> : null}
         </span>
         {errors > 0 && <span className="dg-editor-count is-error">{errors}</span>}
         {warnings > 0 && <span className="dg-editor-count is-warning">{warnings}</span>}
@@ -67,6 +83,7 @@ export function Foldout({ host, errors, warnings, diagnostics, defaultOpen = fal
       {open && (
         <div className="dg-editor-mechanics">
           {both ? <h6 className="dg-mech-group-head">Always</h6> : null}
+          {table ? <TableRow host={host} /> : null}
           {always.length ? <RowList rows={always} host={host} sheet={sheet} /> : null}
           {ladder.length ? (
             <>
@@ -74,7 +91,7 @@ export function Foldout({ host, errors, warnings, diagnostics, defaultOpen = fal
               <Ladder levels={ladder} host={host} sheet={sheet} />
             </>
           ) : null}
-          {!always.length && !ladder.length && !host.edit ? <p className="dg-editor-muted">No mechanics.</p> : null}
+          {!always.length && !ladder.length && !table && !host.edit ? <p className="dg-editor-muted">No mechanics.</p> : null}
           {diagnostics}
           {host.edit ? (
             <button type="button" className="dg-mech-add" onClick={() => openPicker(sheet, host)}>
@@ -173,6 +190,68 @@ function tap(sheet: SheetController, host: MechanicsHost, row: Row, el: Element 
     return;
   }
   openRow(sheet, host, row);
+}
+
+// -- the class table's row ------------------------------------------------------------------
+
+/** The class table, as one row: a tap goes to the table under the title, and in edit mode its menu takes it away. */
+function TableRow({ host }: { host: MechanicsHost }): ReactNode {
+  const edit = host.edit;
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const entries = (): MenuEntry[] =>
+    edit?.removeTable
+      ? [
+          { title: "Go to the table", icon: "table", run: () => el && scrollToTable(el) },
+          {
+            title: "Delete table",
+            icon: "trash-2",
+            warning: true,
+            run: () => {
+              const restore = edit.checkpoint();
+              edit.removeTable!();
+              noticeWithUndo("Removed the class table", restore);
+            },
+          },
+        ]
+      : [];
+  const hold = useHold({ onTap: () => el && scrollToTable(el), ...(edit ? { onHold: () => el && showMenu(entries(), pointOf(el)) } : {}), className: "dg-mech-row" });
+  return (
+    <div className="dg-mech-row-wrap">
+      <div
+        ref={setEl}
+        {...hold.handlers}
+        className={`${hold.handlers.className} is-interactive`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && el) {
+            e.preventDefault();
+            scrollToTable(el);
+          }
+        }}
+        onContextMenu={(e) => {
+          if (!edit) return;
+          e.preventDefault();
+          showMenu(entries(), { x: e.clientX, y: e.clientY });
+        }}
+      >
+        <span className="dg-mech-row-icon">
+          <Icon name="table" />
+        </span>
+        <span className="dg-mech-row-text">
+          <Sentence text={tableSummary(host.ctx.element)} />
+        </span>
+        {edit?.removeTable ? (
+          <span className="dg-mech-row-tools">
+            <button type="button" className="dg-mech-icon-button" onClick={(e) => showMenu(entries(), pointOf(e.currentTarget))}>
+              <Icon name="more-horizontal" />
+              <span className="dg-sr-only">More</span>
+            </button>
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 // -- rows -----------------------------------------------------------------------------------

@@ -11,7 +11,7 @@ import type { CustomForm, CustomModifierForm } from "../../../../core/editor/rec
 import type { MovementForm, ResistanceForm } from "../../../../core/editor/recipes/defences";
 import type { AdvantageForm, BonusForm } from "../../../../core/editor/recipes/numbers";
 import type { ExpertiseForm, LanguageForm, ProficiencyForm } from "../../../../core/editor/recipes/proficiencies";
-import type { ChoiceForm, GrantForm } from "../../../../core/editor/recipes/structure";
+import type { ChoiceForm, ClassTableForm, GrantForm } from "../../../../core/editor/recipes/structure";
 import type { ActionForm, EffectForm, InnateSpellForm, ResourceForm } from "../../../../core/editor/recipes/use";
 import { ABILITY_NAMES, capitalise, targetWords } from "../../../../core/editor/recipes/words";
 import { ABILITIES, ACTIVATIONS, MODIFIER_OPS, RECHARGE_TRIGGERS, type ActionDef, type Cost, type Expr, type RechargeRule, type ResourceDef, type When } from "../../../../core/types";
@@ -740,6 +740,16 @@ function CustomFields({ form, set }: FieldsProps<CustomForm & { text?: string; e
   );
 }
 
+// -- class table ------------------------------------------------------------------------------
+
+function ClassTableFields({ form, set }: FieldsProps<ClassTableForm>): ReactNode {
+  return (
+    <Field label="Column" hint="More columns, and the values, are typed into the table under the title">
+      <TextInput value={form.name} placeholder="Rages" onChange={(name) => set({ ...form, name })} />
+    </Field>
+  );
+}
+
 // -- the registry -----------------------------------------------------------------------------
 
 type Fields = (props: FieldsProps<any>) => ReactNode; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -747,6 +757,7 @@ type Fields = (props: FieldsProps<any>) => ReactNode; // eslint-disable-line @ty
 const FIELDS: Partial<Record<RecipeKey, Fields>> = {
   grant: GrantFields,
   choice: ChoiceFields,
+  classTable: ClassTableFields,
   proficiency: ProficiencyFields,
   language: LanguageFields,
   expertise: ExpertiseFields,

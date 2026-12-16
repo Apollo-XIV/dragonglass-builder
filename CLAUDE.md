@@ -47,7 +47,8 @@ src/core/            the rules engine, no Obsidian imports
   content/           validator, ContentIndex (and its patch overlay), requirements, source
                      bundles, part keys; catalog.ts is the query layer the sources UI and
                      content browser read; browse-categories.ts the browser's seven tiles; kind-template.ts reads a kind's editor template
-                     and owns id derivation, collisions and child ownership
+                     and owns id derivation, collisions and child ownership; class-table.ts a class's
+                     table as the book prints it, and `tables` as the markdown table the page edits
   patch/             the .5epatch format: paths, array modes, base hashes, apply, diff, squash
   sources/           manifests, discovery, source keys, reconciling a re-read, patch toggles,
                      local patches, and effectiveSources: what is in force for a scope

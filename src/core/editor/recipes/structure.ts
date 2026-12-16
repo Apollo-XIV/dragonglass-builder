@@ -81,6 +81,31 @@ export const grant: Recipe<GrantForm> = {
   saves: (form) => (form.id ? `Saved as a grant of ${form.id}` : "Pick something to grant"),
 };
 
+// -- class table ------------------------------------------------------------------------------
+
+export interface ClassTableForm {
+  /** The new column's name; its key is the slug. */
+  name: string;
+}
+
+/**
+ * A column of the class's table (`tables`), which `@table(class, column)` reads. Like Feature it
+ * writes no part: Add adds the column, and the table under the root is where its values are
+ * typed. The foldout draws the table as one row of its own, so this claims no part.
+ */
+export const classTable: Recipe<ClassTableForm> = {
+  key: "classTable",
+  label: "Class table",
+  icon: "table",
+  group: "Structure",
+  description: "A column of values by level, read by @table",
+  blank: () => ({ name: "" }),
+  match: () => undefined,
+  write: () => [],
+  summary: (form) => ({ sentence: `Class table column: **${form.name || "Untitled"}**`, short: form.name || "Class table" }),
+  saves: (form) => (form.name.trim() ? `Saved as a column of this page's table, filled in under the title` : "Name the column"),
+};
+
 export function isSpellGrant(form: GrantForm, ctx: RecipeCtx): boolean {
   return ctx.kindOf(form.id) === "spell";
 }

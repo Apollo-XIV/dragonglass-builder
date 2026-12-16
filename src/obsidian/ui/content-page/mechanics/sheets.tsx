@@ -54,9 +54,17 @@ function matches(r: AnyRecipe, q: string): boolean {
   return !q || r.label.toLowerCase().includes(q) || r.description.toLowerCase().includes(q);
 }
 
-/** The recipes a section offers: Feature only where features can be added, and only modifier recipes inside an effect. */
+/**
+ * The recipes a section offers: Feature only where features can be added, Class table only on a
+ * class's or subclass's root, and only modifier recipes inside an effect.
+ */
 function offered(host: MechanicsHost, modifiersOnly: boolean): AnyRecipe[] {
-  return PICKABLE.filter((r) => (modifiersOnly ? MODIFIER_RECIPES.includes(r.key) : r.key !== "feature" || !!host.edit?.addFeature));
+  return PICKABLE.filter((r) => {
+    if (modifiersOnly) return MODIFIER_RECIPES.includes(r.key);
+    if (r.key === "feature") return !!host.edit?.addFeature;
+    if (r.key === "classTable") return !!host.edit?.addTableColumn;
+    return true;
+  });
 }
 
 function PickerBody({ host, modifiersOnly, onPick, onClose }: { host: MechanicsHost; modifiersOnly: boolean; onPick(r: AnyRecipe): void; onClose(): void }): ReactNode {
@@ -183,6 +191,7 @@ function preview(host: MechanicsHost, target: FormTarget, state: FormState): { e
   const edit = host.edit;
   if (!edit) return { errors: [], warnings: [] };
   if (target.recipe.key === "feature") return { errors: (state.form as { name?: string }).name ? [] : ["Give the feature a name"], warnings: [] };
+  if (target.recipe.key === "classTable") return { errors: (state.form as { name: string }).name.trim() ? [] : ["Name the column"], warnings: [] };
   const custom = state.form as { error?: string };
   if (target.recipe.key === "custom" && custom.error) return { errors: [custom.error], warnings: [] };
   if (target.collect) return { errors: [], warnings: [] };
@@ -358,7 +367,7 @@ function FormBody({ host, target, store, controls }: { host: MechanicsHost; targ
           </button>
         </header>
       )}
-      {target.effect === undefined && !target.collect ? <WhenField state={state} set={(s) => store.set(s)} featureOnly={isFeature} /> : null}
+      {target.effect === undefined && !target.collect && recipe.key !== "classTable" ? <WhenField state={state} set={(s) => store.set(s)} featureOnly={isFeature} /> : null}
       {isFeature ? (
         <>
           <Field label="Name">
@@ -424,6 +433,11 @@ function FormActions({ host, target, store, controls }: { host: MechanicsHost; t
       controls.done();
       return;
     }
+    if (target.recipe.key === "classTable") {
+      edit.addTableColumn?.((state.form as { name: string }).name.trim());
+      controls.done();
+      return;
+    }
     if (target.collect) {
       target.collect(target.recipe.write(state.form, host.ctx));
       controls.done();
@@ -445,7 +459,7 @@ function FormActions({ host, target, store, controls }: { host: MechanicsHost; t
         Cancel
       </button>
       <button type="button" className="dg-mech-button mod-cta" disabled={errors.length > 0} onClick={submit}>
-        {editing ? "Save" : target.collect || target.recipe.key.startsWith("custom") ? "Add" : `Add ${target.recipe.label.toLowerCase()}`}
+        {editing ? "Save" : target.recipe.key === "classTable" ? "Add column" : target.collect || target.recipe.key.startsWith("custom") ? "Add" : `Add ${target.recipe.label.toLowerCase()}`}
       </button>
     </div>
   );

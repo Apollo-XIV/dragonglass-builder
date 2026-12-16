@@ -66,4 +66,11 @@ describe("the Mechanics foldout", () => {
     expect(text(out)).toContain("Add mechanic");
     expect(out).toContain("More");
   });
+
+  it("draws a class's table as a chip and a row of its own, before its other rows", () => {
+    const paladin = index.get("srd:class:paladin")!;
+    expect(text(render(host(paladin), false))).toMatch(/^Mechanics Table /);
+    const out = text(render(host(paladin)));
+    expect(out).toContain("Always Class table: Lay on hands , Divine smite dice");
+  });
 });

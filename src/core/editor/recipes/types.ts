@@ -41,6 +41,7 @@ export const RECIPE_KEYS = [
   "feature",
   "grant",
   "choice",
+  "classTable",
   "proficiency",
   "language",
   "expertise",

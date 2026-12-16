@@ -14202,6 +14202,47 @@ body.dg-pane-resizing * {
   font-size: var(--font-ui-small);
   margin-top: var(--size-4-1);
 }
+/* A class's table, under its title. It scrolls sideways on its own, so twenty rows of up to
+   nine slot columns never widen the page. Editing, it is the prose editor's markdown table. */
+.dg-class-table-scroll {
+  overflow-x: auto;
+}
+.dg-class-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.dg-class-table th,
+.dg-class-table td {
+  padding: var(--size-2-2) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  text-align: center;
+  white-space: nowrap;
+}
+.dg-class-table th {
+  color: var(--text-muted);
+  font-weight: var(--font-semibold);
+  vertical-align: bottom;
+}
+.dg-class-table th.is-features,
+.dg-class-table td.is-features {
+  text-align: left;
+  white-space: normal;
+  min-width: 14em;
+}
+.dg-class-table td.is-level {
+  color: var(--text-muted);
+}
+.dg-class-table-feature {
+  color: var(--text-normal);
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  cursor: pointer;
+}
+.dg-class-table.is-editing .dg-editor-muted {
+  margin: var(--size-4-1) 0 0;
+}
 .dg-editor-muted {
   color: var(--text-muted);
   font-size: var(--font-ui-small);

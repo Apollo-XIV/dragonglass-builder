@@ -11,6 +11,7 @@
 import { useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { readPage, type ReadPage } from "../../../core/browser/read-page";
 import type { ContentIndex } from "../../../core/content";
+import { addTableColumn, hasClassTable, removeTable } from "../../../core/content/class-table";
 import { childSlots, findIdCollision, planIdChange, sentenceCase, suggestedFields, type IdHolder } from "../../../core/content/kind-template";
 import {
   addChild,
@@ -32,6 +33,7 @@ import { recipeCtx } from "../../../core/editor/recipes/ctx";
 import { levelBasis } from "../../../core/editor/recipes/levels";
 import type { LevelBasis } from "../../../core/types";
 import { ConfirmModal } from "../../modals/confirm";
+import { ClassTable } from "./ClassTable";
 import { PluginContext, usePlugin } from "../context";
 import { useSheet } from "../narrow/sheet";
 import type { DraftSession } from "./draft-store";
@@ -75,6 +77,9 @@ function useLabels(page: PageModel, index: ContentIndex | undefined) {
     templateOf: (kind: string) => ({ fields: suggestedFields(index?.kindDef(kind)) }),
   };
 }
+
+/** Whether a root can have a class table: a class or a subclass. */
+const takesTable = (kind: string) => kind === "class" || kind === "subclass";
 
 /** An id only a patch supplies: no source has it. */
 function patchOnly(index: ContentIndex | undefined, id: string): boolean {
@@ -130,6 +135,7 @@ function ReadContentPage({ page, index, lens, setLens }: Extract<ContentPageProp
       setLens={setLens}
       corner={isRoot ? <LensToggle lens={lens} setLens={setLens} /> : undefined}
       {...(isRoot ? { meta: { ...(page.sourceName ? { sourceName: page.sourceName } : {}), patched: page.patched } } : {})}
+      {...(isRoot && hasClassTable(section.element) ? { table: <ClassTable element={section.element} nameOf={labels.nameOf} /> } : {})}
     />
   );
   return (
@@ -268,6 +274,20 @@ function EditContentPage({ session, index, lens, setLens }: Extract<ContentPageP
           },
         }
       : {}),
+    ...(isRoot && takesTable(section.element.kind)
+      ? {
+          addTableColumn: (name: string) => {
+            const now = sectionOf(session.page, section.uid)?.element;
+            if (!now) return;
+            replace(section.uid, addTableColumn(now, name));
+            window.setTimeout(() => document.querySelector(".dg-content-page .dg-class-table")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+          },
+          removeTable: () => {
+            const now = sectionOf(session.page, section.uid)?.element;
+            if (now) replace(section.uid, removeTable(now));
+          },
+        }
+      : {}),
   });
 
   const render = (section: DraftSection, isRoot: boolean) => {
@@ -294,6 +314,21 @@ function EditContentPage({ session, index, lens, setLens }: Extract<ContentPageP
         setLens={setLens}
         corner={isRoot ? <LensToggle lens={lens} setLens={setLens} /> : undefined}
         edit={edit}
+        {...(isRoot && takesTable(section.element.kind)
+          ? {
+              table: (
+                <ClassTable
+                  element={section.element}
+                  nameOf={labels.nameOf}
+                  sourcePath={page.root.file}
+                  setTables={(tables) => {
+                    const now = sectionOf(session.page, section.uid)?.element;
+                    if (now) replace(section.uid, { ...now, tables });
+                  }}
+                />
+              ),
+            }
+          : {})}
       />
     );
   };

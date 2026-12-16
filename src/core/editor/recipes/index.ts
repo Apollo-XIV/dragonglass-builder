@@ -8,7 +8,7 @@ import { custom, customModifier } from "./advanced";
 import { resistance, sense, speed } from "./defences";
 import { advantage, bonus } from "./numbers";
 import { expertise, language, proficiency } from "./proficiencies";
-import { choice, feature, grant } from "./structure";
+import { choice, classTable, feature, grant } from "./structure";
 import type { AnyRecipe, PartRef, RecipeCtx, RecipeKey } from "./types";
 import { action, effect, innateSpell, resource } from "./use";
 
@@ -19,6 +19,7 @@ export const RECIPES: readonly AnyRecipe[] = [
   feature,
   grant,
   choice,
+  classTable,
   proficiency,
   language,
   expertise,

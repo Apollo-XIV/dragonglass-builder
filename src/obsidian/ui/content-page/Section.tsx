@@ -72,6 +72,8 @@ export interface SectionProps {
   edit?: SectionEdit;
   /** Read mode, root only: the line under the title, with the supplying source and the Patched badge. */
   meta?: { sourceName?: string; patched: boolean };
+  /** Root only: the class table, after the body and before the Mechanics foldout. */
+  table?: ReactNode;
 }
 
 export type Lens = "text" | "fields" | "json";
@@ -187,6 +189,7 @@ export function Section(props: SectionProps): ReactNode {
         {lens === "fields" && <FieldsLens element={element} fields={props.fields} nameOf={nameOf} editing={!!actions} basis={props.mechanics.basis} setLevelsBy={actions?.setLevelsBy} />}
         {lens === "json" && (actions ? <JsonLens section={section} collision={collision} actions={actions} /> : <pre className="dg-editor-json-read">{pretty(element)}</pre>)}
       </div>
+      {props.table}
 
       <Foldout
         host={props.mechanics}
