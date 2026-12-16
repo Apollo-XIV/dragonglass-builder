@@ -211,6 +211,15 @@ describe("the reader", () => {
     expect(chips(page.root.element)).toEqual(["2 features", "1 spell", "1 grant"]);
     expect(chips(page.children[0].element)).toEqual(["Uses · 1 use"]);
   });
+
+  it("owns a class's, a species' and a background's own features, as a subclass owns its", () => {
+    const srd = catalogOf(ContentIndex.build([loadSourceFromDisk(join(__dirname, "..", "content", "srd")), CORE]));
+    const kinds = (id: string) => [...new Set(readPage(srd, id)!.children.map((c) => c.element.kind))];
+    expect(kinds("srd:class:paladin")).toEqual(["class-feature"]);
+    expect(readPage(srd, "srd:class:paladin")!.children.map((c) => c.element.id)).toContain("srd:paladin:divine-smite");
+    expect(kinds("srd:species:dwarf")).toEqual(["species-trait"]);
+    expect(kinds("srd:background:acolyte")).toEqual(["background-feature"]);
+  });
 });
 
 describe("a results page", () => {

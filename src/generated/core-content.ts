@@ -3,7 +3,7 @@ import type { Element } from "../core/types";
 
 export const CORE_SOURCE_ID = "core";
 export const CORE_SOURCE_NAME = "Dragonglass Core";
-export const CORE_SOURCE_VERSION = "sha256:4981ce1754eb73e8";
+export const CORE_SOURCE_VERSION = "sha256:ebffdac0afd7bfbd";
 export const CORE_ELEMENTS: Element[] = [
   {
     "id": "core:kind:kind",
@@ -57,7 +57,34 @@ export const CORE_ELEMENTS: Element[] = [
       "race",
       "lineage",
       "ancestry"
-    ]
+    ],
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses srd-species"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "grants",
+        "choices",
+        "innateSpells",
+        "resources",
+        "actions"
+      ],
+      "children": [
+        {
+          "kind": "species-trait",
+          "suggestedLevels": [
+            1,
+            3,
+            5
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:species-trait",
@@ -74,7 +101,25 @@ export const CORE_ELEMENTS: Element[] = [
     "aliases": [
       "racial-trait",
       "race-trait"
-    ]
+    ],
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <species>-trait, e.g. dwarf-trait"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:subspecies",
@@ -92,7 +137,34 @@ export const CORE_ELEMENTS: Element[] = [
     ],
     "browsable": true,
     "order": 21,
-    "text": "A branch of a species, chosen the way a subclass is: the species declares a choice and these are its options. Its own traits are `species-trait` elements."
+    "text": "A branch of a species, chosen the way a subclass is: the species declares a choice and these are its options. Its own traits are `species-trait` elements.",
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The species' subspecies choice reads this, e.g. dwarf-subspecies"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "grants",
+        "choices",
+        "innateSpells",
+        "resources",
+        "actions"
+      ],
+      "children": [
+        {
+          "kind": "species-trait",
+          "suggestedLevels": [
+            1,
+            3,
+            5
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:class",
@@ -106,7 +178,59 @@ export const CORE_ELEMENTS: Element[] = [
     "tab": null,
     "display": "card",
     "browsable": true,
-    "order": 20
+    "order": 20,
+    "template": {
+      "fields": [
+        {
+          "key": "key",
+          "type": "string",
+          "hint": "The short name @level() and @table() read; defaults to the id's last segment"
+        },
+        {
+          "key": "hitDie",
+          "label": "Hit die",
+          "type": "string",
+          "options": [
+            "d6",
+            "d8",
+            "d10",
+            "d12"
+          ]
+        },
+        {
+          "key": "primaryAbility",
+          "label": "Primary ability",
+          "type": "tags",
+          "hint": "Ability keys, e.g. str, cha"
+        },
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses srd-class"
+        }
+      ],
+      "parts": [
+        "grants",
+        "choices",
+        "modifiers",
+        "resources",
+        "actions",
+        "equipment"
+      ],
+      "children": [
+        {
+          "kind": "class-feature",
+          "suggestedLevels": [
+            1,
+            2,
+            3,
+            5,
+            11,
+            20
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:class-feature",
@@ -119,7 +243,25 @@ export const CORE_ELEMENTS: Element[] = [
     "plural": "Class Features",
     "tab": "features",
     "display": "list",
-    "order": 21
+    "order": 21,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <class>-feature, e.g. paladin-feature"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:subclass",
@@ -214,7 +356,30 @@ export const CORE_ELEMENTS: Element[] = [
     "tab": null,
     "display": "card",
     "browsable": true,
-    "order": 30
+    "order": 30,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses srd-background"
+        }
+      ],
+      "parts": [
+        "grants",
+        "choices",
+        "modifiers",
+        "equipment"
+      ],
+      "children": [
+        {
+          "kind": "background-feature",
+          "suggestedLevels": [
+            1
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:background-feature",
@@ -227,7 +392,25 @@ export const CORE_ELEMENTS: Element[] = [
     "plural": "Background Features",
     "tab": "features",
     "display": "list",
-    "order": 31
+    "order": 31,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <background>-feature, e.g. acolyte-feature"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:feat",
