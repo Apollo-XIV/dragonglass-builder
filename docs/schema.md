@@ -98,7 +98,9 @@ though search still finds it. Nothing outside the browser reads `browsable`.
 
 Core kinds ship in a built-in core source (`content/core/`, bundled at build time —
 **never hand-edit it as content**). Any other source may add kinds, and the sheet grows a
-tab for them with no plugin change.
+tab for them with no plugin change. When two sources declare the same `key`, under one id or two, the first
+in load order wins, and core loads last: a source replaces a core kind by declaring its key,
+whole. To change one field of a kind (its `template`, say), patch its element instead.
 
 ### Kind templates
 
