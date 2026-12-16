@@ -606,7 +606,7 @@ describe("the desktop builder", () => {
   });
 
   it("lists tabs for the shared sections, with Levels and Planned on one tab", () => {
-    for (const tab of [">Origin<", ">Levels<", ">Equipment<", ">Details<", ">Review<", ">Browse<", ">Sources<"])
+    for (const tab of [">Origin<", ">Levels<", ">Equipment<", ">Details<", ">Review<", ">Sources<"])
       expect(html, tab).toContain(tab);
     expect(html).not.toContain(">Planned<");
   });

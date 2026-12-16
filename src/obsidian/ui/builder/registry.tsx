@@ -10,7 +10,6 @@ import type { ResolvedCharacter } from "../../../core/resolver/resolved";
 import { isEquipmentChoice } from "../../../core/starting-equipment";
 import type { CharacterStore } from "../../character-store";
 import { CharacterContentManagement } from "../content-management/character";
-import { ProgressionBrowser } from "./sections/browse";
 import type { BuilderFeatures } from "./features";
 import { BUILDER_ICONS } from "./model";
 import { DetailsSection, EquipmentSection } from "./sections/collections";
@@ -83,8 +82,6 @@ export function builderSections(
     body: <ReviewSection character={character} store={store} />,
   });
 
-  if (features.browse)
-    sections.push({ id: "browse", label: "Browse", body: <ProgressionBrowser store={store} /> });
   // The content manager's overview; its Edit screens, and what they push, open in the sidebar.
   if (features.sources) sections.push({ id: "sources", label: "Sources", body: <CharacterContentManagement store={store} inSheets /> });
 

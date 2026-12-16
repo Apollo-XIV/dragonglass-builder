@@ -218,11 +218,11 @@ The desktop builder is the narrow builder's sections arranged for width, not a s
 sections, pickers, change confirmation, session, drafts and save flow (`ui/builder/`).
 
 - **Tabs** for the sections: Origin, Levels (with Planned below it), Spells (casters), Equipment,
-  Details, Review, then Browse and Sources. A dot on a tab means a decision is waiting there.
+  Details, Review, then Sources. A dot on a tab means a decision is waiting there.
 - **A sidebar** for reading. Hovering a feature, option or item shows its name, source and page, rules
   text, tags and any override; clicking keeps it. In a picker dialog the same text fills a second column.
 - **The header** carries the name, level and class line, an unsaved dot, and Save changes (n) / Discard
   while editing an existing character, and the way back to the sheet.
 - **Desktop-only for now**, each a shared component behind a flag: per-level HP, XP hint, the enforcement
   switch, search and filter chips in pickers, removing spells and items, custom items, typed ability
-  scores, the Notes block, Browse and Sources.
+  scores, the Notes block and Sources.

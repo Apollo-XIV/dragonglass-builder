@@ -767,8 +767,7 @@
 .dg-spell-list,
 .dg-option-list,
 .dg-pick-list,
-.dg-level-list,
-.dg-timeline {
+.dg-level-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -779,8 +778,7 @@
 .dg-feature-list > li,
 .dg-spell-list > li,
 .dg-option-list > li,
-.dg-level,
-.dg-timeline-level {
+.dg-level {
   border-bottom: 1px solid var(--background-modifier-border);
   padding: var(--size-2-3) 0;
 }
@@ -798,8 +796,7 @@
 .dg-option-head,
 .dg-element-head,
 .dg-choice-head,
-.dg-level-head,
-.dg-timeline-level-head {
+.dg-level-head {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -813,15 +810,6 @@
 .dg-effect-list > li.is-active {
   border-left: 3px solid var(--dg-accent);
   padding-left: var(--size-2-3);
-}
-
-.dg-inline-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-2-3);
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .dg-resource-grid,
@@ -1036,22 +1024,6 @@
 
 .dg-hp-choice input[type="number"] {
   width: 4rem;
-}
-
-.dg-timeline-level.is-empty {
-  opacity: 0.55;
-}
-
-.dg-timeline-entry {
-  margin: 0.3rem 0 0 var(--size-4-3);
-}
-
-.dg-choice-preview {
-  margin: 0.2rem 0;
-}
-
-.dg-source-page {
-  max-width: 44rem;
 }
 
 .dg-wizard {

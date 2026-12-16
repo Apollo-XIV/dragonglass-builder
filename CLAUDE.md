@@ -245,7 +245,7 @@ which imports `obsidian`. The seams that differ are:
   and are read in that same sidebar, so there is no dialog with a column of its own. Sections render `InfoRow`;
   a filled choice is a `Readable`, a button that does its own thing on a tap and reads as what was chosen.
 - **`builder/features.ts`**: `BuilderFeatures` flags for what a layout opts into (per-level HP, options that
-  open under their row, search in pickers, row removal, custom items, Browse, Sources, Notes...). Each is written once as a shared
+  open under their row, search in pickers, row removal, custom items, Sources, Notes...). Each is written once as a shared
   component; narrow sets none today, so adding one to a phone is a flag in `NarrowRoot` and a CSS job.
   `tests/builder-model.test.ts` fails if a shell stops naming every flag.
 
