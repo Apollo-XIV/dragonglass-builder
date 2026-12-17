@@ -83,11 +83,80 @@ Kinds are declared by elements of `kind: "kind"`, carrying `key`, `label`, optio
 `plural`, `tab` (which sheet or builder tab the kind lives on; `null` means untabbed),
 `display` (`list` | `card` | `table`), `aliases` (legacy kind strings translated on load,
 so `race` reads as `species` — unless some source declares that string as a kind of its
-own, which then keeps it), `browsable` and `order`.
+own, which then keeps it), `browsable`, `category`, `order`, and a `template` for the editor
+(below).
+
+`category` puts a browsable kind under one of the content browser's tiles: `species`,
+`classes`, `feats`, `options` (Options & Features), `backgrounds`, `items` or `spells`. The
+seven are fixed in code (`src/core/content/browse-categories.ts`); which kinds sit in each is
+this data, so a source's own kind (invocations, maneuvers) joins a tile by declaring one. A
+kind with a category is in it whether or not it is `browsable`, which is how the features
+classes, subclasses, species and backgrounds grant sit under Options & Features; an unknown
+value is a warning that leaves the kind uncategorised. The browser's eighth tile, "All kinds",
+lists every kind that is browsable or has a category; a kind with neither is in no list,
+though search still finds it. Nothing outside the browser reads `browsable`.
 
 Core kinds ship in a built-in core source (`content/core/`, bundled at build time —
 **never hand-edit it as content**). Any other source may add kinds, and the sheet grows a
-tab for them with no plugin change.
+tab for them with no plugin change. When two sources declare the same `key`, under one id or two, the first
+in load order wins, and core loads last: a source replaces a core kind by declaring its key,
+whole. To change one field of a kind (its `template`, say), patch its element instead.
+
+### Kind templates
+
+A kind may carry a `template`: what the content editor suggests for an element of that kind.
+It is advice and nothing else. Validation of an element never reads its kind's template, so
+an element that ignores it is exactly as valid as one that follows it, and unconventional
+homebrew stays possible.
+
+```json
+"template": {
+  "fields": [
+    { "key": "class", "type": "ref", "refKind": "class", "hint": "The class this subclass belongs to" },
+    { "key": "tags", "type": "tags" }
+  ],
+  "parts": ["grants", "choices", "modifiers", "resources", "actions"],
+  "children": [{ "kind": "subclass-feature", "suggestedLevels": [3, 7, 10, 14] }]
+}
+```
+
+- **`fields`**: scalar properties on the element, in the order the field editor lists them.
+  Each has a `key`, a `type` (`string`, `number`, `boolean`, `ref` or `tags`), and optionally a
+  `label` (default: the key, sentence-cased), `options` (string: suggested values, free text
+  still allowed), `min` and `max` (number), `refKind` (ref: the kind the id points at) and a
+  one-line `hint`. A suggested field left empty is not written to the element.
+- **`parts`**: the part names the Mechanics bar offers first, in order. Absent: every part,
+  in schema order.
+- **`children`**: the kinds a page offers to add beneath an element of this kind, each with
+  `suggestedLevels` for quick "+ Lv N" buttons. Any level 1 to 20 stays reachable.
+
+A template is checked with its kind element, and only ever produces diagnostics about that
+element: a field with no `key` or a repeated one, or a child slot with no `kind`, is an
+error; a `ref` field without `refKind`, an unknown field type (read as `string`), part name
+or template key, a suggested level outside 1 to 20, or `min` above `max` is a warning. A
+template with an error is ignored entirely, as if absent; the kind and its elements load,
+validate and edit as they always would. A child slot naming a kind no loaded source declares
+is not a diagnostic, since kinds can come from another source. A source can define or replace
+a template exactly as it can any other field of a kind.
+
+**Ownership.** A page owns a child when all three hold: the parent grants it by id (in its
+own `grants` or a `levels.<n>.grants`), it has the parent's `source` and lives in the same
+source, and its kind is listed in the parent kind's `template.children`. A child's level is
+the lowest level it is granted under. Anything else the parent grants is a plain grant, never
+a section of the page. The template supplies only the third rule, so a kind with no template
+owns nothing.
+
+**Ids.** The editor derives an id from the name as `<source>:<owner>:<thing>`: a root's is
+`<source>:<kind>:<slug(name)>` (`homebrew:subclass:oath-of-the-tide`), an owned child's is
+`<source>:<owner>:<slug(name)>` where `owner` is the third segment of the parent's id
+(`homebrew:oath-of-the-tide:aura-of-the-deep`). `slug` lowercases, folds accents to ASCII,
+drops apostrophes (`'` and `’`), turns every run of anything else into one `-` and trims `-` from both ends; an empty name
+derives no id and can't be saved. A derived id already in use takes `-2`, `-3` and so on. The
+id follows the name until the first save and is fixed after it. Changing a saved element's id
+by hand asks first, since characters, patches and other elements that name the old id stop
+finding it; an owned child's parent grant is rewritten with it, and nothing else is. An id
+another element in the same source holds blocks the save; one held in another source only
+warns. The helpers are `src/core/content/kind-template.ts`.
 
 **`creature` is reserved.** Core declares it, not browsable and with no fields beyond an
 element's, only so that no source can define a `creature` kind of its own before creatures

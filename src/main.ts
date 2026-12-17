@@ -55,6 +55,11 @@ import { DRAGONGLASS_VIEW, DragonglassFileView } from "./obsidian/view";
 import type { Draft, DraftStore } from "./obsidian/ui/builder/drafts";
 import { NewCharacterModal } from "./obsidian/modals/new-character";
 import { booksInScope } from "./obsidian/ui/content-management/sourcebooks";
+import { isStoredDraft, type DraftPage } from "./core/editor/draft";
+import type { EditorDraftHost } from "./obsidian/ui/content-page/draft-store";
+import { registerContentPageView } from "./obsidian/ui/content-page/ContentPageView";
+import { registerContentBrowser } from "./obsidian/ui/browser/ContentBrowserView";
+import { openContentBrowser } from "./obsidian/ui/browser/open-content-browser";
 
 export default class DragonglassPlugin extends Plugin {
   settings: DragonglassSettings = DEFAULT_SETTINGS;
@@ -78,6 +83,30 @@ export default class DragonglassPlugin extends Plugin {
       if (!(folder in this.drafts)) return;
       delete this.drafts[folder];
       this.scheduleDraftSave();
+    },
+  };
+
+  /** Content page drafts, by draft id: plugin data, like the builder's. */
+  private editorDraftData: Record<string, DraftPage> = {};
+  private editorDraftTimer = 0;
+
+  readonly editorDrafts: EditorDraftHost = {
+    get: (draftId) => this.editorDraftData[draftId],
+    set: (page) => {
+      this.editorDraftData[page.draftId] = page;
+      if (this.editorDraftTimer) window.clearTimeout(this.editorDraftTimer);
+      this.editorDraftTimer = window.setTimeout(() => {
+        this.editorDraftTimer = 0;
+        void this.persist();
+      }, 500);
+    },
+    delete: (draftId) => {
+      delete this.editorDraftData[draftId];
+    },
+    flush: async () => {
+      if (this.editorDraftTimer) window.clearTimeout(this.editorDraftTimer);
+      this.editorDraftTimer = 0;
+      await this.persist();
     },
   };
 
@@ -136,6 +165,16 @@ export default class DragonglassPlugin extends Plugin {
     // registering .json would take every other one in the vault.
     this.registerView(EXPORT_VIEW, (leaf) => new ExportFileView(leaf));
     this.registerExtensions([EXPORT_EXTENSION], EXPORT_VIEW);
+
+    registerContentPageView(this);
+
+    registerContentBrowser(this);
+    this.addRibbonIcon("library", "Open content browser", () => openContentBrowser(this.app, {}));
+    this.addCommand({
+      id: "open-content-browser",
+      name: "Open content browser",
+      callback: () => openContentBrowser(this.app, {}),
+    });
 
     this.addSettingTab(new DragonglassSettingTab(this.app, this));
 
@@ -491,9 +530,11 @@ export default class DragonglassPlugin extends Plugin {
     for (const { store } of this.stores.values()) void store.dispose();
     this.stores.clear();
     // A draft that only exists in the debounce timer would be lost on reload.
-    if (this.draftTimer) {
+    if (this.draftTimer || this.editorDraftTimer) {
       window.clearTimeout(this.draftTimer);
+      window.clearTimeout(this.editorDraftTimer);
       this.draftTimer = 0;
+      this.editorDraftTimer = 0;
       void this.persist();
     }
   }
@@ -502,11 +543,14 @@ export default class DragonglassPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const stored = (await this.loadData()) as
-      | (Partial<DragonglassSettings> & { drafts?: Record<string, Draft> })
+      | (Partial<DragonglassSettings> & { drafts?: Record<string, Draft>; editorDrafts?: Record<string, DraftPage> })
       | null;
     this.drafts = stored?.drafts ?? {};
-    const { drafts, ...settings } = stored ?? {};
+    // A draft stored before drafts had a target (the prototype's) is dropped.
+    this.editorDraftData = Object.fromEntries(Object.entries(stored?.editorDrafts ?? {}).filter(([, page]) => isStoredDraft(page)));
+    const { drafts, editorDrafts, ...settings } = stored ?? {};
     void drafts;
+    void editorDrafts;
     this.sourcesWereReset = hasOldSources(settings);
     this.settings = withDefaults(settings);
   }
@@ -534,7 +578,7 @@ export default class DragonglassPlugin extends Plugin {
 
   /** Settings and drafts share one data file, so both are written together. */
   private async persist(): Promise<void> {
-    await this.saveData({ ...this.settings, drafts: this.drafts });
+    await this.saveData({ ...this.settings, drafts: this.drafts, editorDrafts: this.editorDraftData });
   }
 
   /** A draft is touched on every edit; the disk doesn't need to hear each one. */
@@ -593,6 +637,19 @@ export default class DragonglassPlugin extends Plugin {
       }
       notice.hide();
     });
+  }
+
+  /**
+   * Reads one source again after something wrote to it (the content editor prototype's save):
+   * its location is read again (discovery remembers a location's file listing, so a new file
+   * needs that, not just the source dropped) and every index rebuilt, the other sources from
+   * what is loaded.
+   */
+  async reloadSource(key: string): Promise<void> {
+    const target = this.sources.targetFor(key);
+    this.sources.invalidate(target ? locationKey(target.location) : key);
+    this.scopes.clear();
+    await this.reloadContent();
   }
 
   /** Drops every cached index and re-reads every location, so the next resolve picks up new content. */

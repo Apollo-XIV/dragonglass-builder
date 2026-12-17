@@ -275,6 +275,14 @@ describe("ContentIndex", () => {
     expect(index.query({ ids: ["fs:defense"], exclude: ["fs:defense"] })).toEqual([]);
   });
 
+  it("takes a kind two sources declare under different ids from the first loaded", () => {
+    const own = { id: "hb:kind:feat", kind: "kind", name: "Feat", source: "hb", key: "feat", label: "Talent", template: { children: [{ kind: "feat-feature" }] } };
+    const first = ContentIndex.build([source("hb", [homebook, own]), source("core", kindDefs)]);
+    expect(first.kindDef("feat")).toMatchObject({ id: "hb:kind:feat", template: { children: [{ kind: "feat-feature" }] } });
+    expect(first.allKindDefs().filter((k) => k.key === "feat")).toHaveLength(1);
+    expect(ContentIndex.build([source("core", kindDefs), source("hb", [homebook, own])]).kindDef("feat")?.id).toBe("core:kind:feat");
+  });
+
   it("resolves classes by short key and full id", () => {
     const index = ContentIndex.build([
       source("core", [...kindDefs, { id: "core:kind:class", kind: "kind", name: "Class", source: "core", key: "class", label: "Class" }]),

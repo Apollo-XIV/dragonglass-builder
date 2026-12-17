@@ -15,7 +15,8 @@
     "srd:outline": "node scripts/srd.mjs outline",
     "srd:section": "node scripts/srd.mjs section",
     "export:schema": "tsx scripts/export-schema.ts",
-    "export": "tsx src/cli/export.ts"
+    "export": "tsx src/cli/export.ts",
+    "extraction-report": "tsx scripts/extraction-report.ts"
   },
   "keywords": [
     "obsidian",

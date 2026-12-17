@@ -30,7 +30,6 @@ export const BUILDER_ICONS: Record<string, string> = {
   equipment: "backpack",
   details: "user",
   review: "check-check",
-  browse: "book-open",
   sources: "library",
 };
 

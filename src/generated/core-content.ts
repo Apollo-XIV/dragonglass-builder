@@ -3,7 +3,7 @@ import type { Element } from "../core/types";
 
 export const CORE_SOURCE_ID = "core";
 export const CORE_SOURCE_NAME = "Dragonglass Core";
-export const CORE_SOURCE_VERSION = "sha256:e1d46601375018d9";
+export const CORE_SOURCE_VERSION = "sha256:ebffdac0afd7bfbd";
 export const CORE_ELEMENTS: Element[] = [
   {
     "id": "core:kind:kind",
@@ -46,6 +46,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Species",
     "source": "core",
     "key": "species",
+    "category": "species",
     "label": "Species",
     "plural": "Species",
     "tab": null,
@@ -56,7 +57,34 @@ export const CORE_ELEMENTS: Element[] = [
       "race",
       "lineage",
       "ancestry"
-    ]
+    ],
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses srd-species"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "grants",
+        "choices",
+        "innateSpells",
+        "resources",
+        "actions"
+      ],
+      "children": [
+        {
+          "kind": "species-trait",
+          "suggestedLevels": [
+            1,
+            3,
+            5
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:species-trait",
@@ -64,6 +92,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Species Trait",
     "source": "core",
     "key": "species-trait",
+    "category": "options",
     "label": "Species Trait",
     "plural": "Species Traits",
     "tab": "features",
@@ -72,7 +101,25 @@ export const CORE_ELEMENTS: Element[] = [
     "aliases": [
       "racial-trait",
       "race-trait"
-    ]
+    ],
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <species>-trait, e.g. dwarf-trait"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:subspecies",
@@ -80,6 +127,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Subspecies",
     "source": "core",
     "key": "subspecies",
+    "category": "species",
     "label": "Subspecies",
     "plural": "Subspecies",
     "tab": null,
@@ -89,7 +137,34 @@ export const CORE_ELEMENTS: Element[] = [
     ],
     "browsable": true,
     "order": 21,
-    "text": "A branch of a species, chosen the way a subclass is: the species declares a choice and these are its options. Its own traits are `species-trait` elements."
+    "text": "A branch of a species, chosen the way a subclass is: the species declares a choice and these are its options. Its own traits are `species-trait` elements.",
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The species' subspecies choice reads this, e.g. dwarf-subspecies"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "grants",
+        "choices",
+        "innateSpells",
+        "resources",
+        "actions"
+      ],
+      "children": [
+        {
+          "kind": "species-trait",
+          "suggestedLevels": [
+            1,
+            3,
+            5
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:class",
@@ -97,12 +172,65 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Class",
     "source": "core",
     "key": "class",
+    "category": "classes",
     "label": "Class",
     "plural": "Classes",
     "tab": null,
     "display": "card",
     "browsable": true,
-    "order": 20
+    "order": 20,
+    "template": {
+      "fields": [
+        {
+          "key": "key",
+          "type": "string",
+          "hint": "The short name @level() and @table() read; defaults to the id's last segment"
+        },
+        {
+          "key": "hitDie",
+          "label": "Hit die",
+          "type": "string",
+          "options": [
+            "d6",
+            "d8",
+            "d10",
+            "d12"
+          ]
+        },
+        {
+          "key": "primaryAbility",
+          "label": "Primary ability",
+          "type": "tags",
+          "hint": "Ability keys, e.g. str, cha"
+        },
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses srd-class"
+        }
+      ],
+      "parts": [
+        "grants",
+        "choices",
+        "modifiers",
+        "resources",
+        "actions",
+        "equipment"
+      ],
+      "children": [
+        {
+          "kind": "class-feature",
+          "suggestedLevels": [
+            1,
+            2,
+            3,
+            5,
+            11,
+            20
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:class-feature",
@@ -110,11 +238,30 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Class Feature",
     "source": "core",
     "key": "class-feature",
+    "category": "options",
     "label": "Class Feature",
     "plural": "Class Features",
     "tab": "features",
     "display": "list",
-    "order": 21
+    "order": 21,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <class>-feature, e.g. paladin-feature"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:subclass",
@@ -122,6 +269,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Subclass",
     "source": "core",
     "key": "subclass",
+    "category": "classes",
     "label": "Subclass",
     "plural": "Subclasses",
     "tab": null,
@@ -130,7 +278,40 @@ export const CORE_ELEMENTS: Element[] = [
     "order": 22,
     "aliases": [
       "archetype"
-    ]
+    ],
+    "template": {
+      "fields": [
+        {
+          "key": "class",
+          "type": "ref",
+          "refKind": "class",
+          "hint": "The class this subclass belongs to"
+        },
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <class>-subclass, e.g. paladin-subclass"
+        }
+      ],
+      "parts": [
+        "grants",
+        "choices",
+        "modifiers",
+        "resources",
+        "actions"
+      ],
+      "children": [
+        {
+          "kind": "subclass-feature",
+          "suggestedLevels": [
+            3,
+            7,
+            10,
+            14
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:subclass-feature",
@@ -138,11 +319,30 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Subclass Feature",
     "source": "core",
     "key": "subclass-feature",
+    "category": "options",
     "label": "Subclass Feature",
     "plural": "Subclass Features",
     "tab": "features",
     "display": "list",
-    "order": 23
+    "order": 23,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <subclass>-feature and <class>-feature, e.g. devotion-feature, paladin-feature"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:background",
@@ -150,12 +350,36 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Background",
     "source": "core",
     "key": "background",
+    "category": "backgrounds",
     "label": "Background",
     "plural": "Backgrounds",
     "tab": null,
     "display": "card",
     "browsable": true,
-    "order": 30
+    "order": 30,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses srd-background"
+        }
+      ],
+      "parts": [
+        "grants",
+        "choices",
+        "modifiers",
+        "equipment"
+      ],
+      "children": [
+        {
+          "kind": "background-feature",
+          "suggestedLevels": [
+            1
+          ]
+        }
+      ]
+    }
   },
   {
     "id": "core:kind:background-feature",
@@ -163,11 +387,30 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Background Feature",
     "source": "core",
     "key": "background-feature",
+    "category": "options",
     "label": "Background Feature",
     "plural": "Background Features",
     "tab": "features",
     "display": "list",
-    "order": 31
+    "order": 31,
+    "template": {
+      "fields": [
+        {
+          "key": "tags",
+          "type": "tags",
+          "hint": "The SRD uses <background>-feature, e.g. acolyte-feature"
+        }
+      ],
+      "parts": [
+        "modifiers",
+        "resources",
+        "actions",
+        "effects",
+        "choices",
+        "innateSpells",
+        "grants"
+      ]
+    }
   },
   {
     "id": "core:kind:feat",
@@ -175,6 +418,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Feat",
     "source": "core",
     "key": "feat",
+    "category": "feats",
     "label": "Feat",
     "plural": "Feats",
     "tab": "features",
@@ -200,6 +444,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Fighting Style",
     "source": "core",
     "key": "fighting-style",
+    "category": "options",
     "label": "Fighting Style",
     "plural": "Fighting Styles",
     "tab": "features",
@@ -213,12 +458,70 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Spell",
     "source": "core",
     "key": "spell",
+    "category": "spells",
     "label": "Spell",
     "plural": "Spells",
     "tab": "spells",
     "display": "table",
     "browsable": true,
-    "order": 50
+    "order": 50,
+    "template": {
+      "fields": [
+        {
+          "key": "spellLevel",
+          "type": "number",
+          "min": 0,
+          "max": 9,
+          "hint": "0 is a cantrip"
+        },
+        {
+          "key": "school",
+          "type": "string",
+          "options": [
+            "abjuration",
+            "conjuration",
+            "divination",
+            "enchantment",
+            "evocation",
+            "illusion",
+            "necromancy",
+            "transmutation"
+          ]
+        },
+        {
+          "key": "castingTime",
+          "type": "string"
+        },
+        {
+          "key": "range",
+          "type": "string"
+        },
+        {
+          "key": "components",
+          "type": "string"
+        },
+        {
+          "key": "duration",
+          "type": "string"
+        },
+        {
+          "key": "concentration",
+          "type": "boolean"
+        },
+        {
+          "key": "ritual",
+          "type": "boolean"
+        },
+        {
+          "key": "tags",
+          "type": "tags"
+        }
+      ],
+      "parts": [
+        "actions",
+        "effects"
+      ]
+    }
   },
   {
     "id": "core:kind:item",
@@ -226,6 +529,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Item",
     "source": "core",
     "key": "item",
+    "category": "items",
     "label": "Item",
     "plural": "Items",
     "tab": "inventory",
@@ -239,6 +543,7 @@ export const CORE_ELEMENTS: Element[] = [
     "name": "Tool",
     "source": "core",
     "key": "tool",
+    "category": "items",
     "label": "Tool",
     "plural": "Tools",
     "tab": null,

@@ -30,6 +30,7 @@
  * it may iterate a whole index.
  */
 
+import { featureOwners, type FeatureOwner, type FeatureOwners } from "../browser/feature-owner";
 import type { BlameEntry, LayerReport, OpRef, PatchAuthor } from "../patch/types";
 import type { Manifest } from "../sources/manifest";
 import { effectivePatches } from "../sources/patch-toggles";
@@ -40,6 +41,7 @@ import { describeLocation, isWritableLocation, locationKey, normaliseVaultPath, 
 import type {
   Diagnostic,
   Element,
+  KindElement,
   LocationRef,
   LocationType,
   SourceEntry,
@@ -257,6 +259,8 @@ export interface EntitySummary {
   patched: boolean;
   /** A patch deleted it; the summary is of the source's own element (`CatalogQuery.deleted`). */
   deleted?: true;
+  /** A feature's owner: what grants it, and at which level (`FEATURE_KINDS`). */
+  owner?: FeatureOwner;
 }
 
 export interface CatalogQuery {
@@ -299,6 +303,7 @@ export class Catalog {
   private readonly sortedWithDeleted = new WeakMap<ContentIndex, Element[]>();
   private readonly shadowing = new WeakMap<ContentIndex, Map<SourceKey, { shadows: number; shadowedBy: number }>>();
   private readonly sharing = new WeakMap<ContentIndex, Map<SourceKey, SharedEntries[]>>();
+  private readonly owners = new WeakMap<ContentIndex, FeatureOwners>();
 
   constructor(private readonly input: CatalogInput) {}
 
@@ -475,6 +480,11 @@ export class Catalog {
 
   // -- content ----------------------------------------------------------------
 
+  /** Every kind definition in the scope, by `order`. Empty before its index is built. */
+  kinds(scope: CatalogScope = "vault"): KindElement[] {
+    return this.input.index(scope)?.allKindDefs() ?? [];
+  }
+
   entity(id: string, scope: CatalogScope = "vault"): EntityView | undefined {
     const index = this.input.index(scope);
     if (!index) return undefined;
@@ -574,6 +584,7 @@ export class Catalog {
       return true;
     });
 
+    const owner = this.ownersOf(index);
     const limit = Math.max(1, q.limit ?? DEFAULT_PAGE_SIZE);
     const start = decodeCursor(q.cursor);
     const items = matches.slice(start, start + limit).map((el): EntitySummary => {
@@ -591,6 +602,7 @@ export class Catalog {
         ...(origin ? { sourceKey: origin.key, sourceName: origin.sourceName ?? index.sourceName(origin.key) } : {}),
         patched: origin?.patched === true,
         ...(deleted(el) ? { deleted: true as const } : {}),
+        ...(owner(el.id) ? { owner: owner(el.id) } : {}),
       };
     });
     const end = start + items.length;
@@ -620,17 +632,27 @@ export class Catalog {
     ];
   }
 
-  /** The scope's elements by name; with `deleted`, the ones a patch deleted among them. */
+  /**
+   * The scope's elements by name, case-insensitively, then by id: sorted before `query` pages,
+   * so a page continues the one before it. With `deleted`, the ones a patch deleted among them.
+   */
   private ordered(index: ContentIndex, deleted = false): Element[] {
     const cache = deleted ? this.sortedWithDeleted : this.sorted;
     let list = cache.get(index);
     if (!list) {
       list = [...index.all(), ...(deleted ? index.deletedElements() : [])].sort(
-        (a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "accent" }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       );
       cache.set(index, list);
     }
     return list;
+  }
+
+  /** Who grants each feature, read backwards once per index. */
+  private ownersOf(index: ContentIndex): FeatureOwners {
+    let owners = this.owners.get(index);
+    if (!owners) this.owners.set(index, (owners = featureOwners(index.all())));
+    return owners;
   }
 
   private shadowCounts(index: ContentIndex): Map<SourceKey, { shadows: number; shadowedBy: number }> {

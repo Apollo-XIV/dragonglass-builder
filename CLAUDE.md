@@ -46,7 +46,9 @@ src/core/            the rules engine, no Obsidian imports
   expr/              the expression language: parser and evaluator, never eval
   content/           validator, ContentIndex (and its patch overlay), requirements, source
                      bundles, part keys; catalog.ts is the query layer the sources UI and
-                     content browser read
+                     content browser read; browse-categories.ts the browser's seven tiles; kind-template.ts reads a kind's editor template
+                     and owns id derivation, collisions and child ownership; class-table.ts a class's
+                     table as the book prints it, and `tables` as the markdown table the page edits
   patch/             the .5epatch format: paths, array modes, base hashes, apply, diff, squash
   sources/           manifests, discovery, source keys, reconciling a re-read, patch toggles,
                      local patches, and effectiveSources: what is in force for a scope
@@ -57,6 +59,16 @@ src/core/            the rules engine, no Obsidian imports
                      notation (4 significant figures for a total), accounts and their totals,
                      the history derived from the log, categories and their keyword guesser
   roller/            typed dice for the message log: parser (swappable), evaluator, @variables
+  browser/           the content browser's route stack, its search grouping, who owns a
+                     feature (feature-owner.ts: grants read backwards, once per index), and
+                     read-page.ts: an element and the children it owns, as a page to read
+  editor/            a content page's draft (draft.ts: ids that follow names, duplicatePage,
+                     the save plan) and saving one to a patch (patch-save.ts). recipes/ is the
+                     Mechanics foldout's core (docs/specs/mechanics-foldout-spec.md): each recipe a
+                     two-way mapping between a form and parts, one file per picker group, index.ts
+                     the registry in recipe order; compact.ts what the foldout draws (merged and
+                     nested rows, the ladder, linked upgrades); edit.ts a form's Add or Save, delete,
+                     reorder, part ids and provenance; levels.ts which level a section's levels count
 src/obsidian/        the plugin
   view.ts            one view for .5e, dispatching on each file's kind
   character-store.ts one store per character folder; owns reads, writes and resolution
@@ -75,8 +87,27 @@ src/obsidian/        the plugin
                      (ui/currency-accounts.tsx), the purse scoped to it, and its history as
                      a list, a summary or a graph (ui/currency-graph.tsx). Buying is the item
                      picker's Shop toggle (builder/sections/collections.tsx)
-  ui/browser/open-content-browser.ts  the one way into the content browser, a placeholder
-                     until it is built: every "open in browser" goes through it
+  ui/browser/        the content browser (docs/specs/content-browser-landing-spec.md): its own
+                     tab (ContentBrowserView.ts), whose state is a stack of routes
+                     (core/browser/route.ts) with the reader's selection in it. The landing is
+                     the open state of ShutterHeader.tsx, which rolls up into a tinted bar on
+                     every other page (Results, KindsList, Search); what they read from the
+                     catalog is model.ts. The reader (reader.tsx, a read-only ContentPage from
+                     ui/content-page/) is the builder's sheet system: SheetDock's base pane
+                     on a desktop, a useSheet bottom sheet on a phone, by useLayoutMode.
+                     open-content-browser.ts is the one way in: every "open in browser" goes
+                     through it
+  ui/content-page/   the content page (docs/specs/reader-editor-page-shell-spec.md): one
+                     component, ContentPage, reads or edits an element and what it owns, and
+                     never asks where it is. Its tab is ContentPageView (`{ entityId }` reads,
+                     `{ draftId }` edits; open-page.ts the two ways in); the browser's dock and
+                     sheet draw it read-only. The Edit button is edit-menu.ts: duplicate into a
+                     local source, or edit in place (a local patch, or the source itself when it
+                     is writable). save.ts writes either; the prose editor adapter is prose-editor.ts.
+                     Its tab (TabLayout.tsx) hosts a SheetHost, docked in a SidePanel on a desktop.
+                     Each section's Mechanics foldout is mechanics/: Foldout.tsx draws core's
+                     compactRows, sheets.tsx the Add mechanic picker and a recipe's form (through
+                     useSheet), recipe-fields.tsx each recipe's fields; host.ts is all it is given
   ui/message-log.tsx every toast so far (store.toasts): no panel, the toasts stacked newest
                      first over the dimmed page, and a field that rolls or notes; while it
                      is open ToastHost sends toasts into it instead of the toast position
@@ -214,7 +245,7 @@ which imports `obsidian`. The seams that differ are:
   and are read in that same sidebar, so there is no dialog with a column of its own. Sections render `InfoRow`;
   a filled choice is a `Readable`, a button that does its own thing on a tap and reads as what was chosen.
 - **`builder/features.ts`**: `BuilderFeatures` flags for what a layout opts into (per-level HP, options that
-  open under their row, search in pickers, row removal, custom items, Browse, Sources, Notes...). Each is written once as a shared
+  open under their row, search in pickers, row removal, custom items, Sources, Notes...). Each is written once as a shared
   component; narrow sets none today, so adding one to a phone is a flag in `NarrowRoot` and a CSS job.
   `tests/builder-model.test.ts` fails if a shell stops naming every flag.
 

@@ -30,8 +30,6 @@ export interface BuilderFeatures {
   abilityStepButtons: boolean;
   /** The Notes block of file and resolver diagnostics. */
   diagnostics: boolean;
-  /** The read-only class and subclass browser. */
-  browse: boolean;
   /** Content sources and the content editor. */
   sources: boolean;
   /**
@@ -56,7 +54,6 @@ export const NO_FEATURES: BuilderFeatures = {
   rowEditing: false,
   abilityStepButtons: false,
   diagnostics: false,
-  browse: false,
   sources: false,
   foldOnDrag: false,
   liveCommit: false,

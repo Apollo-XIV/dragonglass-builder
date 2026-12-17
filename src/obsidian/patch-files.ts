@@ -1,6 +1,6 @@
 /**
  * Local patch files, as the content manager's Patches screens make and change them: a new empty
- * patch, an import, a rename, a delete and an export. A patch made or imported here goes in
+ * patch, an import, a rename, a delete and an export; and a content page's save in place. A patch made or imported here goes in
  * `PATCH_FOLDER`, is listed on top (applied last) and starts on and editable.
  *
  * Each writes the vault's list before it touches the file, so the vault's `create` and `delete`
@@ -8,7 +8,8 @@
  */
 
 import { TFile, normalizePath, type App } from "obsidian";
-import { PATCH_FORMAT, PATCH_SCHEMA_VERSION, parsePatch, type Patch } from "../core/patch";
+import { PATCH_FORMAT, PATCH_SCHEMA_VERSION, parsePatch, type Patch, type PatchOp } from "../core/patch";
+import { replaceOps } from "../core/editor/patch-save";
 import { LOCAL_PATCH_EXTENSION, normaliseVaultPath, placeOnTop } from "../core/sources";
 import type { Diagnostic } from "../core/types";
 import type DragonglassPlugin from "../main";
@@ -93,6 +94,19 @@ export async function createPatch(plugin: DragonglassPlugin, name: string, autho
   };
   await writeOnTop(plugin, path, serialise(patch));
   return path;
+}
+
+/**
+ * Replaces what the patch at `path` says about `ids` with `ops`: its ops for those ids dropped,
+ * `ops` appended. The patch keeps its place in the list.
+ */
+export async function writePatchOps(plugin: DragonglassPlugin, path: string, ids: ReadonlySet<string>, ops: readonly PatchOp[]): Promise<void> {
+  const file = plugin.app.vault.getAbstractFileByPath(normalizePath(path));
+  if (!(file instanceof TFile)) throw new Error(`${path} is not in the vault`);
+  const { patch, diagnostics } = await readLocalPatch(plugin.app, path);
+  if (!patch) throw new Error(diagnostics[0]?.message ?? `${path} isn't a patch file`);
+  await plugin.app.vault.modify(file, serialise({ ...patch, ops: replaceOps(patch.ops, ids, ops) }));
+  await plugin.reloadContent();
 }
 
 /**

@@ -50,7 +50,6 @@ export const DESKTOP_FEATURES: BuilderFeatures = {
   rowEditing: true,
   abilityStepButtons: false,
   diagnostics: true,
-  browse: true,
   sources: true,
   foldOnDrag: true,
   liveCommit: true,

@@ -13,6 +13,7 @@ import {
   RECHARGE_TRIGGERS,
   SCALED_FIELDS,
   SOURCEBOOK_CATEGORIES,
+  BROWSE_CATEGORY_KEYS,
   SPELL_GRANT_MODES,
   type ChoiceDef,
   type Diagnostic,
@@ -661,6 +662,91 @@ export function validateRequirement(r: unknown, subject: string | undefined, pat
   }
 }
 
+const TEMPLATE_KEYS = ["fields", "parts", "children"];
+const FIELD_KEYS = ["key", "label", "type", "options", "min", "max", "refKind", "hint"];
+const SLOT_KEYS = ["kind", "suggestedLevels"];
+export const FIELD_TYPES = ["string", "number", "boolean", "ref", "tags"] as const;
+/** The parts a template may offer: every part an element carries except `spellListAdditions`. */
+export const TEMPLATE_PARTS = ["grants", "choices", "modifiers", "resources", "actions", "effects", "innateSpells", "equipment"] as const;
+
+function unknownKeys(o: Record<string, unknown>, known: readonly string[], subject: string | undefined, path: string, out: Diagnostic[]): void {
+  for (const key of Object.keys(o))
+    if (!known.includes(key) && !key.startsWith("x-"))
+      out.push(warn("unknown-part", `unknown template key "${key}"; ignored`, subject, path ? `${path}.${key}` : key));
+}
+
+/**
+ * A kind's editor template (docs/schema.md, Kind templates). It is advisory, so it only ever
+ * produces diagnostics about the kind element itself, and an error in it makes the editor
+ * ignore the template, never the kind.
+ */
+export function validateKindTemplate(raw: unknown, subject: string | undefined, out: Diagnostic[]): void {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    out.push(err("invalid-element", "template must be an object", subject, "template"));
+    return;
+  }
+  const t = raw as Record<string, unknown>;
+  unknownKeys(t, TEMPLATE_KEYS, subject, "template", out);
+
+  if (t.fields !== undefined) {
+    if (!Array.isArray(t.fields)) out.push(err("invalid-element", "template.fields must be an array", subject, "template.fields"));
+    else {
+      const seen = new Set<string>();
+      t.fields.forEach((f, i) => {
+        const at = `template.fields[${i}]`;
+        if (!f || typeof f !== "object" || Array.isArray(f)) {
+          out.push(err("invalid-element", "a suggested field must be an object", subject, at));
+          return;
+        }
+        const field = f as Record<string, unknown>;
+        unknownKeys(field, FIELD_KEYS, subject, at, out);
+        if (typeof field.key !== "string" || !field.key) out.push(err("invalid-element", "a suggested field needs a key", subject, `${at}.key`));
+        else if (seen.has(field.key)) out.push(err("invalid-element", `the field "${field.key}" is suggested twice`, subject, `${at}.key`));
+        else seen.add(field.key);
+        if (!(FIELD_TYPES as readonly unknown[]).includes(field.type))
+          out.push(warn("unknown-part", `unknown field type ${JSON.stringify(field.type)}, not one of ${FIELD_TYPES.join(", ")}; read as "string"`, subject, `${at}.type`));
+        if (field.type === "ref" && (typeof field.refKind !== "string" || !field.refKind))
+          out.push(warn("invalid-element", "a ref field needs a refKind, the kind its id points at", subject, `${at}.refKind`));
+        if (typeof field.min === "number" && typeof field.max === "number" && field.min > field.max)
+          out.push(warn("invalid-element", `min ${field.min} is above max ${field.max}`, subject, `${at}.min`));
+      });
+    }
+  }
+
+  if (t.parts !== undefined) {
+    if (!Array.isArray(t.parts)) out.push(err("invalid-element", "template.parts must be an array", subject, "template.parts"));
+    else
+      t.parts.forEach((p, i) => {
+        if (!(TEMPLATE_PARTS as readonly unknown[]).includes(p))
+          out.push(warn("unknown-part", `unknown part ${JSON.stringify(p)}; ignored`, subject, `template.parts[${i}]`));
+      });
+  }
+
+  if (t.children !== undefined) {
+    if (!Array.isArray(t.children)) out.push(err("invalid-element", "template.children must be an array", subject, "template.children"));
+    else
+      t.children.forEach((c, i) => {
+        const at = `template.children[${i}]`;
+        if (!c || typeof c !== "object" || Array.isArray(c)) {
+          out.push(err("invalid-element", "a child slot must be an object", subject, at));
+          return;
+        }
+        const slot = c as Record<string, unknown>;
+        unknownKeys(slot, SLOT_KEYS, subject, at, out);
+        // A kind no loaded source declares is not a diagnostic: it can come from another source.
+        if (typeof slot.kind !== "string" || !slot.kind) out.push(err("invalid-element", "a child slot needs a kind", subject, `${at}.kind`));
+        if (slot.suggestedLevels !== undefined) {
+          if (!Array.isArray(slot.suggestedLevels)) out.push(warn("invalid-element", "suggestedLevels must be a list of levels; ignored", subject, `${at}.suggestedLevels`));
+          else
+            slot.suggestedLevels.forEach((n, j) => {
+              if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > 20)
+                out.push(warn("invalid-element", `suggested level ${JSON.stringify(n)} is not 1..20; ignored`, subject, `${at}.suggestedLevels[${j}]`));
+            });
+        }
+      });
+  }
+}
+
 /** Validates one element in isolation. Reference checks happen in the content index. */
 export function validateElement(raw: unknown): ValidationResult {
   const out: Diagnostic[] = [];
@@ -852,6 +938,10 @@ export function validateElement(raw: unknown): ValidationResult {
   // Kind definitions and stat paths need their own key.
   if (el.kind === "kind" && typeof el.key !== "string")
     out.push(err("invalid-element", "kind definition needs a key", subject, "key"));
+  if (el.kind === "kind" && el.category !== undefined && !(BROWSE_CATEGORY_KEYS as readonly unknown[]).includes(el.category))
+    out.push(
+      warn("invalid-element", `unknown browse category ${JSON.stringify(el.category)}, not one of ${BROWSE_CATEGORY_KEYS.join(", ")}; the kind is uncategorised`, subject, "category"),
+    );
   if (el.kind === "stat-path") {
     if (typeof el.key !== "string")
       out.push(err("invalid-element", "stat-path needs a key", subject, "key"));
@@ -891,7 +981,10 @@ export function validateElement(raw: unknown): ValidationResult {
     );
 
   // A key a patch can't address leaves the element as usable as it was.
-  return { usable: usable && !out.some((d) => d.severity === "error" && d.code !== "invalid-key"), diagnostics: out };
+  const usableNow = usable && !out.some((d) => d.severity === "error" && d.code !== "invalid-key");
+  // So does anything wrong with a kind's template, which is only ever advice to the editor.
+  if (el.kind === "kind" && el.template !== undefined) validateKindTemplate(el.template, subject, out);
+  return { usable: usableNow, diagnostics: out };
 }
 
 export { KNOWN_PARTS };

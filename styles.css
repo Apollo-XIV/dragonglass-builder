@@ -767,8 +767,7 @@
 .dg-spell-list,
 .dg-option-list,
 .dg-pick-list,
-.dg-level-list,
-.dg-timeline {
+.dg-level-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -779,8 +778,7 @@
 .dg-feature-list > li,
 .dg-spell-list > li,
 .dg-option-list > li,
-.dg-level,
-.dg-timeline-level {
+.dg-level {
   border-bottom: 1px solid var(--background-modifier-border);
   padding: var(--size-2-3) 0;
 }
@@ -798,8 +796,7 @@
 .dg-option-head,
 .dg-element-head,
 .dg-choice-head,
-.dg-level-head,
-.dg-timeline-level-head {
+.dg-level-head {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -813,15 +810,6 @@
 .dg-effect-list > li.is-active {
   border-left: 3px solid var(--dg-accent);
   padding-left: var(--size-2-3);
-}
-
-.dg-inline-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-2-3);
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .dg-resource-grid,
@@ -1036,22 +1024,6 @@
 
 .dg-hp-choice input[type="number"] {
   width: 4rem;
-}
-
-.dg-timeline-level.is-empty {
-  opacity: 0.55;
-}
-
-.dg-timeline-entry {
-  margin: 0.3rem 0 0 var(--size-4-3);
-}
-
-.dg-choice-preview {
-  margin: 0.2rem 0;
-}
-
-.dg-source-page {
-  max-width: 44rem;
 }
 
 .dg-wizard {
@@ -1756,7 +1728,10 @@
 .dg-cm .dg-sr-only,
 .dg-cm-portal .dg-sr-only,
 .dg-spell-level .dg-sr-only,
-.dg-currency .dg-sr-only {
+.dg-currency .dg-sr-only,
+.dg-editor-view .dg-sr-only,
+.dg-content-page .dg-sr-only,
+.dg-browser-view .dg-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -3341,7 +3316,9 @@ body.is-mobile .dg-layout:not([data-layout="desktop"]) .dg-msglog:not(.is-typing
 .dg-d-menu-portal,
 .dg-rest,
 .dg-currency,
-.dg-shop-bar {
+.dg-shop-bar,
+.dg-browser-split,
+.dg-content-page-split {
   /* One spacing scale. Every gap and padding in the layout is one of these. */
   --d-gap: var(--size-4-3);
   --d-gap-tight: var(--size-4-2);
@@ -14018,4 +13995,1925 @@ body.dg-pane-resizing * {
   inset: 0;
   max-width: none;
   padding: 0;
+}
+
+/* -- Content page ---------------------------------------------------------------------
+   The reader/editor page shell spec, from docs/specs/content-editor-prototype-spec.md. One
+   column as wide as the reading view; no cards, borders or dividers between sections, only the
+   kind label and a gap. The same sections read in the browser's dock and sheet and in a tab, and
+   edit only in a tab (`.dg-editor-view`), so they are styled under `.dg-content-page`. */
+
+/* As wide as it is given, up to a little more than a page's reading width. The width is explicit:
+   in a flex column (the browser's reader) auto margins would otherwise shrink it to its content. */
+.dg-content-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--file-line-width, 700px) + 8rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.dg-editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.dg-editor-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+/* The page's lens toggle, in the top-right corner: it overhangs the kind label's short row,
+   up into the page's top and down into the gap above the title, rather than making it taller. */
+.dg-editor-kind > .dg-editor-lenses {
+  margin: -12px 0 -4px auto;
+}
+[data-layout="narrow"] .dg-editor-kind > .dg-editor-lenses {
+  margin: -20px 0 -8px auto;
+}
+.dg-editor-kind-sep {
+  color: var(--text-faint);
+}
+.dg-editor-level-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+/* The native select sits invisibly over the chip, so a tap anywhere on it opens the list. */
+.dg-editor-level-chip select,
+.dg-editor-add-other select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.dg-editor-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+}
+.dg-content-page input.dg-editor-title {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  font-size: var(--h1-size);
+  font-weight: var(--h1-weight, 700);
+  line-height: var(--h1-line-height, 1.2);
+  color: var(--h1-color, var(--text-normal));
+  font-family: var(--h1-font, inherit);
+}
+.dg-content-page input.dg-editor-title:focus {
+  box-shadow: none;
+}
+.dg-editor-lenses {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+}
+.dg-content-page .dg-editor-lens {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-content-page .dg-editor-lens.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.dg-editor-lens .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* The prose: no border, card or background, and it grows to its content. The view scrolls. */
+.dg-editor-body {
+  min-height: 2em;
+}
+.dg-editor-prose .markdown-source-view,
+.dg-editor-prose .cm-editor,
+.dg-editor-prose .cm-scroller {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+}
+.dg-editor-prose .cm-scroller {
+  padding: 0;
+}
+.dg-editor-prose .cm-sizer {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0 !important;
+}
+.dg-editor-prose .cm-contentContainer {
+  max-width: none;
+}
+.dg-editor-prose .cm-content {
+  padding-bottom: 0;
+  min-height: 1.5em;
+}
+/* The click target is the whole body down to the bar, not a strip around the first line. */
+.dg-editor-prose-host {
+  min-height: 3em;
+  cursor: text;
+}
+.dg-editor-prose .cm-placeholder {
+  color: var(--text-faint);
+}
+.dg-content-page textarea.dg-editor-prose-fallback,
+.dg-content-page textarea.dg-editor-json-area {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  min-height: 3em;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  font-size: var(--font-text-size);
+  line-height: var(--line-height-normal);
+}
+.dg-content-page textarea.dg-editor-json-area {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+.dg-editor-json-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+  margin-top: var(--size-4-1);
+}
+.dg-editor-json-warning {
+  color: var(--text-warning);
+  font-size: var(--font-ui-small);
+  margin-top: var(--size-4-1);
+}
+/* A class's table, under its title. It scrolls sideways on its own, so twenty rows of up to
+   nine slot columns never widen the page. Editing, it is the prose editor's markdown table. */
+.dg-class-table-scroll {
+  overflow-x: auto;
+}
+.dg-class-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.dg-class-table th,
+.dg-class-table td {
+  padding: var(--size-2-2) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  text-align: center;
+  white-space: nowrap;
+}
+.dg-class-table th {
+  color: var(--text-muted);
+  font-weight: var(--font-semibold);
+  vertical-align: bottom;
+}
+.dg-class-table th.is-features,
+.dg-class-table td.is-features {
+  text-align: left;
+  white-space: normal;
+  min-width: 14em;
+}
+.dg-class-table td.is-level {
+  color: var(--text-muted);
+}
+.dg-class-table-feature {
+  color: var(--text-normal);
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  cursor: pointer;
+}
+.dg-class-table.is-editing .dg-editor-muted {
+  margin: var(--size-4-1) 0 0;
+}
+.dg-editor-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: 0 0 var(--size-4-2);
+}
+.dg-editor-fields dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-4-1) var(--size-4-4);
+  margin: 0;
+}
+.dg-editor-field {
+  display: contents;
+}
+.dg-editor-field dt {
+  color: var(--text-muted);
+}
+.dg-editor-field dd .dg-editor-muted {
+  font-family: var(--font-interface);
+}
+.dg-editor-field dd {
+  margin: 0;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+/* The Mechanics bar: under the prose, muted, opening in place. */
+.dg-content-page .dg-editor-mechanics-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: var(--size-4-1) var(--size-4-3);
+  border-radius: var(--radius-l);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  justify-content: flex-start;
+}
+.dg-editor-mechanics-label {
+  flex: 1;
+  text-align: left;
+}
+.dg-editor-count {
+  min-width: 1.5em;
+  padding: 0 var(--size-4-1);
+  border-radius: var(--radius-s);
+  font-weight: var(--font-semibold);
+  text-align: center;
+}
+.dg-editor-count.is-error {
+  color: var(--text-error);
+}
+.dg-editor-count.is-warning {
+  color: var(--text-warning, var(--color-orange));
+}
+.dg-editor-mechanics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  font-size: var(--font-ui-small);
+}
+.dg-editor-parts,
+.dg-editor-diagnostics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+.dg-editor-part {
+  display: grid;
+  grid-template-columns: 8em 2em 1fr;
+  gap: var(--size-4-2);
+}
+.dg-editor-part-name {
+  color: var(--text-muted);
+}
+.dg-editor-part-count {
+  text-align: right;
+  color: var(--text-faint);
+}
+.dg-editor-part-summary {
+  overflow-wrap: anywhere;
+}
+.dg-editor-diagnostics .is-error {
+  color: var(--text-error);
+}
+.dg-editor-diagnostics .is-warning {
+  color: var(--text-warning, var(--color-orange));
+}
+.dg-editor-json-link {
+  align-self: flex-start;
+}
+.dg-editor-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+.dg-content-page .dg-editor-add-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--size-4-1) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.dg-content-page .dg-editor-delete {
+  align-self: flex-start;
+}
+.dg-editor-gone {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+  color: var(--text-muted);
+}
+
+/* Narrow (a phone, or a narrow pane): 44 px touch targets on the toggle, the bar, the chip and the add buttons. */
+[data-layout="narrow"] .dg-content-page .dg-editor-lens,
+[data-layout="narrow"] .dg-content-page .dg-editor-mechanics-bar,
+[data-layout="narrow"] .dg-content-page .dg-editor-add-button {
+  min-height: 44px;
+}
+[data-layout="narrow"] .dg-content-page .dg-editor-lens {
+  width: 44px;
+}
+[data-layout="narrow"] .dg-content-page .dg-editor-level-chip {
+  min-height: 44px;
+  padding: 0 var(--size-4-3);
+}
+[data-layout="narrow"] .dg-content-page .dg-editor-title {
+  font-size: var(--h2-size);
+}
+
+/* Read mode: the title is a heading, the JSON a block, and the root says where it comes from. */
+.dg-content-page h2.dg-editor-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--h1-size);
+  font-weight: var(--h1-weight, 700);
+  line-height: var(--h1-line-height, 1.2);
+  color: var(--h1-color, var(--text-normal));
+  font-family: var(--h1-font, inherit);
+  overflow-wrap: anywhere;
+}
+.dg-editor-level-chip.is-static {
+  cursor: default;
+}
+.dg-editor-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: calc(-1 * var(--size-4-1));
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.dg-editor-json-read {
+  margin: 0;
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.dg-content-page .dg-fluff {
+  color: var(--text-muted);
+  font-style: italic;
+}
+/* What a closed foldout carries: "2 grants", "1 resource". */
+.dg-editor-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+.dg-editor-chip {
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* -- The content page's tab frame ---------------------------------------------------------
+   The page scrolls in its own column, and on a desktop a side panel beside it holds the pickers,
+   forms and readings the foldout opens (docs/specs/mechanics-foldout-spec.md, "Editing"). */
+.workspace-leaf-content .view-content.dg-editor-view {
+  padding: 0;
+  overflow: hidden;
+}
+.dg-editor-mount,
+.dg-content-page-host {
+  height: 100%;
+}
+.dg-content-page-host {
+  display: flex;
+  flex-direction: column;
+}
+.dg-content-page-host > .dg-content-page-scroll,
+.dg-content-page-split {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.dg-content-page-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--size-4-8) var(--file-margins, var(--size-4-8));
+}
+.dg-content-page-host[data-layout="narrow"] .dg-content-page-scroll {
+  padding: var(--size-4-4) var(--size-4-4) var(--size-4-12);
+}
+.dg-content-page-split {
+  --d-gap: 0;
+}
+.dg-content-page-split > .dg-pane {
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
+/* -- The Mechanics foldout -----------------------------------------------------------------
+   The canvas "Mechanics foldout": rows of a 24 px icon column, a sentence, muted meta and an
+   italic `when`; a ladder of 44 px level badges and wrapping tokens. Read and edit draw the same
+   rows; edit mode adds a hover handle and ⋯ on a desktop. */
+/* One box, closed or open: the bar and the body share its background. */
+.dg-mech {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-l);
+  background: var(--background-secondary);
+}
+.dg-mech > .dg-editor-mechanics {
+  padding-bottom: var(--size-4-3);
+}
+.dg-editor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dg-editor-chip .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.dg-mech-none {
+  color: var(--text-faint);
+}
+.dg-mech-group-head {
+  margin: var(--size-4-2) 0 0;
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.dg-mech-group-head:first-child {
+  margin-top: 0;
+}
+.dg-mech-rows {
+  display: flex;
+  flex-direction: column;
+}
+.dg-mech-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  padding: 5px var(--size-4-2);
+  margin: 0 calc(-1 * var(--size-4-2));
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  color: var(--text-normal);
+}
+.dg-mech-row.is-interactive {
+  cursor: pointer;
+}
+.dg-mech-row.is-interactive:hover,
+.dg-mech-row.is-interactive:focus-visible,
+.dg-mech-row.is-held {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-row.is-drop-target {
+  box-shadow: inset 0 2px 0 var(--interactive-accent);
+}
+.dg-mech-row.is-dragging {
+  opacity: 0.5;
+}
+.dg-mech-row-icon {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: 24px;
+  padding-top: 1px;
+  color: var(--text-muted);
+}
+.dg-mech-row-icon .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+.dg-mech-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dg-mech-row-text b,
+.dg-mech-reads-row b {
+  font-weight: var(--font-semibold);
+}
+.dg-mech-meta {
+  color: var(--text-muted);
+}
+.dg-mech-when {
+  font-style: italic;
+  color: var(--text-muted);
+}
+.dg-mech-unverified {
+  flex: none;
+  align-self: center;
+}
+.dg-mech-tag {
+  display: inline-block;
+  margin-left: var(--size-4-2);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  color: var(--text-accent);
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  line-height: 18px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.dg-mech-row-tools {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  margin: -3px -4px -3px 0;
+  opacity: 0;
+}
+[data-layout="desktop"] .dg-mech-row:hover > .dg-mech-row-tools,
+[data-layout="desktop"] .dg-mech-row:focus-within > .dg-mech-row-tools {
+  opacity: 1;
+}
+[data-layout="narrow"] .dg-mech-row-tools {
+  display: none;
+}
+.dg-mech-sub {
+  margin-left: 30px;
+}
+.dg-layout .dg-mech-icon-button,
+.dg-layout .dg-mech-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.dg-layout .dg-mech-icon-button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.dg-layout .dg-mech-handle {
+  cursor: grab;
+  touch-action: none;
+}
+.dg-mech-icon-button .dg-icon svg,
+.dg-mech-handle .dg-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* The ladder: a level badge in a 44 px column, then tokens that wrap. */
+.dg-mech-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dg-mech-level {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: start;
+  gap: var(--size-4-1);
+  padding: 3px 0;
+}
+.dg-mech-level-badge {
+  justify-self: start;
+  min-width: 26px;
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dg-mech-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.dg-mech-token,
+.dg-layout button.dg-mech-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  min-height: 24px;
+  padding: 1px 8px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary-alt, var(--background-primary));
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: left;
+  white-space: normal;
+}
+.dg-layout button.dg-mech-token:hover,
+.dg-layout button.dg-mech-token.is-held {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-token .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--text-muted);
+}
+.dg-mech-token.is-feature .dg-mech-token-label {
+  text-decoration: underline;
+  text-decoration-color: var(--text-faint);
+  text-underline-offset: 3px;
+}
+.dg-mech-token .dg-mech-tag {
+  margin-left: 2px;
+}
+.dg-mech-token-warning {
+  display: inline-flex;
+  color: var(--text-warning, var(--color-orange));
+}
+.dg-mech-token-warning .dg-icon svg {
+  color: inherit;
+}
+.dg-layout .dg-mech-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  margin-top: var(--size-4-1);
+  border: 1px dashed var(--background-modifier-border-hover, var(--background-modifier-border));
+  border-radius: var(--radius-m);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-add:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+[data-layout="narrow"] .dg-mech-add,
+[data-layout="narrow"] button.dg-mech-token {
+  min-height: 44px;
+}
+[data-layout="narrow"] .dg-mech-row {
+  min-height: 44px;
+  align-items: center;
+}
+
+/* -- Add mechanic's picker, and a recipe's form ------------------------------------------- */
+.dg-mech-picker,
+.dg-mech-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding: var(--size-4-2) var(--size-4-1) var(--size-4-4);
+  font-size: var(--font-ui-small);
+}
+.dg-mech-picker {
+  gap: 2px;
+}
+.dg-mech-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding-bottom: var(--size-4-1);
+}
+.dg-mech-sheet-title {
+  flex: 1;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+[data-layout="narrow"] .dg-mech-sheet-head .dg-mech-icon-button {
+  width: 44px;
+  height: 44px;
+}
+.dg-mech-search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+}
+.dg-mech-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  height: auto;
+  font: inherit;
+  color: var(--text-normal);
+}
+.dg-mech-search-box input:focus {
+  box-shadow: none;
+}
+.dg-mech-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--size-4-2);
+}
+.dg-layout .dg-mech-recipe {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--size-4-3);
+  width: 100%;
+  height: auto;
+  padding: 6px var(--size-4-2);
+  border-radius: var(--radius-m);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-recipe:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-recipe-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.dg-mech-recipe-text {
+  display: flex;
+  flex-direction: column;
+  font-weight: var(--font-medium);
+}
+.dg-mech-recipe-text small {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-4-2);
+}
+.dg-layout .dg-mech-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 72px;
+  padding: 0 4px;
+  border-radius: var(--radius-l);
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  text-align: center;
+  white-space: normal;
+}
+.dg-mech-tile .dg-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.dg-mech-tiles + .dg-mech-recipe {
+  margin-top: var(--size-4-2);
+}
+
+.dg-mech-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-mech-field-label {
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.dg-mech-field-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-field-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-input {
+  width: 100%;
+}
+.dg-mech-form input.dg-mech-input,
+.dg-mech-form textarea.dg-mech-input,
+.dg-mech-search-box.dg-mech-input {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+}
+.dg-mech-textarea {
+  min-height: 4.5em;
+  resize: vertical;
+}
+.dg-mech-form textarea.dg-mech-json {
+  min-height: 14em;
+  font-family: var(--font-monospace);
+  resize: vertical;
+}
+.dg-mech-select {
+  max-width: 100%;
+}
+.dg-mech-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  align-self: flex-start;
+}
+.dg-layout .dg-mech-seg-option {
+  height: auto;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-seg-option.is-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.15));
+}
+.dg-mech-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-layout .dg-mech-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+.dg-mech-step-value {
+  min-width: 2em;
+  text-align: center;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+.dg-mech-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-mech-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dg-layout .dg-mech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-chip.is-on {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.dg-mech-chip .dg-icon svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.dg-mech-form input.dg-mech-chip-input {
+  width: 9em;
+  min-height: 26px;
+  border-radius: 999px;
+}
+.dg-mech-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-mech-search .dg-mech-search-box {
+  margin: 0;
+}
+.dg-mech-results {
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  max-height: 14em;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.dg-layout .dg-mech-result {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  padding: 4px 8px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  font-size: var(--font-ui-small);
+}
+.dg-layout .dg-mech-result:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-mech-result-kind {
+  color: var(--text-faint);
+}
+.dg-mech-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dg-mech-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.dg-mech-list-row > input.dg-mech-input {
+  flex: 1 1 6em;
+  width: auto;
+}
+.dg-layout .dg-mech-link-button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 2px 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+}
+.dg-mech-link-button .dg-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.dg-mech-static {
+  color: var(--text-muted);
+}
+.dg-mech-grow {
+  flex: 1;
+}
+.dg-mech-subform {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.dg-mech-reads {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.dg-mech-reads-head {
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.dg-mech-reads-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-normal);
+}
+.dg-mech-reads-row .dg-icon {
+  color: var(--text-muted);
+}
+.dg-mech-reads-saves {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.dg-mech-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+}
+.dg-layout .dg-mech-button {
+  height: auto;
+  min-height: 32px;
+  padding: 4px 14px;
+}
+.dg-layout .dg-mech-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+[data-layout="narrow"] .dg-mech-button {
+  min-height: 46px;
+  flex: 1;
+}
+[data-layout="narrow"] .dg-mech-actions .dg-mech-grow {
+  display: none;
+}
+.dg-mech-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+}
+
+/* Edit mode: where Save goes, one slim line above the root. */
+.dg-editor-destination {
+  margin-bottom: calc(-1 * var(--size-4-2));
+  font-size: var(--font-ui-small);
+  color: var(--text-faint);
+}
+.prompt .suggestion-item.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dg-picker-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* -- Content browser ------------------------------------------------------------------
+   docs/specs/content-browser-landing-spec.md; the look is the spec's mockup. A shutter header
+   (the landing, rolled up into a bar on every other page) over a list and its reader. Every
+   tint is a `--dg-tint` mixed against the theme's background, so any theme works; on a light
+   theme the tint is darkened before it is used for text and icons (`--dg-tint-ink`). Nothing
+   depends on hover, and every target is at least 44px. Buttons carry the `.dg-browser-root`
+   prefix to beat Obsidian's own button fill. */
+
+/* Obsidian pads every view's content at (0,2,0); the browser runs edge to edge. */
+.workspace-leaf-content .view-content.dg-browser-view {
+  padding: 0;
+  overflow: hidden;
+}
+.dg-browser-mount,
+.dg-browser-root {
+  height: 100%;
+}
+.dg-browser-root {
+  --dg-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dg-shutter: 380ms;
+  position: relative;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+.dg-browser-tinted {
+  --dg-tint-ink: var(--dg-tint);
+}
+.theme-light .dg-browser-tinted {
+  --dg-tint-ink: color-mix(in srgb, var(--dg-tint) 55%, var(--text-normal));
+}
+.dg-browser-overlay {
+  display: contents;
+}
+.dg-browser-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The shutter: the bar grows from nothing as the open region rolls up, and back again. */
+.dg-browser-bar-wrap {
+  flex: none;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--dg-tint) 12%, var(--background-primary));
+  border-bottom: 1px solid transparent;
+  transition:
+    max-height var(--dg-shutter) var(--dg-ease),
+    opacity 250ms ease,
+    background 250ms ease;
+}
+.dg-browser-bar-wrap[data-open] {
+  max-height: 57px;
+  opacity: 1;
+  border-bottom-color: color-mix(in srgb, var(--dg-tint) 30%, var(--background-primary));
+}
+.dg-browser-open {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-height var(--dg-shutter) var(--dg-ease),
+    opacity 250ms ease;
+}
+.dg-browser-open[data-open] {
+  overflow-y: auto;
+  opacity: 1;
+}
+.dg-browser-main {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dg-browser-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* The reader's side panel (`desktop/side-panel.tsx`), run flush to the view's edges: no
+   gutter, no rounded box, only the inner edge drawn, as the list runs edge to edge too. */
+.dg-browser-split {
+  flex: 1 1 auto;
+  --d-gap: 0;
+}
+.dg-browser-split > .dg-pane {
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+.dg-browser-split .dg-pane-body {
+  padding: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-browser-root * {
+    transition: none !important;
+  }
+}
+
+/* -- the landing (the open header) */
+.dg-browser-landing {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 40px 40px 48px;
+  display: flex;
+  flex-direction: column;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-landing {
+  padding: 20px 16px 24px;
+}
+.dg-browser-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.dg-browser-subtitle {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-title {
+  font-size: 24px;
+  line-height: 30px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-subtitle {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.dg-browser-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: 28px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-search {
+  margin-top: 18px;
+}
+.dg-browser-search-icon {
+  position: absolute;
+  left: 18px;
+  display: flex;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.dg-browser-search-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.dg-browser-root input.dg-browser-search-input {
+  width: 100%;
+  height: 56px;
+  padding: 0 16px 0 52px;
+  border-radius: 14px;
+  font-size: 17px;
+}
+.dg-browser-root[data-layout="narrow"] input.dg-browser-search-input {
+  height: 52px;
+  padding-left: 48px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-search .dg-browser-search-icon {
+  left: 16px;
+}
+/* Each search box draws what it needs; the browser's own clear never doubles it. */
+.dg-browser-root input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+.dg-browser-heading {
+  margin: 36px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-heading {
+  margin-top: 24px;
+}
+.dg-browser-heading-count {
+  margin-left: var(--size-4-1);
+  color: var(--text-faint);
+  font-weight: var(--font-normal);
+}
+
+/* -- tiles: one size, the tint at 10% with a border at 26% that strengthens on hover, focus and press */
+.dg-browser-tiles {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 14px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+/* Two classes on every rule, so Obsidian's bare-button fill never wins; the placeholder is a div. */
+.dg-browser-root .dg-browser-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 12px;
+  height: auto;
+  min-height: 136px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--dg-tint) 26%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 10%, var(--background-primary));
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile {
+  min-height: 104px;
+  padding: 14px;
+}
+.dg-browser-root button.dg-browser-tile:hover,
+.dg-browser-root button.dg-browser-tile:focus-visible,
+.dg-browser-root button.dg-browser-tile:active,
+.dg-browser-root button.dg-browser-compact-tile:hover,
+.dg-browser-root button.dg-browser-compact-tile:focus-visible,
+.dg-browser-root button.dg-browser-compact-tile:active {
+  border-color: color-mix(in srgb, var(--dg-tint) 55%, var(--background-primary));
+  box-shadow: none;
+}
+.dg-browser-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dg-browser-tile-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--dg-tint) 18%, transparent);
+  color: var(--dg-tint-ink);
+}
+.dg-browser-tile-icon .dg-icon {
+  display: flex;
+}
+.dg-browser-tile-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile .dg-browser-tile-icon {
+  width: 36px;
+  height: 36px;
+}
+.dg-browser-tile-count {
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--dg-tint-ink);
+  font-variant-numeric: tabular-nums;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile .dg-browser-tile-count {
+  font-size: 26px;
+}
+.dg-browser-tile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dg-browser-tile-label {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile-label {
+  font-size: 16px;
+}
+.dg-browser-tile-detail {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-browser-root .dg-browser-tile.is-placeholder {
+  opacity: 0.62;
+  border-style: dashed;
+  cursor: default;
+}
+.dg-browser-tile-soon {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--dg-tint) 55%, var(--background-primary));
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dg-tint-ink);
+}
+/* A phone has no room for the detail, except to say a tile has nothing yet. */
+.dg-browser-root[data-layout="narrow"] .dg-browser-tile:not(.is-muted) .dg-browser-tile-detail {
+  display: none;
+}
+.dg-browser-root button.dg-browser-tile.is-muted,
+.dg-browser-root button.dg-browser-compact-tile.is-muted {
+  filter: saturate(0.2);
+  opacity: 0.6;
+}
+
+/* -- the bar */
+.dg-browser-bar {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+}
+.dg-browser-root[data-layout="desktop"] .dg-browser-bar {
+  gap: 10px;
+  padding: 0 12px;
+}
+.dg-browser-root button.dg-browser-icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+.dg-browser-root button.dg-browser-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dg-browser-root button.dg-browser-icon-button:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+.dg-browser-icon-button .dg-icon {
+  display: flex;
+}
+.dg-browser-icon-button svg {
+  width: 22px;
+  height: 22px;
+}
+.dg-browser-chevron svg {
+  transition: transform var(--dg-shutter) var(--dg-ease);
+}
+.dg-browser-chevron.is-open svg {
+  transform: rotate(180deg);
+}
+.dg-browser-bar-current {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dg-browser-bar-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--dg-tint) 20%, transparent);
+  color: var(--dg-tint-ink);
+}
+.dg-browser-bar-icon .dg-icon {
+  display: flex;
+}
+.dg-browser-bar-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.dg-browser-bar-label {
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-browser-bar-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dg-browser-bar-chips::-webkit-scrollbar {
+  display: none;
+}
+.dg-browser-root button.dg-browser-bar-chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: 1px solid var(--background-modifier-border);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.dg-browser-bar-chip .dg-icon {
+  display: flex;
+  color: var(--dg-tint-ink);
+}
+.dg-browser-bar-chip svg {
+  width: 17px;
+  height: 17px;
+}
+.dg-browser-root button.dg-browser-bar-chip:hover {
+  border-color: color-mix(in srgb, var(--dg-tint) 55%, var(--background-primary));
+}
+.dg-browser-root button.dg-browser-bar-chip.is-current {
+  border-color: color-mix(in srgb, var(--dg-tint) 60%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 20%, var(--background-primary));
+  color: var(--text-normal);
+}
+.dg-browser-bar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.dg-browser-root[data-layout="desktop"] .dg-browser-bar-search {
+  flex: none;
+  width: 190px;
+}
+.dg-browser-bar-search .dg-browser-search-icon {
+  left: 12px;
+}
+.dg-browser-bar-search .dg-browser-search-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.dg-browser-root .dg-browser-bar-search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 36px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.dg-browser-root[data-layout="desktop"] .dg-browser-bar-search input {
+  height: 36px;
+  font-size: 14px;
+}
+.dg-browser-root button.dg-browser-text-button {
+  flex: none;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+/* -- peek: the phone's category list, hung from the bar over a dimmed page */
+.dg-browser-peek-scrim {
+  position: absolute;
+  inset: 57px 0 0 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.dg-browser-peek-scrim.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* It opens to its own height: the rows go from 0fr to 1fr, so the ease runs the whole way
+ * rather than racing to a cap and stopping. The clip clips and nothing scrolls it; the tiles
+ * scroll inside it, and only when they are taller than the list's full height. */
+.dg-browser-peek {
+  position: absolute;
+  top: 57px;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: 0fr;
+  padding: 0 16px;
+  background: var(--background-primary);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transition:
+    grid-template-rows var(--dg-shutter) var(--dg-ease),
+    box-shadow var(--dg-shutter) ease;
+}
+.dg-browser-peek.is-open {
+  grid-template-rows: 1fr;
+  box-shadow: 0 18px 28px rgba(0, 0, 0, 0.5);
+}
+.dg-browser-peek-clip {
+  min-height: 0;
+  overflow: clip;
+}
+.dg-browser-peek-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 280px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 12px 0;
+}
+.dg-browser-root button.dg-browser-compact-tile {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  height: auto;
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--dg-tint) 26%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 10%, var(--background-primary));
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+}
+.dg-browser-root button.dg-browser-compact-tile.is-current {
+  border-color: color-mix(in srgb, var(--dg-tint) 65%, var(--background-primary));
+}
+.dg-browser-compact-tile .dg-browser-tile-icon {
+  width: 30px;
+  height: 30px;
+}
+.dg-browser-compact-tile .dg-browser-tile-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.dg-browser-compact-tile .dg-browser-tile-label {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-browser-compact-tile .dg-browser-tile-count {
+  font-size: 15px;
+}
+
+/* -- lists */
+.dg-browser-page {
+  padding: 0 20px 24px;
+  display: flex;
+  flex-direction: column;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-page {
+  padding: 0 16px 24px;
+}
+.dg-browser-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 0 10px;
+}
+.dg-browser-list-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
+}
+.dg-browser-list-count {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.dg-browser-note {
+  margin: 12px 0 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.dg-browser-section {
+  display: flex;
+  flex-direction: column;
+}
+.dg-browser-section .dg-browser-heading {
+  margin: 20px 0 6px;
+}
+.dg-browser-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+.dg-browser-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+}
+.dg-browser-root button.dg-browser-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  height: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.dg-browser-root[data-layout="narrow"] button.dg-browser-chip {
+  min-height: 44px;
+}
+.dg-browser-root button.dg-browser-chip.is-active {
+  border-color: color-mix(in srgb, var(--dg-tint) 60%, var(--background-primary));
+  background: color-mix(in srgb, var(--dg-tint) 20%, var(--background-primary));
+  color: var(--text-normal);
+}
+.dg-browser-root select.dg-browser-source {
+  height: 36px;
+  max-width: 100%;
+  border-radius: 10px;
+}
+.dg-browser-root input.dg-browser-filter {
+  flex: 0 1 320px;
+  min-width: 0;
+  height: 36px;
+  border-radius: 10px;
+}
+.dg-browser-root[data-layout="narrow"] select.dg-browser-source,
+.dg-browser-root[data-layout="narrow"] input.dg-browser-filter {
+  height: 44px;
+  flex: 1 1 12rem;
+}
+.dg-browser-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.dg-browser-root button.dg-browser-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 0 8px;
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.dg-browser-root button.dg-browser-row:hover {
+  background: var(--background-modifier-hover);
+}
+.dg-browser-root button.dg-browser-row.is-selected {
+  background: color-mix(in srgb, var(--dg-tint) 14%, var(--background-primary));
+}
+.dg-browser-root button.dg-browser-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dg-accent);
+}
+.dg-browser-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.dg-browser-row-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.dg-browser-root[data-layout="narrow"] .dg-browser-row-name {
+  font-size: 16px;
+}
+.dg-browser-row-detail {
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.dg-browser-row-count {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dg-browser-row-chevron {
+  display: flex;
+  color: var(--text-faint);
+}
+.dg-browser-root button.dg-browser-more {
+  justify-content: space-between;
+  color: var(--text-accent);
+}
+.dg-browser-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.dg-browser-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  padding: var(--size-4-6) 0;
+  color: var(--text-muted);
+}
+.dg-browser-landing .dg-browser-empty {
+  margin-top: 24px;
+}
+.dg-browser-empty p {
+  margin: 0;
+}
+.dg-browser-empty-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+.dg-browser-root .dg-browser-empty button {
+  min-height: 44px;
+}
+.dg-browser-muted {
+  color: var(--text-muted);
+}
+
+/* -- the reader: docked beside the list on a desktop, a bottom sheet on a phone */
+.dg-browser-reader,
+.dg-browser-reader-empty {
+  padding: 20px;
+}
+.dg-browser-reader {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dg-browser-reader-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-2);
+  height: 100%;
+  box-sizing: border-box;
+  color: var(--text-faint);
+  text-align: center;
+}
+.dg-browser-reader-empty .dg-icon svg {
+  width: 28px;
+  height: 28px;
+}
+/* The phone sheet's title row: Open in new tab, Edit and Close, over the page. */
+.dg-browser-reader-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-1);
+  margin: -8px -10px var(--size-4-2) 0;
+}
+/* Beside a list, the page reads at the panel's own scale. */
+.dg-browser-root .dg-content-page {
+  gap: 20px;
+}
+.dg-browser-root .dg-content-page h2.dg-editor-title {
+  font-size: 20px;
+  line-height: 26px;
+}
+.dg-browser-banner {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--color-red), transparent 85%);
+  color: var(--text-normal);
+}
+.dg-browser-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-3);
+}
+.dg-browser-tag {
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--background-primary), var(--text-normal) 6%);
+  font-size: var(--font-ui-smaller);
+}
+.dg-browser-root .dg-sheet-body {
+  overflow-x: hidden;
 }

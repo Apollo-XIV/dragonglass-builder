@@ -249,8 +249,10 @@ export class ContentIndex {
 
       switch (element.kind) {
         case "kind": {
+          // Two sources declaring one key: the first loaded wins, as it does for an id, so a
+          // source can replace a core kind under an id of its own.
           const kd = element as KindElement;
-          this.kindDefinitions.set(kd.key, kd);
+          if (!this.kindDefinitions.has(kd.key)) this.kindDefinitions.set(kd.key, kd);
           break;
         }
         case "stat-path": {

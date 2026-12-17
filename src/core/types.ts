@@ -563,6 +563,10 @@ export interface SourcebookElement extends Element {
 export const SOURCEBOOK_CATEGORIES = ["core", "supplement", "setting", "adventure", "playtest", "homebrew"] as const;
 export type SourcebookCategory = (typeof SOURCEBOOK_CATEGORIES)[number];
 
+/** The content browser's categories, after 5e.tools; their labels and order are `BROWSE_CATEGORIES`. */
+export const BROWSE_CATEGORY_KEYS = ["species", "classes", "feats", "options", "backgrounds", "items", "spells"] as const;
+export type BrowseCategory = (typeof BROWSE_CATEGORY_KEYS)[number];
+
 export interface KindElement extends Element {
   kind: "kind";
   /** The kind key this element defines, e.g. "species-trait". */
@@ -576,8 +580,52 @@ export interface KindElement extends Element {
   aliases?: string[];
   /** Appears in the content browser. */
   browsable?: boolean;
+  /** The browser's category tile it is listed under, browsable or not. None: only "All kinds", and only if browsable. */
+  category?: BrowseCategory;
   order?: number;
+  /** What the editor suggests for an element of this kind. Advisory: validation never reads it. */
+  template?: KindTemplate;
 }
+
+/**
+ * The fields, parts and child kinds the editor suggests for an element of a kind
+ * (`src/core/content/kind-template.ts`). Nothing in it is required.
+ */
+export interface KindTemplate {
+  /** Scalar fields on the element itself, in the order the field editor lists them. */
+  fields?: SuggestedField[];
+  /** Part names the Mechanics bar offers first, in order. Absent: every part, in schema order. */
+  parts?: PartName[];
+  /** Kinds the page offers to add beneath an element of this kind. */
+  children?: ChildSlot[];
+}
+
+export type SuggestedFieldType = "string" | "number" | "boolean" | "ref" | "tags";
+
+export interface SuggestedField {
+  /** Property name on the element, e.g. "school". */
+  key: string;
+  /** Default: the key, sentence-cased. */
+  label?: string;
+  type: SuggestedFieldType;
+  /** string only: suggested values. Shown as a picker that still accepts free text. */
+  options?: string[];
+  /** number only. */
+  min?: number;
+  max?: number;
+  /** ref only: the kind the id must point at. */
+  refKind?: string;
+  /** One line shown under the field. */
+  hint?: string;
+}
+
+export interface ChildSlot {
+  kind: string;
+  /** Levels offered as quick "+ Lv N" buttons. Any level 1 to 20 stays reachable. */
+  suggestedLevels?: number[];
+}
+
+export type PartName = "grants" | "choices" | "modifiers" | "resources" | "actions" | "effects" | "innateSpells" | "equipment";
 
 /**
  * Whether an element's `levels` map is keyed by the level of the class that
